@@ -1,162 +1,170 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 385" width="880" height="385">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 384" width="760" height="384" role="img" aria-labelledby="fig3-title fig3-desc">
+  <title id="fig3-title">Length scaling and protein benchmark</title>
+  <desc id="fig3-desc">Panel a: wall time against sequence length from 5 kb to 1 Mb for Nucleics Align and WFA2 BiWFA. Panel b: wall time on five protein orthologue pairs under BLOSUM62 for parasail scan and Nucleics Align.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b"/>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#555555"/>
     </marker>
   </defs>
-  <rect width="880" height="385" fill="#ffffff"/>
   <style>
-    text { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #0f172a; }
-    .title { font-size: 13px; font-weight: 700; }
-    .sub { font-size: 10.5px; fill: #64748b; }
-    .lbl { font-size: 10px; }
-    .lblb { font-size: 10px; font-weight: 600; }
-    .tick { font-size: 9.5px; fill: #334155; }
-    .small { font-size: 8.8px; fill: #475569; }
+    text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #1a1a1a; }
+    .panel { font-size: 14px; font-weight: 700; }
+    .name { font-size: 11px; font-weight: 700; }
+    .sub { font-size: 9.5px; fill: #555555; }
+    .tag { font-family: Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-size: 9px; fill: #555555; }
+    .edge { font-size: 8.5px; fill: #555555; letter-spacing: 0.04em; }
+    .axis { font-size: 10px; font-weight: 700; }
+    .tick { font-size: 9.5px; fill: #555555; }
+    .lbl { font-size: 9.5px; }
+    .key { font-size: 9.5px; }
   </style>
-
-  <text x="16" y="22" class="title">(a) Scaling from 5 kb to 1 Mb (Table 3)</text>
-  <text x="16" y="36" class="sub">Wall time vs sequence length (log-log; 1% solid, 0.1% dashed)</text>
-  <line x1="76.0" y1="58" x2="76.0" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="76.0" y="340" text-anchor="middle" class="tick">5k</text>
-  <line x1="162.7" y1="58" x2="162.7" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="162.7" y="340" text-anchor="middle" class="tick">20k</text>
-  <line x1="220.1" y1="58" x2="220.1" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="220.1" y="340" text-anchor="middle" class="tick">50k</text>
-  <line x1="263.5" y1="58" x2="263.5" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="263.5" y="340" text-anchor="middle" class="tick">100k</text>
-  <line x1="332.2" y1="58" x2="332.2" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="332.2" y="340" text-anchor="middle" class="tick">300k</text>
-  <line x1="407.6" y1="58" x2="407.6" y2="326" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="407.6" y="340" text-anchor="middle" class="tick">1M</text>
-  <line x1="62" y1="277.7" x2="424" y2="277.7" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="280.7" text-anchor="end" class="tick">10 ms</text>
-  <line x1="62" y1="208.5" x2="424" y2="208.5" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="211.5" text-anchor="end" class="tick">100 ms</text>
-  <line x1="62" y1="139.3" x2="424" y2="139.3" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="142.3" text-anchor="end" class="tick">1 s</text>
-  <line x1="62" y1="70.2" x2="424" y2="70.2" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="73.2" text-anchor="end" class="tick">10 s</text>
-  <line x1="241.8" y1="58" x2="241.8" y2="326" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3"/>
-  <text x="237.8" y="320" text-anchor="end" class="small">min of 3</text>
-  <text x="245.8" y="320" text-anchor="start" class="small">1 run</text>
-  <rect x="62" y="58" width="362" height="268" fill="none" stroke="#94a3b8" stroke-width="1"/>
-  <text x="243.0" y="356" text-anchor="middle" class="lblb">Sequence length (bp, log scale)</text>
-  <text x="16" y="192.0" text-anchor="middle" class="lblb" transform="rotate(-90 16 192.0)">Wall time (log)</text>
-  <path d="M 76.0 291.5 L 162.7 249.4 L 220.1 201.6 L 263.5 161.6 L 332.2 140.3 L 407.6 72.2" fill="none" stroke="#1b365d" stroke-width="2"/>
-  <circle cx="76.0" cy="291.5" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="162.7" cy="249.4" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="220.1" cy="201.6" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="263.5" cy="161.6" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="332.2" cy="140.3" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="407.6" cy="72.2" r="3.2" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <path d="M 76.0 287.9 L 162.7 244.6 L 220.1 206.9 L 263.5 175.0 L 332.2 134.6 L 407.6 79.7" fill="none" stroke="#2563eb" stroke-width="2"/>
-  <circle cx="76.0" cy="287.9" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="162.7" cy="244.6" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="220.1" cy="206.9" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="263.5" cy="175.0" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="332.2" cy="134.6" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="407.6" cy="79.7" r="3.2" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <path d="M 76.0 315.9 L 162.7 279.2 L 220.1 236.5 L 263.5 199.2" fill="none" stroke="#0d9488" stroke-width="2"/>
-  <circle cx="76.0" cy="315.9" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="162.7" cy="279.2" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="220.1" cy="236.5" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="263.5" cy="199.2" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <path d="M 263.5 278.0 L 332.2 251.2 L 407.6 194.3" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="5,3"/>
-  <circle cx="263.5" cy="278.0" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="332.2" cy="251.2" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="407.6" cy="194.3" r="3.2" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <path d="M 263.5 224.9 L 332.2 167.6 L 407.6 97.6" fill="none" stroke="#d97706" stroke-width="2"/>
-  <circle cx="263.5" cy="224.9" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="332.2" cy="167.6" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="407.6" cy="97.6" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <path d="M 263.5 288.8 L 332.2 271.9 L 407.6 216.7" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3"/>
-  <circle cx="263.5" cy="288.8" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="332.2" cy="271.9" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="407.6" cy="216.7" r="3.2" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <text x="269.5" y="196.2" text-anchor="start" class="small" style="fill:#0d9488;font-weight:600">† fallback (&gt;=300k)</text>
-  <rect x="66" y="64" width="160" height="90" rx="4" fill="#ffffff" fill-opacity="0.93" stroke="#e2e8f0"/>
-  <line x1="70" y1="76" x2="88" y2="76" stroke="#1b365d" stroke-width="2"/>
-  <text x="93" y="79" class="small">Nucleics full 1% (8t)</text>
-  <line x1="70" y1="90" x2="88" y2="90" stroke="#2563eb" stroke-width="2"/>
-  <text x="93" y="93" class="small">Nucleics --linear 1% (8t)</text>
-  <line x1="70" y1="104" x2="88" y2="104" stroke="#0d9488" stroke-width="2"/>
-  <text x="93" y="107" class="small">Nucleics --wfa 1% (1t)</text>
-  <line x1="70" y1="118" x2="88" y2="118" stroke="#0d9488" stroke-width="2" stroke-dasharray="5,3"/>
-  <text x="93" y="121" class="small">Nucleics --wfa 0.1% (1t)</text>
-  <line x1="70" y1="132" x2="88" y2="132" stroke="#d97706" stroke-width="2"/>
-  <text x="93" y="135" class="small">WFA2 BiWFA 1% (1t)</text>
-  <line x1="70" y1="146" x2="88" y2="146" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3"/>
-  <text x="93" y="149" class="small">WFA2 BiWFA 0.1% (1t)</text>
-  <text x="468" y="22" class="title">(b) Real protein benchmark (BLOSUM62, Table 5)</text>
-  <text x="468" y="36" class="sub">Median wall time (ms, log scale); 5 NCBI RefSeq orthologues</text>
-  <line x1="508" y1="303.3" x2="864" y2="303.3" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="306.3" text-anchor="end" class="tick">2</text>
-  <line x1="508" y1="262.6" x2="864" y2="262.6" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="265.6" text-anchor="end" class="tick">5</text>
-  <line x1="508" y1="231.9" x2="864" y2="231.9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="234.9" text-anchor="end" class="tick">10</text>
-  <line x1="508" y1="183.1" x2="864" y2="183.1" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="186.1" text-anchor="end" class="tick">30</text>
-  <line x1="508" y1="129.6" x2="864" y2="129.6" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="132.6" text-anchor="end" class="tick">100</text>
-  <line x1="508" y1="80.8" x2="864" y2="80.8" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="502" y="83.8" text-anchor="end" class="tick">300</text>
-  <rect x="508" y="74" width="356" height="252" fill="none" stroke="#94a3b8" stroke-width="1"/>
-  <text x="470" y="200.0" text-anchor="middle" class="lblb" transform="rotate(-90 470 200.0)">Median wall time (ms, log)</text>
-  <line x1="543.6" y1="74" x2="543.6" y2="326" stroke="#f1f5f9" stroke-width="1"/>
-  <line x1="543.6" y1="257.6" x2="543.6" y2="303.3" stroke="#cbd5e1" stroke-width="1.2"/>
-  <polygon points="529.6,253.4 533.8,257.6 529.6,261.8 525.4,257.6" fill="#64748b" stroke="#fff" stroke-width="0.8"/>
-  <polygon points="536.6,298.8 532.4,307.1 540.8,307.1" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="543.6" cy="301.2" r="4.0" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="550.6" cy="303.3" r="4.0" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="557.6" cy="301.2" r="4.0" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <text x="543.6" y="340" text-anchor="middle" class="small">TP53</text>
-  <text x="543.6" y="351" text-anchor="middle" class="small">393/390 aa</text>
-  <line x1="614.8" y1="74" x2="614.8" y2="326" stroke="#f1f5f9" stroke-width="1"/>
-  <line x1="614.8" y1="136.4" x2="614.8" y2="255.3" stroke="#cbd5e1" stroke-width="1.2"/>
-  <polygon points="600.8,132.2 605.0,136.4 600.8,140.6 596.6,136.4" fill="#64748b" stroke="#fff" stroke-width="0.8"/>
-  <polygon points="607.8,248.6 603.6,256.9 612.0,256.9" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="614.8" cy="254.5" r="4.0" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="621.8" cy="255.3" r="4.0" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="628.8" cy="255.3" r="4.0" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <text x="614.8" y="340" text-anchor="middle" class="small">POLR2A</text>
-  <text x="614.8" y="351" text-anchor="middle" class="small">1,970/1,733</text>
-  <line x1="686.0" y1="74" x2="686.0" y2="326" stroke="#f1f5f9" stroke-width="1"/>
-  <line x1="686.0" y1="136.4" x2="686.0" y2="256.0" stroke="#cbd5e1" stroke-width="1.2"/>
-  <polygon points="672.0,132.2 676.2,136.4 672.0,140.6 667.8,136.4" fill="#64748b" stroke="#fff" stroke-width="0.8"/>
-  <polygon points="679.0,243.8 674.8,252.1 683.2,252.1" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="686.0" cy="253.1" r="4.0" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="693.0" cy="256.0" r="4.0" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="700.0" cy="255.3" r="4.0" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <text x="686.0" y="340" text-anchor="middle" class="small">BRCA1</text>
-  <text x="686.0" y="351" text-anchor="middle" class="small">1,863/1,812</text>
-  <line x1="757.2" y1="74" x2="757.2" y2="326" stroke="#f1f5f9" stroke-width="1"/>
-  <line x1="757.2" y1="111.0" x2="757.2" y2="251.0" stroke="#cbd5e1" stroke-width="1.2"/>
-  <polygon points="743.2,106.8 747.4,111.0 743.2,115.2 739.0,111.0" fill="#64748b" stroke="#fff" stroke-width="0.8"/>
-  <polygon points="750.2,227.8 746.0,236.1 754.4,236.1" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="757.2" cy="234.1" r="4.0" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="764.2" cy="240.1" r="4.0" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="771.2" cy="251.0" r="4.0" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <text x="757.2" y="340" text-anchor="middle" class="small">MTOR</text>
-  <text x="757.2" y="351" text-anchor="middle" class="small">2,549/2,549</text>
-  <line x1="828.4" y1="74" x2="828.4" y2="326" stroke="#f1f5f9" stroke-width="1"/>
-  <line x1="828.4" y1="93.3" x2="828.4" y2="241.2" stroke="#cbd5e1" stroke-width="1.2"/>
-  <polygon points="814.4,89.1 818.6,93.3 814.4,97.5 810.2,93.3" fill="#64748b" stroke="#fff" stroke-width="0.8"/>
-  <polygon points="821.4,215.4 817.2,223.7 825.6,223.7" fill="#d97706" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="828.4" cy="222.3" r="4.0" fill="#1b365d" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="835.4" cy="230.1" r="4.0" fill="#2563eb" stroke="#fff" stroke-width="0.8"/>
-  <circle cx="842.4" cy="241.2" r="4.0" fill="#0d9488" stroke="#fff" stroke-width="0.8"/>
-  <text x="828.4" y="340" text-anchor="middle" class="small">ATM</text>
-  <text x="828.4" y="351" text-anchor="middle" class="small">3,056/3,066</text>
-  <polygon points="512,45 516,49 512,53 508,49" fill="#64748b"/>
-  <text x="520" y="52" class="small">seq-align (1t)</text>
-  <polygon points="632,45 628,53 636,53" fill="#d97706"/>
-  <text x="640" y="52" class="small">parasail scan (1t)</text>
-  <circle cx="752" cy="49" r="3.6" fill="#1b365d"/>
-  <text x="760" y="52" class="small">Nucleics full (1t)</text>
-  <circle cx="512" cy="61" r="3.6" fill="#2563eb"/>
-  <text x="520" y="64" class="small">Nucleics --lin (1t)</text>
-  <circle cx="632" cy="61" r="3.6" fill="#0d9488"/>
-  <text x="640" y="64" class="small">Nucleics --lin (8t)</text>
+  <rect width="760" height="384" fill="#ffffff"/>
+  <text x="8" y="20" class="panel">a</text>
+  <line x1="73.0" y1="40" x2="73.0" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="73.0" y="318" class="tick" text-anchor="middle">5k</text>
+  <line x1="128.6" y1="40" x2="128.6" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="128.6" y="318" class="tick" text-anchor="middle">20k</text>
+  <line x1="165.3" y1="40" x2="165.3" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="165.3" y="318" class="tick" text-anchor="middle">50k</text>
+  <line x1="193.1" y1="40" x2="193.1" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="193.1" y="318" class="tick" text-anchor="middle">100k</text>
+  <line x1="237.2" y1="40" x2="237.2" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="237.2" y="318" class="tick" text-anchor="middle">300k</text>
+  <line x1="285.5" y1="40" x2="285.5" y2="304" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="285.5" y="318" class="tick" text-anchor="middle">1M</text>
+  <line x1="64" y1="256.4" x2="296" y2="256.4" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="58" y="259.9" class="tick" text-anchor="end">10 ms</text>
+  <line x1="64" y1="188.3" x2="296" y2="188.3" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="58" y="191.8" class="tick" text-anchor="end">100 ms</text>
+  <line x1="64" y1="120.1" x2="296" y2="120.1" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="58" y="123.6" class="tick" text-anchor="end">1 s</text>
+  <line x1="64" y1="52.0" x2="296" y2="52.0" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="58" y="55.5" class="tick" text-anchor="end">10 s</text>
+  <line x1="64" y1="304" x2="296" y2="304" stroke="#9a9a9a" stroke-width="1"/>
+  <line x1="64" y1="40" x2="64" y2="304" stroke="#9a9a9a" stroke-width="1"/>
+  <text x="180.0" y="336" class="axis" text-anchor="middle">Sequence length (bp, log scale)</text>
+  <text x="16" y="172.0" class="axis" text-anchor="middle" transform="rotate(-90 16 172.0)">Wall time (log scale)</text>
+  <line x1="179.2" y1="40" x2="179.2" y2="304" stroke="#9a9a9a" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="175.2" y="51" class="tick" text-anchor="end">best of 3</text>
+  <text x="183.2" y="51" class="tick">1 run</text>
+  <path d="M 73.0 270.1 L 128.6 228.6 L 165.3 181.5 L 193.1 142.0 L 237.2 121.0 L 285.5 54.0" fill="none" stroke="#0072B2" stroke-width="1.8"/>
+  <circle cx="73.0" cy="270.1" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="128.6" cy="228.6" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="165.3" cy="181.5" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="193.1" cy="142.0" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="237.2" cy="121.0" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="285.5" cy="54.0" r="3.0" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="292.5" y="52.5" class="lbl">full 1%, 8t</text>
+  <path d="M 73.0 266.5 L 128.6 223.8 L 165.3 186.7 L 193.1 155.3 L 237.2 115.5 L 285.5 61.3" fill="none" stroke="#56B4E9" stroke-width="1.8"/>
+  <circle cx="73.0" cy="266.5" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="128.6" cy="223.8" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="165.3" cy="186.7" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="193.1" cy="155.3" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="237.2" cy="115.5" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="285.5" cy="61.3" r="3.0" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="292.5" y="70.8" class="lbl">--linear 1%, 8t</text>
+  <path d="M 193.1 204.4 L 237.2 147.9 L 285.5 79.0" fill="none" stroke="#E69F00" stroke-width="1.8"/>
+  <circle cx="193.1" cy="204.4" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="237.2" cy="147.9" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="285.5" cy="79.0" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="292.5" y="82.5" class="lbl">BiWFA 1%</text>
+  <path d="M 193.1 256.7 L 237.2 230.4 L 285.5 174.2" fill="none" stroke="#009E73" stroke-width="1.8" stroke-dasharray="5,3"/>
+  <circle cx="193.1" cy="256.7" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="237.2" cy="230.4" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="285.5" cy="174.2" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="292.5" y="177.7" class="lbl">--wfa 0.1%</text>
+  <path d="M 193.1 267.4 L 237.2 250.7 L 285.5 196.3" fill="none" stroke="#E69F00" stroke-width="1.8" stroke-dasharray="5,3"/>
+  <circle cx="193.1" cy="267.4" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="237.2" cy="250.7" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="285.5" cy="196.3" r="3.0" fill="#E69F00" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="292.5" y="199.8" class="lbl">BiWFA 0.1%</text>
+  <path d="M 73.0 294.0 L 128.6 257.9 L 165.3 215.8 L 193.1 179.1" fill="none" stroke="#009E73" stroke-width="1.8"/>
+  <circle cx="73.0" cy="294.0" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="128.6" cy="257.9" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="165.3" cy="215.8" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <circle cx="193.1" cy="179.1" r="3.0" fill="#009E73" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="134.6" y="273.9" class="lbl">--wfa 1%†</text>
+  <text x="64" y="356" class="key">Nucleics Align: full, --linear, --wfa; WFA2: BiWFA. Solid 1%, dashed 0.1%.</text>
+  <text x="436" y="20" class="panel">b</text>
+  <line x1="548.0" y1="40" x2="548.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="548.0" y="314" class="tick" text-anchor="middle">0</text>
+  <line x1="576.0" y1="40" x2="576.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="576.0" y="314" class="tick" text-anchor="middle">2</text>
+  <line x1="604.0" y1="40" x2="604.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="604.0" y="314" class="tick" text-anchor="middle">4</text>
+  <line x1="632.0" y1="40" x2="632.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="632.0" y="314" class="tick" text-anchor="middle">6</text>
+  <line x1="660.0" y1="40" x2="660.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="660.0" y="314" class="tick" text-anchor="middle">8</text>
+  <line x1="688.0" y1="40" x2="688.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="688.0" y="314" class="tick" text-anchor="middle">10</text>
+  <line x1="716.0" y1="40" x2="716.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="716.0" y="314" class="tick" text-anchor="middle">12</text>
+  <line x1="744.0" y1="40" x2="744.0" y2="300" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="744.0" y="314" class="tick" text-anchor="middle">14</text>
+  <line x1="548" y1="300" x2="744" y2="300" stroke="#9a9a9a" stroke-width="1"/>
+  <line x1="548" y1="40" x2="548" y2="300" stroke="#9a9a9a" stroke-width="1"/>
+  <text x="646.0" y="332" class="axis" text-anchor="middle">Median CLI wall time (ms)</text>
+  <text x="540" y="64.0" class="name" text-anchor="end">TP53</text>
+  <text x="540" y="77.0" class="sub" text-anchor="end">393 / 390 aa</text>
+  <line x1="548" y1="52.5" x2="576.0" y2="52.5" stroke="#D55E00" stroke-opacity="0.35" stroke-width="1"/>
+  <polygon points="576.0,48.3 572.4,55.4 579.6,55.4" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="61.5" x2="577.4" y2="61.5" stroke="#0072B2" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="577.4" cy="61.5" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="70.5" x2="576.0" y2="70.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="576.0" cy="70.5" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="79.5" x2="577.4" y2="79.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="577.4" cy="79.5" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <line x1="548" y1="92" x2="744" y2="92" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="540" y="116.0" class="name" text-anchor="end">POLR2A</text>
+  <text x="540" y="129.0" class="sub" text-anchor="end">1,970 / 1,733 aa</text>
+  <line x1="548" y1="104.5" x2="634.8" y2="104.5" stroke="#D55E00" stroke-opacity="0.35" stroke-width="1"/>
+  <polygon points="634.8,100.3 631.2,107.4 638.4,107.4" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="113.5" x2="632.0" y2="113.5" stroke="#0072B2" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="632.0" cy="113.5" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="122.5" x2="630.6" y2="122.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="630.6" cy="122.5" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="131.5" x2="630.6" y2="131.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="630.6" cy="131.5" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <line x1="548" y1="144" x2="744" y2="144" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="540" y="168.0" class="name" text-anchor="end">BRCA1</text>
+  <text x="540" y="181.0" class="sub" text-anchor="end">1,863 / 1,812 aa</text>
+  <line x1="548" y1="156.5" x2="644.6" y2="156.5" stroke="#D55E00" stroke-opacity="0.35" stroke-width="1"/>
+  <polygon points="644.6,152.3 641.0,159.4 648.2,159.4" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="165.5" x2="634.8" y2="165.5" stroke="#0072B2" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="634.8" cy="165.5" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="174.5" x2="629.2" y2="174.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="629.2" cy="174.5" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="183.5" x2="630.6" y2="183.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="630.6" cy="183.5" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <line x1="548" y1="196" x2="744" y2="196" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="540" y="220.0" class="name" text-anchor="end">MTOR</text>
+  <text x="540" y="233.0" class="sub" text-anchor="end">2,549 / 2,549 aa</text>
+  <line x1="548" y1="208.5" x2="686.6" y2="208.5" stroke="#D55E00" stroke-opacity="0.35" stroke-width="1"/>
+  <polygon points="686.6,204.3 683.0,211.4 690.2,211.4" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="217.5" x2="681.0" y2="217.5" stroke="#0072B2" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="681.0" cy="217.5" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="226.5" x2="664.2" y2="226.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="664.2" cy="226.5" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="235.5" x2="639.0" y2="235.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="639.0" cy="235.5" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <line x1="548" y1="248" x2="744" y2="248" stroke="#e4e4e4" stroke-width="0.8"/>
+  <text x="540" y="272.0" class="name" text-anchor="end">ATM</text>
+  <text x="540" y="285.0" class="sub" text-anchor="end">3,056 / 3,066 aa</text>
+  <line x1="548" y1="260.5" x2="731.4" y2="260.5" stroke="#D55E00" stroke-opacity="0.35" stroke-width="1"/>
+  <polygon points="731.4,256.3 727.8,263.4 735.0,263.4" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="269.5" x2="721.6" y2="269.5" stroke="#0072B2" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="721.6" cy="269.5" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="278.5" x2="693.6" y2="278.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="693.6" cy="278.5" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <line x1="548" y1="287.5" x2="661.4" y2="287.5" stroke="#56B4E9" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="661.4" cy="287.5" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <polygon points="444.0,344.8 440.4,351.9 447.6,351.9" fill="#D55E00" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="452" y="352" class="key">parasail scan, 1t</text>
+  <circle cx="554.4" cy="349.0" r="3.6" fill="#0072B2" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="562.4" y="352" class="key">Nucleics full, 1t</text>
+  <circle cx="444.0" cy="364.0" r="3.6" fill="#56B4E9" stroke="#ffffff" stroke-width="1.0"/>
+  <text x="452" y="367" class="key">Nucleics --linear, 1t</text>
+  <circle cx="575.2" cy="364.0" r="3.6" fill="#ffffff" stroke="#56B4E9" stroke-width="1.4"/>
+  <text x="583.2" y="367" class="key">Nucleics --linear, 8t</text>
 </svg>
