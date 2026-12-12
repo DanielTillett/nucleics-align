@@ -1,11 +1,11 @@
 <p align="center">
-  <img src=".github/social-preview.png" width="720"
-       alt="Nucleics Align: fast, exact Smith-Waterman and Needleman-Wunsch alignment in C, with Python and Perl. An example alignment of GATTACAGATTACA against GATCACAGTTACA shows matches, a mismatch and a gap.">
+  <img src="docs/figures/nucleics-align-hero.png" width="760"
+       alt="Nucleics Align v2.1: fast, exact pairwise DNA and protein alignment in C11, Python and Perl — mirrored four-channel chromatogram traces locked together by vertical alignment tie-lines and an indel gap bridge.">
 </p>
 
 # Nucleics Align
 
-**Fast, exact pairwise sequence alignment in C**: optimal local (Smith-Waterman) and global (Needleman-Wunsch) alignment with affine gaps, from the command line, Python, Perl or C.
+**Fast, exact pairwise sequence alignment in C11**: optimal local (Smith-Waterman) and global (Needleman-Wunsch) alignment with affine gaps, from the command line, Python, Perl, or C/C++ — with zero external alignment-library dependencies.
 
 [![CI](https://github.com/DanielTillett/nucleics-align/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielTillett/nucleics-align/actions/workflows/ci.yml)
 [![Licence: BSD 3-Clause](https://img.shields.io/badge/licence-BSD%203--Clause-blue.svg)](LICENSE)
@@ -13,15 +13,23 @@
 ![Python 3.7+](https://img.shields.io/badge/python-3.7%2B-3776ab.svg)
 ![Platforms: Linux | macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-lightgrey.svg)
 
-## Why I built this
+## Why Nucleics Align?
 
-I started from Isaac Turner's [seq-align](https://github.com/noporpoise/seq-align), which I have always liked for one simple reason: it is straightforward, exact, and gives you the real Needleman-Wunsch or Smith-Waterman alignment without heuristics getting in the way. The catch was speed and memory. Aligning a 20 kb DNA pair took 10 seconds and 4.6 GB of RAM; at 50 kb it would have needed ~30 GB, so it could not be run on a typical desktop.
+Heuristic mappers like `minimap2` and `BLAST+` are built for searching huge databases, not proving optimality—they can miss the true optimal alignment around complex indels, repeats, or divergent regions. Yet whenever you need a **guaranteed exact** affine-gap alignment (comparing viral or organelle genomes, validating Sanger/amplicon variants across indels, aligning full-length proteins with BLOSUM/PAM matrices, or establishing ground truth for heuristic pipelines), existing exact libraries each force a sharp compromise:
 
-Nucleics Align keeps the same mathematics and tie-breaking rules, and adds striped SIMD fills, multi-threading, exact banding, difference-encoded lanes, a linear-space global aligner (Hirschberg / Myers-Miller), Myers' bit-vector edit distance, and wavefront alignment (`--wfa`). The rule throughout has been simple: **every default speed-up must produce the same alignment as the plain dynamic programming it replaces** (see [CHANGELOG.md](CHANGELOG.md) for the few intentional bug fixes).
+| Tool | What it does best | Where it hits a wall |
+|---|---|---|
+| **`WFA2` / `BiWFA`** | Blazing fast on near-identical DNA ($\le 1\%$ divergence) | Slows sharply on divergent (10%+) or unrelated DNA; no protein substitution matrices |
+| **`ksw2`** | General affine scoring (SSE4.1 difference-encoded) | Single-threaded per pair; unbanded 50 kb global traceback takes **2.76 GiB** RAM (and lacks AVX2) |
+| **`parasail`** | Dedicated AVX2 kernels (fastest in-process on short BLOSUM62 proteins) | Single-threaded per pair; 32-bit 50 kb global DNA traceback takes **9.5 GiB** RAM |
+| **`edlib`** | Ultra-fast unit-cost edit distance | Unit-cost Levenshtein only—no affine gap penalties or substitution matrices |
+| **`SSW`** | Fast 16-bit local alignment at moderate divergence | Local only; saturates at `INT16_MAX` (`32,767`) on long closely related sequences |
 
-**When to use it:** When you want an exact, reproducible affine-gap alignment of sequence pairs, from short PCR primers up to megabase sequences.
+**Nucleics Align (v2.1.0)** extends Isaac Turner's [seq-align](https://github.com/noporpoise/seq-align) to unify all four modern exact acceleration families in one portable C11 library and CLI suite: certified global and local banding with affine gap-chaining seed pruning, peeled-edge 8/16-bit difference-encoded striped SIMD, linear-space Hirschberg/Myers-Miller (`--linear`), budgeted bidirectional wavefront alignment (`--wfa`), and Ukkonen-banded Myers bit-vector edit distance (`--scoreonly`).
 
-**When to use something else:** If you are mapping millions of reads to a reference genome, use a seed-and-extend mapper like `minimap2`. If you only ever need unit-cost Levenshtein edit distance, `edlib` is built for that.
+- **Strict determinism by default:** every default matrix optimisation produces the **exact same score and byte-identical Gotoh traceback** as plain scalar dynamic programming (verified by ~11 million randomised differential tests across 12 suites).
+- **Explicit speed/memory modes:** opt-in `--linear`, `--wfa`, `--scoreonly`, and `--fastlocal` guarantee the exact same optimal score when you want megabyte-scale RAM or maximum speed on close or megabase sequences.
+- **When to use something else:** for mapping millions of reads to a gigabase reference, use `minimap2`. If you exclusively align $\le 1\%$ divergent DNA up to ~100 kb, `WFA2 BiWFA` is 1.7–2.1× faster than `--wfa`; for warm in-process short protein loops, `parasail scan` is 2.3–3.7× faster; for unrelated unit-cost edit distance, `edlib` remains faster.
 
 <p align="center">
   <img src="docs/figures/alignment-modes.svg" width="760" alt="Global vs overlap vs local alignment of the same two DNA sequences">
@@ -96,27 +104,33 @@ The library depends on nothing but pthreads; the command line tools also need zl
 
 </details>
 
-## Performance at a glance
+## How it compares to other exact aligners
 
-Global alignment wall time on a desktop 8-core Linux machine (AMD Ryzen 7 5700G, 8 default threads, default `make` build):
+Five-seed median wall time and peak RSS on a standard 8-core Linux desktop (AMD Ryzen 7 5700G, GCC 13.3.0 `-O3`, default DNA global `+1 / -2 / -4 / -1`; every tool programmatically asserted to return the identical optimal score):
+
+| Global 50 kb DNA (`+1/-2/-4/-1`) | 1% sub. | 10% sub. | Unrelated | Peak RSS (1% / 10% / unrel.) |
+|---|---:|---:|---:|---:|
+| **Nucleics Align `--wfa` (1T)** | 41.8 ms | *(falls back)* | *(falls back)* | 3.2 MiB |
+| **Nucleics Align default (1T)** | 67.4 ms | 498.3 ms | 665.9 ms | 22.7 / 558.8 / 2,392 MiB |
+| **Nucleics Align `--linear` (1T)** | 116.8 ms | 378.3 ms | 581.8 ms | **4.3 / 4.7 / 6.3 MiB** |
+| **Nucleics Align `--linear` (8T)** | 86.5 ms | **143.1 ms** | **203.3 ms** | **4.8 / 5.6 / 6.8 MiB** |
+| `WFA2 BiWFA` (1T) | **19.6 ms** | 894.0 ms | 11,096.9 ms | 5.4 / 18.5 / 44.2 MiB |
+| `ksw2` (unbanded SSE4.1, 1T) | 2,540.0 ms | 2,537.5 ms | 2,502.7 ms | 2,762 / 2,759 / 2,762 MiB |
+| `ksw2` (enclosing band $w=b+\|D\|$, 1T) | 84.6 ms | — | — | 89.7 MiB |
+| `parasail` (scan32 AVX2, 1T) | 6,086.1 ms | 6,066.8 ms | 6,210.4 ms | 9,541 / 9,534 / 9,540 MiB |
+
+Key crossovers across all benchmarks (20 kb–1 Mb DNA, real genomes, and BLOSUM62 proteins):
+- **Divergent & unrelated DNA (20–50 kb):** single-threaded `--linear` uses **3.1–6.3 MiB** and leads every single-threaded comparator—**3.9–6.7×** faster than unbanded `ksw2` (134–587× less RAM), **8.5–16.0×** faster than 32-bit `parasail` (392–2,029× less RAM), **2.1–2.4×** faster than `WFA2 BiWFA` at 10%, and **14.8–19.1×** faster on unrelated pairs (up to **54.6× faster** on 8 threads). Across all six 20–50 kb workloads, single-threaded `--linear` is **3.9–21.7×** faster than unbanded `ksw2` and **8.5–52.1×** faster than `parasail`.
+- **Megabase & real genomes (8T):** aligns 29.9 kb SARS-CoV-2 in **4.9 ms** (2.7 MiB, `--wfa`), 197 kb Mpox in **7.4 ms** global / **180.5 ms** exact best-hit local, 580 kb *M. genitalium* in **1.47 s** (28.2 MiB, `--linear`), and **1 Mb at 1%** in **3.06 s** (296 MiB, `full`) or **3.96 s** (50 MiB, `--linear`)—both faster than single-threaded `WFA2 BiWFA` (**4.29 s**). At 1 Mb 0.1%, `--wfa` takes **174.2 ms** (11 MiB).
+- **Local, edit distance, & proteins:** certified banded local avoids `SSW`'s 16-bit saturation (`32,767`) at 20 kb 1% (**31.6 ms** 8T, 4.4 MiB; **21.3 ms** `--fastlocal`), while `SSW` stays faster 1T at 10%; `--scoreonly` edges out `edlib` at 1% unit-cost edit distance (**3.1 vs 3.5 ms** at 20 kb; **6.2 vs 6.5 ms** at 50 kb); on BLOSUM62 proteins up to 3,066 aa (ATM in **8.8 ms**, 2.5 MiB on 8T), `parasail scan` is faster in-process (2.3–3.7×) while `--linear` cuts peak CLI RAM **3.4–7.8×** on the four larger proteins.
+
+Global alignment scaling on `pop-os` (AMD Ryzen 7 5700G, 8 default threads, default `make` build):
 
 <p align="center">
   <img src="docs/figures/perf-pop-os.svg" width="760" alt="Global alignment wall time on pop-os (Ryzen 7 5700G) across 5 kb to 1 Mb">
 </p>
 
-Compared against other exact aligners on 20 kb simulated DNA (AMD Ryzen AI Max+ 395, wall time best of 3; every tool returned the same optimal score):
-
-| Tool | 1% divergence | 10% divergence | Unrelated | Peak memory |
-|---|---|---|---|---|
-| seq-align (original) | 9.55 s | 9.75 s | 10.56 s | 4.6 GB |
-| **Nucleics Align (default)** | **0.02 s** | 0.05 s | 0.06 s | 8 – 391 MiB |
-| **Nucleics Align `--linear`** | 0.03 s | **0.04 s** | **0.05 s** | **3 MiB** |
-| parasail | 1.17 s | 1.28 s | 0.76 s | 1.5 GB |
-| ksw2 | 0.33 s | 0.35 s | 0.34 s | 524 MB |
-| WFA2 | 0.01 s | 0.90 s | 23.3 s | 23 MB – 16.9 GB |
-| WFA2 BiWFA | 0.01 s | 0.54 s | 10.3 s | 8 – 24 MB |
-
-Nucleics Align used up to 16 threads while the other tools ran on one; even on a single thread (`--threads 1`), Nucleics Align takes 0.07–0.10 s against ksw2's 0.34–0.35 s. See [docs/performance.md](docs/performance.md) for the full tables (up to 1 Mb) and how each optimisation works.
+See [docs/performance.md](docs/performance.md) and the full [manuscript PDF](paper/manuscript.pdf) for complete tables, proofs, and reproducible benchmark harnesses.
 
 ## Python
 
