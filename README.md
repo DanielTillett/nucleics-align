@@ -52,7 +52,7 @@ Here is the checklist I use myself:
 | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | $O(s)$-space BiWFA with 32-byte AVX2 match extension (174.2 ms / 11 MiB at 1 Mb 0.1%); raise its diagonal-update cap with `--wfabudget <n>` for longer 1% pairs |
 | Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–96 MiB even at 1 Mb and 5% divergence; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
 | Mixed batch of short and long pairs | `./bin/needleman_wunsch --linearabove 100000 --printscores --file pairs.fa` | Exact matrices for short pairs, linear memory for long ones |
-| Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorized/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
+| Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
 | Best local hit | `./bin/smith_waterman --maxhits 1 --file pairs.fa.gz` | Certified exact banded Smith-Waterman on similar large pairs and $O(n)$-memory rectangle scans otherwise; skips indexing sub-optimal hits (add opt-in `--fastlocal` for ~4 MiB verified BiWFA/linear reconstruction) |
 | Protein alignment | `./bin/needleman_wunsch --scoring BLOSUM62 seqA seqB` | Built-in PAM30, PAM70, BLOSUM80, BLOSUM62 |
 | Overlap alignment | `./bin/needleman_wunsch --freestartgap --freeendgap seqA seqB` | Free overhangs at both ends |
@@ -72,6 +72,7 @@ Nucleics Align builds on Linux, macOS, and Windows under WSL (native Windows com
 | `make test` | Runs the C unit tests and the CLI fixtures |
 | `make SANITIZE=1 test` | Same, under AddressSanitizer and UndefinedBehaviorSanitizer |
 | `make NATIVE=1` | Tunes for your CPU (`-march=native`, enabling AVX-512 where present) |
+| `make NO_SIMD=1` | Scalar-only build without SIMD kernels |
 | `make DEBUG=1` | Unoptimised build with debug symbols |
 
 There is no `make install`: run the binaries straight from `bin/` or copy them onto your `PATH`.
@@ -199,9 +200,10 @@ The full [documentation index](docs/README.md) covers:
 - [Using the C library](docs/library.md): API signatures, options, tie-breaking and errors
 - [Performance](docs/performance.md): benchmarks up to 1 Mb and how every speed-up works
 - [Algorithms and references](docs/algorithms.md): the papers behind the code
+- [Manuscript (PDF)](paper/manuscript.pdf) ([Markdown](paper/manuscript.md), [LaTeX](paper/manuscript.tex)): full algorithmic proofs, five-seed comparator benchmarks, and appendices
 
 ## Citing, contributing & licence
 
-- **Citing:** Use [`CITATION.cff`](CITATION.cff) (or GitHub's **Cite this repository** button), plus the original method papers in [docs/algorithms.md](docs/algorithms.md).
+- **Citing:** Use [`CITATION.cff`](CITATION.cff) (or GitHub's **Cite this repository** button), the [manuscript](paper/manuscript.pdf), and the original method papers in [docs/algorithms.md](docs/algorithms.md).
 - **Contributing:** Open an issue or PR on [GitHub](https://github.com/DanielTillett/nucleics-align/issues); see [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 - **Licence:** [BSD 3-Clause](LICENSE); see [NOTICE](NOTICE) for attribution to Isaac Turner's `seq-align` (Unlicense) and the NCBI BLAST matrices in `scoring/`.

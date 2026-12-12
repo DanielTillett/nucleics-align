@@ -77,7 +77,7 @@ Flags for global alignment: `NA_FREE_START_GAP` and `NA_FREE_END_GAP` make a gap
 
 Every method returns the same optimal score. AUTO and FULL return the same alignment, chosen by the tie-breaking rules below; LINEAR and WFA, and AUTO once `na_aligner_set_linear_above()` or `na_aligner_set_linear_fallback()` has sent a pair to linear memory, may return another alignment with that score.
 
-`na_global_score(al, a, len_a, b, len_b, sc, &score)` gives the score alone in linear memory (unit-cost scoring uses Myers' bit-vector algorithm; similar affine pairs use budgeted vectorized/bidirectional WFA). It ignores the method; for flags linear memory refuses, it aligns with the compact matrices and reports their score.
+`na_global_score(al, a, len_a, b, len_b, sc, &score)` gives the score alone in linear memory (unit-cost scoring uses Myers' bit-vector algorithm; similar affine pairs use budgeted vectorised/bidirectional WFA). It ignores the method; for flags linear memory refuses, it aligns with the compact matrices and reports their score.
 
 ## Local alignment
 

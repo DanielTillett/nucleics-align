@@ -48,7 +48,7 @@ For `1 / -2` DNA scoring, here are common `(gap_open, gap_extend)` combinations 
 
 Two other useful DNA options:
 - `--scoring DNA_HYBRIDIZATION` switches to a built-in hybridisation matrix (with `-10 / -10` gaps).
-- `--wildcard N 0` lets ambiguous `N` bases align to anything for score `0` instead of being penalised as a mismatch.
+- `--wildcard N 0` lets ambiguous `N` bases align to anything for score `0` (under default DNA scoring, equal symbols including `N/N` otherwise score as a match, whereas `N` against `A/C/G/T` scores as a mismatch).
 
 ## Proteins
 

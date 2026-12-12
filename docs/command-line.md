@@ -27,16 +27,16 @@ score: 5
 
 ### Choosing the right speed/memory mode
 
-By default, `needleman_wunsch` keeps one traceback byte per cell (12x smaller than full score matrices) and automatically bands similar pairs so most cells are never touched. Five flags give you extra control:
+By default, `needleman_wunsch` keeps one traceback byte per cell (12x smaller than full score matrices) and automatically bands similar pairs so most cells are never touched. Six flags give you extra control:
 
 | Flag | When to use it | Trade-off |
 |---|---|---|
 | `--wfa` | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | $O(s)$-space BiWFA with 32-byte AVX2 match extension; default diagonal-update cap `min(2^28, 256 * (len_a + len_b))` (override with `--wfabudget <n>`), falling back to matrices if exceeded |
 | `--wfabudget <n>` | Raise or tune the `--wfa` diagonal-update cap | Lets `--wfa` finish longer 1% pairs (e.g. 300 kb–1 Mb) instead of falling back |
-| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | $O(n)$ memory (46–110 MiB at 1 Mb) instead of gigabytes; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
+| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | $O(n)$ memory (46–96 MiB at 1 Mb) instead of gigabytes; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
 | `--linearabove <n>` | Mixed batches of short and long pairs | Matrices below `n` letters, linear space at or above `n` |
 | `--linearfallback` | Safety net on big batches | Switches to linear space only if a pair would run out of memory or overflow matrix dimensions |
-| `--scoreonly` | You only need the optimal score | Fastest for scores alone; uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorized/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
+| `--scoreonly` | You only need the optimal score | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
 
 > [!NOTE]
 > `--linear`, `--linearfallback`, `--linearabove` and `--wfa` always return the same optimal score as the default aligner, but if several alignments tie for the best score they may pick a different one. `--linear`, `--linearfallback`, `--linearabove`, `--wfa` and `--scoreonly` cannot be combined with `--printmatrices`. `--scoreonly` also cannot be combined with `--zam`, `--pretty` or `--colour`. `--linear` refuses `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches` and positive `--gapopen` (whereas `--scoreonly` and `--linearabove` fall back to the matrices for those).
