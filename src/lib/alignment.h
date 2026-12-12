@@ -106,6 +106,8 @@ typedef struct
   // trace_rows hold one strip of rows at a time, which alignment_trace_load()
   // fills again as needed (private; NULL otherwise)
   void *trace_strips;
+  // Reusable per-aligner worker team for multi-strip fills (private; NULL otherwise)
+  void *pool;
 } aligner_t;
 
 // Store alignment result here
@@ -294,6 +296,16 @@ bool alignment_myers_row(const sub_table_t *table, const scoring_t *scoring,
                          const char *seq_a, size_t len_a,
                          const char *seq_b, size_t len_b,
                          bool rev, score_t *cc);
+// Banded unit-cost Myers split row: fills cc[0..len_b] with exact edit
+// distances (-dist) for columns reachable within edit-distance bound K
+// (and neg_val elsewhere), given a total problem of total_m rows and
+// len_b columns.
+bool alignment_myers_row_banded(const sub_table_t *table,
+                                const scoring_t *scoring,
+                                const char *seq_a, size_t len_a,
+                                const char *seq_b, size_t len_b,
+                                size_t total_m, long long K,
+                                bool rev, score_t neg_val, score_t *cc);
 
 // Use the striped SIMD fill where it applies (default true). It gives the
 // same matrices as the scalar fill; turning it off is for tests/benchmarks
@@ -447,6 +459,26 @@ bool alignment_sw_trace_rows(const char *a, size_t len_a,
                              score_t max_score,
                              const score_t *row, size_t y0, size_t y1,
                              size_t xmax, uint8_t *trace);
+// Certified banded Smith-Waterman scan over diagonals [dlo, dhi] (x - y).
+// Returns exact best score and canonical endpoint (lowest x, then lowest y).
+bool alignment_sw_scan_banded(const char *a, size_t len_a,
+                              const char *b, size_t len_b,
+                              const scoring_t *scoring,
+                              const sub_table_t *table,
+                              ptrdiff_t dlo, ptrdiff_t dhi,
+                              const alignment_options_t *opts,
+                              score_t *best, size_t *x, size_t *y);
+// Certified banded Smith-Waterman scan + canonical exact traceback over
+// diagonals [dlo, dhi] (x - y) using per-strip top-row checkpoints.
+bool alignment_sw_banded_align(const char *a, size_t len_a,
+                               const char *b, size_t len_b,
+                               const scoring_t *scoring,
+                               const sub_table_t *table,
+                               ptrdiff_t dlo, ptrdiff_t dhi,
+                               score_t min_expected, score_t min_score,
+                               const alignment_options_t *opts,
+                               alignment_t *result,
+                               score_t *best, size_t *x, size_t *y);
 
 // Before reading the traceback byte of cell (x, y) of a band kept in strips
 // (aligner->trace_strips set), fill again the strip holding row y, up to

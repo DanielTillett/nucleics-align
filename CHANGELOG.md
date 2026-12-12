@@ -5,6 +5,47 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## Unreleased
+
+### Improved
+
+- **Seed-guided banding & strip fill (`src/lib/alignment_seeds.c`, `src/lib/alignment_band.c`):**
+  Early repeat cutoff in `seeds_find()` eliminates worst-case quadratic scans on
+  repetitive/homopolymer inputs; `seeds_index_b()` replaces `qsort()` with an
+  `O(n)` 11-bit stable LSD radix sort; `seeds_row()` uses a monotonic cursor and
+  reusable per-`seeds_t` scratch buffers; forward kept strips (`y1 < len_j`)
+  skip discarded traceback byte computation (`score_only`).
+- **Vectorized & bidirectional WFA score-only (`src/lib/alignment_wfa.c`, `src/lib/hirschberg.c`):**
+  `alignment_wfa_score()` now uses vectorized `wf_step()` and a bidirectional
+  meet-in-the-middle path with 32-byte AVX2 match extension for `len_a > 4096`.
+  Eligible affine `--scoreonly` (`hb_score()`) dispatches through budgeted WFA,
+  and `hb_align()` / `hb_diff()` use a budgeted WFA root score to seed the
+  initial lower bound (300 kb 0.1% `--scoreonly`: 141.9 -> 11.2 ms, 12.7x).
+- **Peeled-edge 8-bit/16-bit difference-encoded banded NW (`src/lib/alignment_diff.inc`, `src/lib/alignment_band.c`, `src/lib/alignment_kernel.c`):**
+  Banded NW strips peel row `y0` and column `c0 + 1` in exact 32-bit scalar,
+  validate band-safe difference bounds, and run the 8-bit (DNA, 4x SIMD lanes)
+  or 16-bit (BLOSUM62, 2x lanes) difference kernel on the interior while
+  preserving byte-identical canonical traceback (50 kb 10% `full`: 1,308 ->
+  128 ms on 16c/32t, 10.2x; 1-thread: 1,655 -> 357 ms, 4.6x).
+- **Certified exact banded Smith-Waterman (`src/lib/smith_waterman_rect.c`, `src/lib/alignment_kernel.c`):**
+  Large single-hit compact Smith-Waterman runs use a budgeted WFA lower bound
+  `L` to certify an exact diagonal band `[qt - n, m - qt]` (`R = L - smax - 2P`,
+  `qt = 1 + (R - 1)/smax`) that preserves exact optimal score and canonical
+  traceback bytes (100 kb 1% `sw --maxhits 1`: 1,559 -> 185 ms, 8.4x).
+  Opt-in `--fastlocal` uses the tighter `[q - n, m - q]` band for both forward
+  and reverse scans (100 kb 1%: 1,055 -> 166 ms, 6.4x).
+- **8-bit diff & peeled-edge banded Hirschberg + banded Myers split rows (`src/lib/hirschberg_pass.c`, `src/lib/alignment_myers.c`):**
+  Added 8-bit Suzuki-Kasahara difference-encoded Hirschberg passes
+  (`hb_block_pass_diff8()`), peeled-edge banded strips with A\*PA2
+  computational-volume narrowing in `hb_pass_banded()`, and banded unit-cost
+  Myers split rows (`alignment_myers_row_banded()`) for `--linear` (50 kb 1%
+  unit-cost `--linear`: 87.1 -> 24.1 ms, 3.6x).
+- **Threading & single-block overhead (`src/lib/alignment_kernel.c`, `src/lib/alignment.c`):**
+  Added a zero-overhead single-block fast path in `alignment_fill_blocks()`,
+  lane-width-aware strip threading thresholds, 64-byte aligned synchronization
+  arrays (`aln_done_t`, `hb_boundary_t`), and a reusable per-aligner worker
+  thread team (`aln_pool_t`).
+
 ## 2.0.0 - 26 Nov 2026
 
 ### Added

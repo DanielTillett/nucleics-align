@@ -87,7 +87,7 @@ typedef struct {
 // back out
 typedef struct {
   aligner_t *aligner; const sub_table_t *table; score_t min;
-  size_t c0, width; aln_done_t *left_done, *done;
+  size_t c0, width, r0_c0; aln_done_t *left_done, *done;
   const score_t *r0[3], *lc[3]; size_t lstride;
   uint8_t *trace; score_t *rc[3];
   bool track_best; score_t best_score; size_t best_x, best_y;
@@ -116,6 +116,9 @@ typedef struct {
 int alignment_diff_bits(const sub_table_t *table,
                         const scoring_t *scoring, score_t *floor,
                         score_t *ceiling);
+int alignment_band_diff_bits(const sub_table_t *table,
+                             const scoring_t *scoring, score_t *floor,
+                             score_t *ceiling);
 bool alignment_narrow_limit(const sub_table_t *table,
                             const scoring_t *scoring,
                             score_t min_score, size_t len_a,
@@ -147,6 +150,7 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
 
 // Always declared (stubbed when ALN_STRIPED is not defined)
 void trace_strips_free(void *ts_ptr);
+void aln_pool_free(void *pool_ptr);
 
 // Defined in alignment_fill.c
 score_t alignment_min_score(const scoring_t *scoring, char is_sw);

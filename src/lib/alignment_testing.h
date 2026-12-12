@@ -41,6 +41,7 @@ extern size_t hirschberg_reused_rows;
 // as wide as the scores allow; at least 4 vectors), and how many blocks
 // were cut into more than one part
 extern size_t hirschberg_part16_max_cols, hirschberg_parts16;
+extern size_t hirschberg_diff8_passes;
 // Score-only linear-space alignments under unit costs on one thread use
 // Myers' bit-vector algorithm (hirschberg_myers_enabled, default true), and
 // how many did

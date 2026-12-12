@@ -146,6 +146,200 @@ void trace_strips_free(void *ts_ptr)
   free(ts);
 }
 
+static inline uint8_t band_trace_code(score_t cur, score_t fa, score_t fb,
+                                      score_t fm)
+{
+  if(fa == cur) return GAP_A;
+  if(fb == cur) return GAP_B;
+  if(fm == cur) return MATCH;
+  return ALN_TRACE_NONE;
+}
+
+// Fill one banded strip (x = c0+1 .. c0+width, y = y0 .. y1) using 8/16-bit
+// difference-encoded lanes on the peeled interior (c0+2 .. c0+width,
+// y0+1 .. y1) whenever the peeled top/left edges satisfy the exact overflow
+// invariants; otherwise fall back to the 32-bit absolute striped kernel.
+static bool band_fill_strip(aligner_t *aligner, const sub_table_t *table,
+                            score_t min, size_t c0, size_t width,
+                            size_t y0, size_t y1,
+                            score_t *const r0[3], score_t *const lc[3],
+                            size_t ly0, bool need_trace,
+                            score_t *const lastrow[3],
+                            int diff_bits, score_t dfloor, score_t dceiling)
+{
+  const scoring_t *scoring = aligner->scoring;
+  const size_t height = y1 - y0 + 1;
+  if(diff_bits != 0 && aligner->opts.diff && width >= 2 && height >= 2) {
+    score_t *prow_buf = aln_malloc(3 * (width + 1) * sizeof(score_t));
+    score_t *pcol_buf = aln_malloc(3 * height * sizeof(score_t));
+    if(prow_buf != NULL && pcol_buf != NULL) {
+      score_t *prow[3] = {prow_buf, prow_buf + (width + 1),
+                          prow_buf + 2 * (width + 1)};
+      score_t *pcol[3] = {pcol_buf, pcol_buf + height,
+                          pcol_buf + 2 * height};
+      const score_t open = scoring->gap_open + scoring->gap_extend;
+      const score_t ext = scoring->gap_extend;
+      const size_t tn = table->n;
+      const int *sub_row = table->scores +
+        table->code[(unsigned char)aligner->seq_b[y0 - 1]] * tn;
+      // Peel row y0
+      prow[MATCH][0] = lc[MATCH][y0 - ly0];
+      prow[GAP_A][0] = lc[GAP_A][y0 - ly0];
+      prow[GAP_B][0] = lc[GAP_B][y0 - ly0];
+      score_t dM = lc[MATCH][y0 - 1 - ly0];
+      score_t dA = lc[GAP_A][y0 - 1 - ly0];
+      score_t dB = lc[GAP_B][y0 - 1 - ly0];
+      score_t eM = prow[MATCH][0], eA = prow[GAP_A][0], eB = prow[GAP_B][0];
+      for(size_t i = 1; i <= width; i++) {
+        const size_t x = c0 + i;
+        const int sub = sub_row[table->code[(unsigned char)aligner->seq_a[x - 1]]];
+        const score_t uM = r0[MATCH][x], uA = r0[GAP_A][x], uB = r0[GAP_B][x];
+        const score_t cM = MAX2(MAX3(dM, dA, dB) + sub, min);
+        const score_t cA = MAX2(MAX2(MAX2(uM, uB) + open, uA + ext), min);
+        const score_t cB = MAX2(MAX2(MAX2(eM, eA) + open, eB + ext), min);
+        prow[MATCH][i] = cM;
+        prow[GAP_A][i] = cA;
+        prow[GAP_B][i] = cB;
+        dM = uM; dA = uA; dB = uB;
+        eM = cM; eA = cA; eB = cB;
+      }
+      // Peel column c0 + 1
+      pcol[MATCH][0] = prow[MATCH][1];
+      pcol[GAP_A][0] = prow[GAP_A][1];
+      pcol[GAP_B][0] = prow[GAP_B][1];
+      const size_t code_a0 = table->code[(unsigned char)aligner->seq_a[c0]];
+      for(size_t y = y0 + 1; y <= y1; y++) {
+        const int sub = table->scores[
+          table->code[(unsigned char)aligner->seq_b[y - 1]] * tn + code_a0];
+        const size_t r = y - y0;
+        const score_t ldM = lc[MATCH][y - 1 - ly0];
+        const score_t ldA = lc[GAP_A][y - 1 - ly0];
+        const score_t ldB = lc[GAP_B][y - 1 - ly0];
+        const score_t leM = lc[MATCH][y - ly0];
+        const score_t leA = lc[GAP_A][y - ly0];
+        const score_t leB = lc[GAP_B][y - ly0];
+        const score_t uM = pcol[MATCH][r - 1];
+        const score_t uA = pcol[GAP_A][r - 1];
+        const score_t uB = pcol[GAP_B][r - 1];
+        pcol[MATCH][r] = MAX2(MAX3(ldM, ldA, ldB) + sub, min);
+        pcol[GAP_A][r] = MAX2(MAX2(MAX2(uM, uB) + open, uA + ext), min);
+        pcol[GAP_B][r] = MAX2(MAX2(MAX2(leM, leA) + open, leB + ext), min);
+      }
+      // Validate boundary invariants for overflow-free difference encoding
+      const long long P = -((long long)scoring->gap_open + scoring->gap_extend);
+      const long long S = table->smax, T = -(long long)table->smin;
+      const long long step_hi = S + P;
+      bool valid = true;
+      long long min_H = LLONG_MAX;
+      long long prev_H = MAX3(prow[MATCH][1], prow[GAP_A][1], prow[GAP_B][1]);
+      if(prev_H <= (long long)min) valid = false;
+      min_H = MIN2(min_H, prev_H);
+      for(size_t i = 2; valid && i <= width; i++) {
+        const long long H = MAX3(prow[MATCH][i], prow[GAP_A][i], prow[GAP_B][i]);
+        const long long diff = H - prev_H;
+        if(H <= (long long)min || diff < -P || diff > step_hi) valid = false;
+        min_H = MIN2(min_H, H);
+        prev_H = H;
+      }
+      prev_H = MAX3(pcol[MATCH][0], pcol[GAP_A][0], pcol[GAP_B][0]);
+      for(size_t r = 1; valid && r < height; r++) {
+        const long long H = MAX3(pcol[MATCH][r], pcol[GAP_A][r], pcol[GAP_B][r]);
+        const long long diff = H - prev_H;
+        if(H <= (long long)min || diff < -P || diff > step_hi) valid = false;
+        min_H = MIN2(min_H, H);
+        prev_H = H;
+      }
+      const long long worst_step = MAX2(T, P);
+      if(valid &&
+         min_H - (long long)(width + height) * worst_step <= (long long)min)
+        valid = false;
+
+      if(valid) {
+        if(need_trace) {
+          // Write peeled row y0 traceback bytes
+          dM = lc[MATCH][y0 - 1 - ly0];
+          dA = lc[GAP_A][y0 - 1 - ly0];
+          dB = lc[GAP_B][y0 - 1 - ly0];
+          eM = prow[MATCH][0]; eA = prow[GAP_A][0]; eB = prow[GAP_B][0];
+          uint8_t *trow0 = aligner->trace +
+            (size_t)(aligner->trace_rows[y0] + (ptrdiff_t)(c0 + 1));
+          for(size_t i = 1; i <= width; i++) {
+            const size_t x = c0 + i;
+            const int sub = sub_row[table->code[(unsigned char)aligner->seq_a[x - 1]]];
+            const score_t uM = r0[MATCH][x], uA = r0[GAP_A][x], uB = r0[GAP_B][x];
+            const score_t cM = prow[MATCH][i], cA = prow[GAP_A][i], cB = prow[GAP_B][i];
+            trow0[i - 1] =
+              (uint8_t)(band_trace_code(cM, dA + sub, dB + sub, dM + sub) |
+                        (band_trace_code(cA, uA + ext, uB + open, uM + open) << 2) |
+                        (band_trace_code(cB, eA + open, eB + ext, eM + open) << 4));
+            dM = uM; dA = uA; dB = uB;
+            eM = cM; eA = cA; eB = cB;
+          }
+          // Write peeled column c0 + 1 traceback bytes (y = y0+1 .. y1)
+          for(size_t y = y0 + 1; y <= y1; y++) {
+            const int sub = table->scores[
+              table->code[(unsigned char)aligner->seq_b[y - 1]] * tn + code_a0];
+            const size_t r = y - y0;
+            const score_t ldM = lc[MATCH][y - 1 - ly0];
+            const score_t ldA = lc[GAP_A][y - 1 - ly0];
+            const score_t ldB = lc[GAP_B][y - 1 - ly0];
+            const score_t leM = lc[MATCH][y - ly0];
+            const score_t leA = lc[GAP_A][y - ly0];
+            const score_t leB = lc[GAP_B][y - ly0];
+            const score_t uM = pcol[MATCH][r - 1];
+            const score_t uA = pcol[GAP_A][r - 1];
+            const score_t uB = pcol[GAP_B][r - 1];
+            const score_t cM = pcol[MATCH][r];
+            const score_t cA = pcol[GAP_A][r];
+            const score_t cB = pcol[GAP_B][r];
+            aligner->trace[(size_t)(aligner->trace_rows[y] + (ptrdiff_t)(c0 + 1))] =
+              (uint8_t)(band_trace_code(cM, ldA + sub, ldB + sub, ldM + sub) |
+                        (band_trace_code(cA, uA + ext, uB + open, uM + open) << 2) |
+                        (band_trace_code(cB, leA + open, leB + ext, leM + open) << 4));
+          }
+        }
+        alignment_block_t interior = {
+          .aligner = aligner, .table = table, .min = min,
+          .c0 = c0 + 1, .width = width - 1, .r0_c0 = c0,
+          .y0 = y0 + 1, .y1 = y1, .ly0 = y0,
+          .r0 = {prow[MATCH], prow[GAP_A], prow[GAP_B]},
+          .lc = {pcol[MATCH], pcol[GAP_A], pcol[GAP_B]},
+          .lstride = 1, .band = true, .score_only = !need_trace,
+          .trace = need_trace ? aligner->trace : NULL,
+          .trace_rows = need_trace ? aligner->trace_rows : NULL,
+          .lastrow = {lastrow ? lastrow[MATCH] : NULL,
+                      lastrow ? lastrow[GAP_A] : NULL,
+                      lastrow ? lastrow[GAP_B] : NULL},
+          .diff = diff_bits, .floor = dfloor, .ceiling = dceiling};
+        bool filled = alignment_fill_blocks(&interior);
+        if(filled && lastrow != NULL) {
+          lastrow[MATCH][c0 + 1] = pcol[MATCH][height - 1];
+          lastrow[GAP_A][c0 + 1] = pcol[GAP_A][height - 1];
+          lastrow[GAP_B][c0 + 1] = pcol[GAP_B][height - 1];
+        }
+        free(prow_buf);
+        free(pcol_buf);
+        return filled;
+      }
+    }
+    free(prow_buf);
+    free(pcol_buf);
+  }
+
+  alignment_block_t tmpl = {
+    .aligner = aligner, .table = table, .min = min,
+    .c0 = c0, .width = width, .y0 = y0, .y1 = y1, .ly0 = ly0,
+    .r0 = {r0[MATCH], r0[GAP_A], r0[GAP_B]},
+    .lc = {lc[MATCH], lc[GAP_A], lc[GAP_B]}, .lstride = 1,
+    .band = true, .score_only = !need_trace,
+    .trace = need_trace ? aligner->trace : NULL,
+    .trace_rows = need_trace ? aligner->trace_rows : NULL,
+    .lastrow = {lastrow ? lastrow[MATCH] : NULL,
+                lastrow ? lastrow[GAP_A] : NULL,
+                lastrow ? lastrow[GAP_B] : NULL}};
+  return alignment_fill_blocks(&tmpl);
+}
+
 // Fill strip s of a band again, rows y0 .. y (y in the strip) and its
 // columns up to x, into trace from its kept top row
 static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
@@ -161,7 +355,7 @@ static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
   for(m = 0; m < 3; m++)
     memcpy(ts->top + m*w + c0, ts->rows + ts->off[s] + m * (span / 3),
            (width + 1) * sizeof(score_t));
-  const score_t *top[3] = {ts->top, ts->top + w, ts->top + 2*w};
+  score_t *top[3] = {ts->top, ts->top + w, ts->top + 2*w};
   for(r = y0; r <= y; r++)
     aligner->trace_rows[r] = (ptrdiff_t)((r - y0) * width) -
                              (ptrdiff_t)(c0 + 1);
@@ -172,24 +366,27 @@ static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
                         aligner->seq_b, len_j)) return false;
     ts->has_table = true;
   }
-  alignment_block_t tmpl = {
-    .aligner = aligner, .table = &ts->table, .min = ts->min,
-    .c0 = c0, .width = width, .y0 = y0, .y1 = y,
-    .r0 = {top[MATCH], top[GAP_A], top[GAP_B]}, .lstride = 1,
-    .band = true,
-    .trace = aligner->trace, .trace_rows = aligner->trace_rows};
+  score_t *lc[3];
+  size_t ly0 = 0;
   for(m = 0; m < 3; m++) {
-    if(c0 == 0) tmpl.lc[m] = ts->col0 + m*h;
+    if(c0 == 0) lc[m] = ts->col0 + m*h;
     else {
       // As the fill set it: the cell above the strip, then min
       score_t *lcm = ts->lcol + m * (ts->strip + 1);
       lcm[0] = top[m][c0];
       for(r = 1; r <= y - y0 + 1; r++) lcm[r] = ts->min;
-      tmpl.lc[m] = lcm;
-      tmpl.ly0 = y0 - 1;
+      lc[m] = lcm;
+      ly0 = y0 - 1;
     }
   }
-  bool filled = alignment_fill_blocks(&tmpl);
+  score_t dfloor = 0, dceiling = 0;
+  int diff_bits = aligner->opts.diff
+                  ? alignment_band_diff_bits(&ts->table, aligner->scoring,
+                                             &dfloor, &dceiling)
+                  : 0;
+  bool filled = band_fill_strip(aligner, &ts->table, ts->min, c0, width,
+                                y0, y, top, lc, ly0, true, NULL,
+                                diff_bits, dfloor, dceiling);
   if(filled) {
     ts->loaded = s;
     ts->loaded_y = y;
@@ -312,9 +509,15 @@ static void band_cost_init(const aligner_t *aligner, const sub_table_t *table,
   // found the band too narrow and filled the whole matrix anyway, 0.033 ->
   // 0.044 s
   score_t floor, ceiling;
-  c->pays = aligner->opts.diff &&
-            alignment_diff_bits(table, aligner->scoring, &floor, &ceiling)
-            ? 0.35 : 0.6;
+  const int full_diff = aligner->opts.diff
+                        ? alignment_diff_bits(table, aligner->scoring,
+                                              &floor, &ceiling)
+                        : 0;
+  const int band_diff = aligner->opts.diff
+                        ? alignment_band_diff_bits(table, aligner->scoring,
+                                                   &floor, &ceiling)
+                        : 0;
+  c->pays = (full_diff != 0 && band_diff != full_diff) ? 0.35 : 0.6;
   c->smax = table->smax;
 }
 
@@ -580,6 +783,12 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
     lcm[m] = f->bufs.lcol + m * (strip + 1);
   }
 
+  score_t dfloor = 0, dceiling = 0;
+  const int diff_bits = aligner->opts.diff
+                        ? alignment_band_diff_bits(table, scoring,
+                                                   &dfloor, &dceiling)
+                        : 0;
+
   size_t jr_prev = len_i; // the top row is right up to here
   size_t s = 0, used = 0, c0_prev = 0, rows_cap = f->bufs.rows_cap;
   ptrdiff_t sdlo = f->dlo, sdhi = f->dhi; // this strip's diagonals
@@ -621,25 +830,23 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
     else for(i = y0; i <= y1; i++, used += c1 - c0)
       aligner->trace_rows[i] = (ptrdiff_t)used - (ptrdiff_t)(c0 + 1);
 
-    alignment_block_t tmpl = {
-      .aligner = aligner, .table = table, .min = min,
-      .c0 = c0, .width = c1 - c0, .y0 = y0, .y1 = y1,
-      .r0 = {topm[MATCH], topm[GAP_A], topm[GAP_B]}, .lstride = 1,
-      .band = true,
-      .trace = aligner->trace, .trace_rows = aligner->trace_rows,
-      .lastrow = {topm[MATCH], topm[GAP_A], topm[GAP_B]}};
+    const bool need_trace = !keep || y1 == len_j;
+    score_t *lc[3];
+    size_t ly0 = 0;
     for(m = 0; m < 3; m++) {
-      if(c0 == 0) tmpl.lc[m] = f->col0[m]; // the real column 0
+      if(c0 == 0) lc[m] = f->col0[m]; // the real column 0
       else {
         // Column c0 is outside the band, apart from the cell above the
         // strip (diagonally before its first cell)
         lcm[m][0] = topm[m][c0];
         for(i = 1; i <= y1 - y0 + 1; i++) lcm[m][i] = min;
-        tmpl.lc[m] = lcm[m];
-        tmpl.ly0 = y0 - 1;
+        lc[m] = lcm[m];
+        ly0 = y0 - 1;
       }
     }
-    if(!alignment_fill_blocks(&tmpl)) break;
+    if(!band_fill_strip(aligner, table, min, c0, c1 - c0, y0, y1,
+                        topm, lc, ly0, need_trace, topm,
+                        diff_bits, dfloor, dceiling)) break;
     // Column c0 of the last row is outside the band, for a strip below
     // with the same left column
     if(c0 > 0)

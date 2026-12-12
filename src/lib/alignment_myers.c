@@ -337,3 +337,134 @@ bool alignment_myers_row(const sub_table_t *table, const scoring_t *scoring,
   free(eq);
   return true;
 }
+
+bool alignment_myers_row_banded(const sub_table_t *table,
+                                const scoring_t *scoring,
+                                const char *seq_a, size_t len_a,
+                                const char *seq_b, size_t len_b,
+                                size_t total_m, long long K,
+                                bool rev, score_t neg_val, score_t *cc)
+{
+  if(!myers_unit_cost(table, scoring) || len_a == 0 || K < 0 ||
+     total_m + len_b > (size_t)SCORE_ABS_MAX) return false;
+
+  const size_t n = table->n, nw = (len_a + 63) / 64;
+  if(nw <= 4 || nw > SIZE_MAX / sizeof(uint64_t) / (n + 2)) {
+    if(!alignment_myers_row(table, scoring, seq_a, len_a, seq_b, len_b,
+                            rev, cc))
+      return false;
+    const long long rem_r = (long long)total_m - (long long)len_a;
+    for(size_t j = 0; j <= len_b; j++) {
+      const size_t idx = rev ? (len_b - j) : j;
+      const long long rem_c = (long long)len_b - (long long)j;
+      const long long min_rem = rem_r >= rem_c ? (rem_r - rem_c)
+                                               : (rem_c - rem_r);
+      if(-(long long)cc[idx] + min_rem > K) cc[idx] = neg_val;
+    }
+    return true;
+  }
+
+  uint64_t *eq = aln_calloc((n + 2) * nw, sizeof(uint64_t));
+  long long *bscore = aln_malloc(nw * sizeof(long long));
+  if(eq == NULL || bscore == NULL) {
+    free(eq); free(bscore);
+    return false;
+  }
+  uint64_t *P = eq + n * nw, *M = P + nw;
+  myers_build_eq(table, seq_a, len_a, rev, eq, nw);
+
+  const long long m = (long long)len_a, nb = (long long)len_b;
+  const long long tm = (long long)total_m;
+  const long long td = tm - nb;
+  const unsigned last_shift = (unsigned)((len_a - 1) % 64);
+  const long long last_rows = (long long)(last_shift + 1);
+
+  // Active blocks at column 0: rows up to (K + td)/2 + 1
+  const long long r0_max = (K + td) / 2 + 1;
+  size_t f_lo = 0;
+  size_t f_hi = r0_max >= 1 ? (size_t)((r0_max - 1) / 64) : 0;
+  if(f_hi >= nw) f_hi = nw - 1;
+  for(size_t w = 0; w <= f_hi; w++) {
+    P[w] = ~(uint64_t)0;
+    M[w] = 0;
+    bscore[w] = (w + 1 == nw) ? m : (long long)((w + 1) * 64);
+  }
+
+  for(size_t j = 0; j <= len_b; j++) cc[j] = neg_val;
+  if(f_hi == nw - 1 && m + (tm - m > nb ? tm - m - nb : nb - (tm - m)) <= K) {
+    if(rev) cc[len_b] = (score_t)-m;
+    else cc[0] = (score_t)-m;
+  }
+
+  for(size_t j = 0; j < len_b; j++) {
+    const long long col = (long long)j + 1;
+    // Target row at column `col` for a path ending at (total_m, len_b)
+    const long long r_tgt = tm - (nb - col);
+    const unsigned char ch = (unsigned char)seq_b[rev ? (len_b - 1 - j) : j];
+    const uint64_t *e = eq + table->code[ch] * nw;
+    int hin = 1;
+
+    const size_t full_end = (f_hi + 1 == nw) ? (nw - 1) : (f_hi + 1);
+    for(size_t w = f_lo; w < full_end; w++) {
+      const int hout = myers_step_word(&P[w], &M[w], e[w], hin);
+      bscore[w] += hout;
+      hin = hout;
+    }
+    if(f_hi + 1 == nw) {
+      const int hout = myers_step_last(&P[nw - 1], &M[nw - 1], e[nw - 1],
+                                       hin, last_shift);
+      bscore[nw - 1] += hout;
+      hin = hout;
+    }
+
+    if(f_hi + 1 < nw) {
+      const long long prev_bs = bscore[f_hi];
+      const long long next_r_lo = (long long)((f_hi + 1) * 64) + 1;
+      const long long dg = next_r_lo >= r_tgt ? (next_r_lo - r_tgt)
+                                              : (r_tgt - next_r_lo);
+      if(prev_bs - 1 + dg <= K) {
+        f_hi++;
+        P[f_hi] = ~(uint64_t)0;
+        M[f_hi] = 0;
+        const long long bh = (f_hi + 1 == nw) ? last_rows : 64;
+        bscore[f_hi] = (prev_bs - hin) + bh;
+        const int hout = (f_hi + 1 == nw)
+                         ? myers_step_last(&P[f_hi], &M[f_hi], e[f_hi],
+                                           hin, last_shift)
+                         : myers_step_word(&P[f_hi], &M[f_hi], e[f_hi], hin);
+        bscore[f_hi] += hout;
+      }
+    }
+
+    if(f_hi == nw - 1) {
+      const long long rem_r = tm - m;
+      const long long rem_c = nb - col;
+      const long long min_rem = rem_r >= rem_c ? (rem_r - rem_c)
+                                               : (rem_c - rem_r);
+      if(bscore[nw - 1] + min_rem <= K) {
+        const score_t sc = (score_t)-bscore[nw - 1];
+        if(rev) cc[len_b - 1 - j] = sc;
+        else cc[j + 1] = sc;
+      }
+    }
+
+    const bool row0_viable = (col + (r_tgt >= 0 ? r_tgt : -r_tgt) <= K);
+    while(myers_block_lb(f_hi, nw, m, r_tgt, bscore[f_hi]) > K) {
+      if(f_hi == f_lo) {
+        if(f_lo == 0 && row0_viable) break;
+        goto done;
+      }
+      f_hi--;
+    }
+    while(myers_block_lb(f_lo, nw, m, r_tgt, bscore[f_lo]) > K) {
+      if(f_lo == 0 && row0_viable) break;
+      if(f_lo == f_hi) goto done;
+      f_lo++;
+    }
+  }
+
+done:
+  free(bscore);
+  free(eq);
+  return true;
+}

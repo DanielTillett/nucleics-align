@@ -50,10 +50,10 @@ Here is the checklist I use myself:
 |---|---|---|
 | Everyday global alignment | `./bin/needleman_wunsch --printscores seqA seqB` | Exact, banded, multi-threaded, fixed tie-breaking |
 | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | $O(s)$-space BiWFA with 32-byte AVX2 match extension (160.7 ms / 11 MiB at 1 Mb 0.1%); raise its diagonal-update cap with `--wfabudget <n>` for longer 1% pairs |
-| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–110 MiB even at 1 Mb and 5% divergence; uses Myers bit-vector split rows on 1-thread unit-cost pairs |
+| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–110 MiB even at 1 Mb and 5% divergence; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
 | Mixed batch of short and long pairs | `./bin/needleman_wunsch --linearabove 100000 --printscores --file pairs.fa` | Exact matrices for short pairs, linear memory for long ones |
-| Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), with multi-threaded striped SIMD fallback on divergent pairs |
-| Best local hit | `./bin/smith_waterman --maxhits 1 --file pairs.fa.gz` | Skips indexing sub-optimal hits; 20 kb best hit uses 3–25 MB instead of gigabytes (add opt-in `--fastlocal` for ~4 MiB verified BiWFA/linear reconstruction) |
+| Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorized/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
+| Best local hit | `./bin/smith_waterman --maxhits 1 --file pairs.fa.gz` | Certified exact banded Smith-Waterman on similar large pairs and $O(n)$-memory rectangle scans otherwise; skips indexing sub-optimal hits (add opt-in `--fastlocal` for ~4 MiB verified BiWFA/linear reconstruction) |
 | Protein alignment | `./bin/needleman_wunsch --scoring BLOSUM62 seqA seqB` | Built-in PAM30, PAM70, BLOSUM80, BLOSUM62 |
 | Overlap alignment | `./bin/needleman_wunsch --freestartgap --freeendgap seqA seqB` | Free overhangs at both ends |
 | Repeated substrings in one sequence | `./bin/lcs ACGTACGTTACGACGT` | Lists common substrings longest first |

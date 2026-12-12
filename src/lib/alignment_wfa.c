@@ -396,24 +396,6 @@ static bool wfa_best(const wfa_pair_t *pair, long long penalty,
   return true;
 }
 
-bool alignment_wfa_score(const sub_table_t *table, const scoring_t *scoring,
-                         const char *seq_a, size_t len_a,
-                         const char *seq_b, size_t len_b,
-                         size_t budget, score_t *score)
-{
-  wfa_pair_t pair;
-  bool nomem = false; // scored or not either way: the caller falls back
-  if(!wfa_setup(table, scoring, seq_a, len_a, seq_b, len_b, &pair, &nomem))
-    return false;
-  wf_slot_t *slots;
-  size_t nslots;
-  const long long penalty = wfa_fill(&pair, budget, false, &slots, &nslots,
-                                     &nomem);
-  wfa_free(slots, nslots);
-  free(pair.a);
-  return penalty >= 0 && wfa_best(&pair, penalty, score);
-}
-
 // The alignment from the kept wavefronts, back from the last cell: out_a
 // and out_b get it reversed, and the number of columns is returned (0 if
 // the wavefronts are not consistent, which would be a bug). At each step
@@ -1123,6 +1105,151 @@ static size_t biwfa_rec(const biwfa_ctx_t *c, const biwfa_sub_t *q,
   size_t nr = biwfa_rec(c, &right, out_a + nl, out_b + nl, NULL);
   if(nr == 0 && (m - bp_v > 0 || nb - bp_h > 0)) return 0;
   return nl + nr;
+}
+
+// Unidirectional vectorized score-only WFA using wf_step() (for short pairs)
+static long long wfa_score_uni(const wfa_pair_t *pair, size_t budget,
+                               bool *nomem)
+{
+  const int32_t m = pair->m, nb = pair->nb, kend = nb - m;
+  const long long px = pair->px, po = pair->po, pe = pair->pe;
+  const size_t ring = (size_t)(px > po + pe ? px : po + pe) + 1;
+  wf_slot_t *slots = aln_calloc(ring, sizeof(wf_slot_t));
+  if(slots == NULL) { *nomem = true; return -1; }
+  const wavefront_t none = {1, 0, 0, NULL, NULL};
+  for(size_t i = 0; i < ring; i++)
+    slots[i].m = slots[i].i = slots[i].d = none;
+
+  wf_null_t null_wf = {NULL, 0, false};
+  const wf_dir_t df = {pair->a, pair->b, m, nb, px, po, pe, true, WFA_M,
+                       slots, ring, false, &null_wf};
+  long long s, result = -1;
+  size_t work = 0, empty_streak = 0;
+
+  for(s = 0; ; s++) {
+    size_t w = wf_step(&df, s, NULL);
+    if(w == SIZE_MAX) { *nomem = true; break; }
+    work += w;
+    if(work > budget) break;
+    if(w == 0) { if(++empty_streak >= ring) break; continue; }
+    empty_streak = 0;
+    if(wf_get(&slots[(size_t)s % ring].m, kend) >= nb) { result = s; break; }
+    if(s > (long long)INT32_MAX / 2) break;
+  }
+
+  free(null_wf.buf);
+  wfa_free(slots, ring);
+  return result;
+}
+
+// Bidirectional meet-in-the-middle vectorized score-only WFA (~2x less work
+// than unidirectional WFA on long pairs)
+static long long wfa_score_bidir(const wfa_pair_t *pair, size_t budget,
+                                 bool *nomem)
+{
+  const int32_t m = pair->m, nb = pair->nb, kend = nb - m;
+  const long long px = pair->px, po = pair->po, pe = pair->pe;
+
+  // Fast path: identical sequences (penalty 0) without reversing strings
+  if(m == nb && wf_extend(pair->a, pair->b, 0, 0) >= nb) return 0;
+
+  uint8_t *ra = aln_malloc((size_t)m + (size_t)nb + 64);
+  if(ra == NULL) { *nomem = true; return -1; }
+  uint8_t *rb = ra + m + 32;
+  for(int32_t i = 0; i < m; i++) ra[i] = pair->a[m - 1 - i];
+  for(int32_t i = 0; i < nb; i++) rb[i] = pair->b[nb - 1 - i];
+  memset(ra + m, 0xFE, 32);
+  memset(rb + nb, 0xFF, 32);
+
+  const size_t ring = (size_t)(px > po + pe ? px : po + pe) + 1;
+  wf_slot_t *fwd = aln_calloc(ring, sizeof(wf_slot_t));
+  wf_slot_t *rev = aln_calloc(ring, sizeof(wf_slot_t));
+  if(fwd == NULL || rev == NULL) {
+    free(fwd); free(rev); free(ra);
+    *nomem = true;
+    return -1;
+  }
+  const wavefront_t none = {1, 0, 0, NULL, NULL};
+  for(size_t i = 0; i < ring; i++) {
+    fwd[i].m = fwd[i].i = fwd[i].d = none;
+    rev[i].m = rev[i].i = rev[i].d = none;
+  }
+
+  wf_null_t null_wf = {NULL, 0, false};
+  const wf_dir_t df = {pair->a, pair->b, m, nb, px, po, pe, true, WFA_M,
+                       fwd, ring, false, &null_wf};
+  const wf_dir_t dr = {ra, rb, m, nb, px, po, pe, true, WFA_M,
+                       rev, ring, false, &null_wf};
+  biwfa_meet_t meet = {LLONG_MAX, 0, 0, WFA_M};
+  long long sf = -1, sr = -1;
+  int32_t max_hf = 0, max_hr = 0;
+  size_t work = 0, empty_f = 0, empty_r = 0;
+  bool ok = true;
+
+  for(;;) {
+    sf++;
+    size_t w = wf_step(&df, sf, &max_hf);
+    if(w == SIZE_MAX) { *nomem = true; ok = false; break; }
+    work += w;
+    if(work > budget) { ok = false; break; }
+    if(w == 0) { if(++empty_f >= ring) { ok = false; break; } }
+    else empty_f = 0;
+    if(w > 0 && wf_get(&fwd[(size_t)sf % ring].m, kend) >= nb) {
+      if(sf < meet.s) meet.s = sf;
+      break;
+    }
+    if(sr >= 0 && w > 0 && max_hf + max_hr >= nb) {
+      long long t0 = sr - (long long)ring + 1;
+      if(t0 < 0) t0 = 0;
+      for(long long t = t0; t <= sr; t++)
+        biwfa_check(&fwd[(size_t)sf % ring], sf, &rev[(size_t)t % ring], t,
+                    m, nb, po, &meet);
+    }
+    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+
+    sr++;
+    w = wf_step(&dr, sr, &max_hr);
+    if(w == SIZE_MAX) { *nomem = true; ok = false; break; }
+    work += w;
+    if(work > budget) { ok = false; break; }
+    if(w == 0) { if(++empty_r >= ring) { ok = false; break; } }
+    else empty_r = 0;
+    if(w > 0 && wf_get(&rev[(size_t)sr % ring].m, kend) >= nb) {
+      if(sr < meet.s) meet.s = sr;
+      break;
+    }
+    if(w > 0 && max_hf + max_hr >= nb) {
+      long long t0 = sf - (long long)ring + 1;
+      if(t0 < 0) t0 = 0;
+      for(long long t = t0; t <= sf; t++)
+        biwfa_check(&fwd[(size_t)t % ring], t, &rev[(size_t)sr % ring], sr,
+                    m, nb, po, &meet);
+    }
+    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+    if(sf > (long long)INT32_MAX / 2) { ok = false; break; }
+  }
+
+  free(null_wf.buf);
+  wfa_free(fwd, ring);
+  wfa_free(rev, ring);
+  free(ra);
+  return ok && meet.s < LLONG_MAX ? meet.s : -1;
+}
+
+bool alignment_wfa_score(const sub_table_t *table, const scoring_t *scoring,
+                         const char *seq_a, size_t len_a,
+                         const char *seq_b, size_t len_b,
+                         size_t budget, score_t *score)
+{
+  wfa_pair_t pair;
+  bool nomem = false; // scored or not either way: the caller falls back
+  if(!wfa_setup(table, scoring, seq_a, len_a, seq_b, len_b, &pair, &nomem))
+    return false;
+  const long long penalty = (len_a + len_b > 4096)
+                            ? wfa_score_bidir(&pair, budget, &nomem)
+                            : wfa_score_uni(&pair, budget, &nomem);
+  free(pair.a);
+  return penalty >= 0 && wfa_best(&pair, penalty, score);
 }
 
 aln_status_t alignment_wfa_align(const sub_table_t *table,

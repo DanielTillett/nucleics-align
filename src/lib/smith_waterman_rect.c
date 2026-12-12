@@ -161,6 +161,62 @@ static bool _sw_verify_local_hit(const sub_table_t *t, const scoring_t *scoring,
   return ia == rx && ib == ry && sc == (long long)best;
 }
 
+// Certified exact banded SW for default best-hit mode using Astra 6.3's
+// strengthened full-byte certificate [qt - len_b, len_a - qt]
+bool sw_align_banded(sw_aligner_t *sw, const char *a, const char *b,
+                     size_t len_a, size_t len_b, const scoring_t *scoring)
+{
+  aligner_t *aligner = &sw->aligner;
+  const score_t smax = sw->table.smax;
+  if(!aligner->opts.band || smax <= 0 ||
+     scoring->gap_open > 0 || scoring->gap_extend > 0 ||
+     scoring->no_start_gap_penalty || scoring->no_end_gap_penalty ||
+     scoring->no_gaps_in_a || scoring->no_gaps_in_b ||
+     scoring->no_gaps_in_longest || scoring->no_mismatches)
+    return false;
+
+  const size_t wfa_b = aligner->opts.band_wfa_budget;
+  if(wfa_b == 0) return false;
+  const size_t wfa_cap = (size_t)1 << 24;
+  const size_t wfa_budget = (wfa_b <= wfa_cap / 8 &&
+                             len_a <= wfa_cap / 8 / wfa_b)
+                            ? 8 * wfa_b * len_a : wfa_cap;
+  score_t L = 0;
+  if(!alignment_wfa_score(&sw->table, scoring, a, len_a, b, len_b,
+                          wfa_budget, &L) || L <= 0)
+    return false;
+
+  const int64_t P = -((int64_t)scoring->gap_open + scoring->gap_extend);
+  const int64_t R = (int64_t)L - (int64_t)smax - 2 * P;
+  if(R <= 0) return false;
+  const int64_t qt = 1 + (R - 1) / (int64_t)smax;
+  if(qt < 1 || qt > (int64_t)MIN2(len_a, len_b)) return false;
+  const ptrdiff_t dlo = (ptrdiff_t)(qt - (int64_t)len_b);
+  const ptrdiff_t dhi = (ptrdiff_t)((int64_t)len_a - qt);
+  if(dlo > dhi) return false;
+
+  const double cols = (double)(dhi - dlo + 1);
+  const double strip = MAX2(64.0, cols / 4.0);
+  if(cols + strip >= 0.65 * (double)len_a) return false;
+
+  score_t best = 0;
+  size_t bx = 0, by = 0;
+  if(!alignment_sw_banded_align(a, len_a, b, len_b, scoring, &sw->table,
+                                dlo, dhi, L, sw->min_score, &aligner->opts,
+                                &sw->fast_res, &best, &bx, &by))
+    return false;
+
+  if(best < sw->min_score) {
+    sw_describe(sw, scoring, a, b, len_a, len_b, best, 0, 0, 0);
+    return true;
+  }
+
+  sw->fast_hit = sw->fast_canonical = true;
+  sw->full_best = by * (len_a + 1) + bx;
+  sw_describe(sw, scoring, a, b, len_a, len_b, best, sw->full_best, 0, 0);
+  return true;
+}
+
 bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
                                 size_t len_a, size_t len_b,
                                 const scoring_t *scoring)
@@ -175,7 +231,36 @@ bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
      scoring->no_gaps_in_longest || scoring->no_mismatches)
     return false;
 
-  if(!alignment_sw_scan_hint(a, len_a, b, len_b, scoring, 0, sw->min_score,
+  // Certified exact banded forward scan when WFA provides a strong lower bound
+  bool scanned = false;
+  const score_t smax = sw->table.smax;
+  if(aligner->opts.band && smax > 0 && scoring->gap_open <= 0 &&
+     aligner->opts.band_wfa_budget > 0) {
+    const size_t wfa_cap = (size_t)1 << 24;
+    const size_t wfa_b = aligner->opts.band_wfa_budget;
+    const size_t wfa_budget = (wfa_b <= wfa_cap / 8 &&
+                               len_a <= wfa_cap / 8 / wfa_b)
+                              ? 8 * wfa_b * len_a : wfa_cap;
+    score_t L = 0;
+    if(alignment_wfa_score(&sw->table, scoring, a, len_a, b, len_b,
+                           wfa_budget, &L) &&
+       L > 0) {
+      const int64_t q = 1 + ((int64_t)L - 1) / (int64_t)smax;
+      if(q >= 1 && q <= (int64_t)MIN2(len_a, len_b)) {
+        const ptrdiff_t dlo = (ptrdiff_t)(q - (int64_t)len_b);
+        const ptrdiff_t dhi = (ptrdiff_t)((int64_t)len_a - q);
+        const double cols = (double)(dhi - dlo + 1);
+        if(dlo <= dhi && cols + MAX2(64.0, cols / 4.0) < 0.65 * (double)len_a &&
+           alignment_sw_scan_banded(a, len_a, b, len_b, scoring, &sw->table,
+                                    dlo, dhi, &aligner->opts, &best, &bx, &by) &&
+           best >= L) {
+          scanned = true;
+        }
+      }
+    }
+  }
+  if(!scanned &&
+     !alignment_sw_scan_hint(a, len_a, b, len_b, scoring, 0, sw->min_score,
                              &aligner->opts, &best, &bx, &by))
     return false;
 
@@ -187,13 +272,29 @@ bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
   }
 
   // Reverse scan with target=0 locates a genuine jointly-located optimal start
+  // (using certified banding from the now-known exact score `best` when it pays)
   char *ra = aln_malloc(bx + by);
   if(ra == NULL) return false;
   char *rb = ra + bx;
   for(i = 0; i < bx; i++) ra[i] = a[bx - 1 - i];
   for(i = 0; i < by; i++) rb[i] = b[by - 1 - i];
-  bool ok = alignment_sw_scan_hint(ra, bx, rb, by, scoring, 0, best,
-                                   &aligner->opts, &best2, &rx, &ry);
+  bool ok = false;
+  if(aligner->opts.band && smax > 0 && scoring->gap_open <= 0 && best > 0) {
+    const int64_t qr = 1 + ((int64_t)best - 1) / (int64_t)smax;
+    if(qr >= 1 && qr <= (int64_t)MIN2(bx, by)) {
+      const ptrdiff_t dlo = (ptrdiff_t)(qr - (int64_t)by);
+      const ptrdiff_t dhi = (ptrdiff_t)((int64_t)bx - qr);
+      const double cols = (double)(dhi - dlo + 1);
+      if(dlo <= dhi && cols + MAX2(64.0, cols / 4.0) < 0.65 * (double)bx) {
+        ok = alignment_sw_scan_banded(ra, bx, rb, by, scoring, &sw->table,
+                                      dlo, dhi, &aligner->opts, &best2, &rx, &ry) &&
+             best2 == best && rx > 0 && ry > 0;
+      }
+    }
+  }
+  if(!ok)
+    ok = alignment_sw_scan_hint(ra, bx, rb, by, scoring, 0, best,
+                                &aligner->opts, &best2, &rx, &ry);
   free(ra);
   if(!ok || best2 != best || rx == 0 || ry == 0) return false;
 
@@ -216,7 +317,7 @@ bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
   sw->fast_res.pos_b = y0;
   sw->fast_res.len_a = rx;
   sw->fast_res.len_b = ry;
-  sw->fast_hit = true;
+  sw->fast_hit = sw->fast_canonical = true;
   sw->full_best = by * (len_a + 1) + bx;
   sw_describe(sw, scoring, a, b, len_a, len_b, best, sw->full_best, x0, y0);
   return true;

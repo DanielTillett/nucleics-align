@@ -236,11 +236,117 @@ void test_strip_col0_and_striped_trace(void)
   needleman_wunsch_free(nw1); needleman_wunsch_free(nw2);
 }
 
+static void test_perf_audit_regressions(void)
+{
+  // 1. Subsequent SW hits with literal '-' in input must match full matrix SW
+  {
+    const size_t n = 4096;
+    char *a = malloc(n + 1), *b = malloc(n + 1);
+    ASSERT(a && b);
+    memset(a, 'A', n); a[100] = '-'; a[n] = '\0';
+    memset(b, 'A', n); b[n] = '\0';
+    scoring_t sc;
+    scoring_init(&sc, 2, -2, -3, -1, false, false, false, false, false, true);
+    alignment_options_t o;
+    alignment_options_default(&o);
+    o.sw_rect_min_cells = 1;
+    sw_aligner_t *sw_full = smith_waterman_new(), *sw_cmp = smith_waterman_new();
+    smith_waterman_set_compact(sw_full, false);
+    smith_waterman_set_compact(sw_cmp, true);
+    smith_waterman_set_options(sw_cmp, &o);
+    alignment_t *r1 = alignment_create(n + 64), *r2 = alignment_create(n + 64);
+    smith_waterman_align2(a, b, n, n, &sc, sw_full);
+    smith_waterman_align2(a, b, n, n, &sc, sw_cmp);
+    for(int hit = 0; hit < 2; hit++) {
+      int h1 = smith_waterman_fetch(sw_full, r1);
+      int h2 = smith_waterman_fetch(sw_cmp, r2);
+      ASSERT(h1 == h2 && h1 == 1);
+      ASSERT(r1->score == r2->score);
+      ASSERT(r1->pos_a == r2->pos_a && r1->pos_b == r2->pos_b);
+      ASSERT(strcmp(r1->result_a, r2->result_a) == 0);
+      ASSERT(strcmp(r1->result_b, r2->result_b) == 0);
+    }
+    alignment_free(r1); alignment_free(r2);
+    smith_waterman_free(sw_full); smith_waterman_free(sw_cmp);
+    free(a); free(b);
+  }
+
+  // 2. Huge band_wfa_budget must not overflow/divide-by-zero in Hirschberg or SW
+  {
+    scoring_t sc;
+    scoring_init(&sc, 2, -2, -3, -1, false, false, false, false, false, true);
+    alignment_options_t o;
+    alignment_options_default(&o);
+    o.band_wfa_budget = (size_t)1 << (sizeof(size_t) * 8 - 2);
+    score_t score = 0;
+    ASSERT(hirschberg_score_opts("ACGTACGT", "ACGTACGT", 8, 8, &sc, &o, &score));
+    ASSERT(score == 16);
+
+    o.band_wfa_budget = (size_t)1 << (sizeof(size_t) * 8 - 3);
+    o.sw_rect_min_cells = 1;
+    sw_aligner_t *sw = smith_waterman_new();
+    smith_waterman_set_compact(sw, true);
+    smith_waterman_set_options(sw, &o);
+    alignment_t *r = alignment_create(64);
+    smith_waterman_align("ACGTACGT", "ACGTACGT", &sc, sw);
+    ASSERT(smith_waterman_fetch(sw, r) == 1 && r->score == 16);
+    alignment_free(r);
+    smith_waterman_free(sw);
+  }
+
+  // 3. Phase 5 8-bit difference-encoded Hirschberg kernel actually executes
+  {
+    const size_t n = 512;
+    char *a = malloc(n + 1), *b = malloc(n + 1);
+    ASSERT(a && b);
+    test_rand_seq(a, n, "ACGT");
+    memcpy(b, a, n + 1);
+    b[10] = (b[10] == 'A') ? 'C' : 'A';
+    b[250] = (b[250] == 'G') ? 'T' : 'G';
+    scoring_t sc;
+    scoring_init(&sc, 1, -2, -4, -1, false, false, false, false, false, true);
+    alignment_options_t o;
+    alignment_options_default(&o);
+    o.hb_max_threads = 1;
+    o.band = false;
+    size_t before = __atomic_load_n(&hirschberg_diff8_passes, __ATOMIC_RELAXED);
+    alignment_t *r = alignment_create(n + 64);
+    ASSERT(hirschberg_align_opts(a, b, n, n, &sc, &o, r));
+    ASSERT(r->score == (score_t)(n - 2) - 4);
+    if(hirschberg_simd_available(&o)) {
+      size_t after = __atomic_load_n(&hirschberg_diff8_passes, __ATOMIC_RELAXED);
+      ASSERT(after > before);
+    }
+    alignment_free(r);
+    free(a); free(b);
+  }
+
+  // 4. Banded Myers split row returns neg_val for unreachable columns
+  {
+    const size_t n = 514, half = 257;
+    char a[515];
+    memset(a, 'A', n); a[n] = '\0';
+    scoring_t sc;
+    scoring_init(&sc, 0, -1, 0, -1, false, false, false, false, false, true);
+    sub_table_t tab = {0};
+    ASSERT(sub_table_build(&tab, &sc, a, n, a, n));
+    score_t cc[515];
+    const score_t neg = -1000000;
+    ASSERT(alignment_myers_row_banded(&tab, &sc, a, half, a, n, n, 0,
+                                      false, neg, cc));
+    ASSERT(cc[half] == 0);
+    ASSERT(cc[half - 1] == neg);
+    ASSERT(cc[half + 1] == neg);
+    sub_table_free(&tab);
+  }
+}
+
 void test_regressions(void)
 {
   SUITE_START("Regressions");
   RUN(test_bug_regressions());
   RUN(test_myers_boundaries());
   RUN(test_strip_col0_and_striped_trace());
+  RUN(test_perf_audit_regressions());
   SUITE_END();
 }

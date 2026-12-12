@@ -55,6 +55,10 @@ struct seeds_t {
   // Penalties sampled along the last bottom row, every SEEDS_SAMPLE
   // columns from column from, for the next strip's top row
   int64_t *last; size_t last_from, last_to, last_n, last_y;
+  // Reusable scratch buffers for seeds_narrow() across strips
+  int64_t *v_buf, *h_buf, *ub_buf, *h2_buf;
+  size_t *dq_buf;
+  size_t v_cap, u_cap;
 };
 
 typedef struct { uint64_t key; uint32_t pos; } kmer_t;
@@ -157,7 +161,35 @@ static kmer_t *seeds_index_b(const sub_table_t *t, const char *b,
     key = ((key << bits) | (uint64_t)cls[t->code[(unsigned char)b[j]]]) & mask;
     if(j + 1 >= k) { bk[j+1-k].key = key; bk[j+1-k].pos = (uint32_t)(j+1-k); }
   }
-  qsort(bk, nb, sizeof(kmer_t), kmer_cmp);
+  // bk is already in ascending pos order, so a stable LSD radix sort on key
+  // orders by (key, pos) in O(nb) time. Fall back to qsort for tiny arrays
+  // or if the temporary buffer cannot be allocated.
+  kmer_t *tmp = nb >= 256 ? aln_malloc(nb * sizeof(kmer_t)) : NULL;
+  if(tmp == NULL) {
+    qsort(bk, nb, sizeof(kmer_t), kmer_cmp);
+    return bk;
+  }
+  const int total_bits = (int)(bits * k);
+  enum { RADIX_BITS = 11, RADIX_SIZE = 1 << RADIX_BITS, RADIX_MASK = RADIX_SIZE - 1 };
+  size_t count[RADIX_SIZE];
+  kmer_t *src = bk, *dst = tmp;
+  for(int shift = 0; shift < total_bits; shift += RADIX_BITS) {
+    memset(count, 0, sizeof(count));
+    for(j = 0; j < nb; j++) count[(src[j].key >> shift) & RADIX_MASK]++;
+    size_t sum = 0;
+    for(size_t c = 0; c < RADIX_SIZE; c++) {
+      size_t n = count[c];
+      count[c] = sum;
+      sum += n;
+    }
+    for(j = 0; j < nb; j++) {
+      size_t bucket = (size_t)((src[j].key >> shift) & RADIX_MASK);
+      dst[count[bucket]++] = src[j];
+    }
+    kmer_t *sw = src; src = dst; dst = sw;
+  }
+  if(src != bk) memcpy(bk, src, nb * sizeof(kmer_t));
+  free(tmp);
   return bk;
 }
 
@@ -186,7 +218,7 @@ static bool seeds_find(seeds_t *sd, const sub_table_t *t, const char *a,
       if(bk[mid].key < key) lo = mid + 1; else hi = mid;
     }
     size_t cnt = 0;
-    while(lo + cnt < nb && bk[lo+cnt].key == key) cnt++;
+    while(lo + cnt < nb && bk[lo+cnt].key == key && cnt <= SEEDS_MAX_COPIES) cnt++;
     if(cnt > SEEDS_MAX_COPIES) continue;
     if(M + cnt > mcap) {
       mcap = (M + cnt) * 2;
@@ -296,20 +328,18 @@ void seeds_free(seeds_t *sd)
   free(sd->G);
   free(sd->Gs);
   free(sd->last);
+  free(sd->v_buf);
+  free(sd->h_buf);
+  free(sd->ub_buf);
+  free(sd->h2_buf);
+  free(sd->dq_buf);
   free(sd);
 }
 
-// Least penalty of a chain from cell (x, y): from the first seed at or
-// after x, copies at or after row y
-static int64_t seeds_h(const seeds_t *sd, size_t x, size_t y)
+// Least penalty of a chain from cell (x, y), given s0 = first seed at or after x
+static int64_t seeds_h_from(const seeds_t *sd, size_t x, size_t y, size_t s0)
 {
   const ptrdiff_t dw = (ptrdiff_t)x - (ptrdiff_t)y;
-  size_t lo = 0, hi = sd->S;
-  while(lo < hi) {
-    const size_t mid = (lo + hi) / 2;
-    if(sd->sa[mid] < x) lo = mid + 1; else hi = mid;
-  }
-  const size_t s0 = lo;
   int64_t h = seeds_gap(sd, sd->D - dw);
   if(s0 >= sd->S) return h;
   h = MAX2(h, sd->c * (int64_t)(sd->S - s0));
@@ -326,6 +356,18 @@ static int64_t seeds_h(const seeds_t *sd, size_t x, size_t y)
   if(s0 + SEEDS_WINDOW < sd->S)
     h = MIN2(h, sd->Gs[s0 + SEEDS_WINDOW] - sd->c * (int64_t)s0);
   return h;
+}
+
+// Least penalty of a chain from cell (x, y): from the first seed at or
+// after x, copies at or after row y
+static int64_t seeds_h(const seeds_t *sd, size_t x, size_t y)
+{
+  size_t lo = 0, hi = sd->S;
+  while(lo < hi) {
+    const size_t mid = (lo + hi) / 2;
+    if(sd->sa[mid] < x) lo = mid + 1; else hi = mid;
+  }
+  return seeds_h_from(sd, x, y, lo);
 }
 
 // The score bound from a penalty bound h at (x, y)
@@ -374,9 +416,17 @@ static int64_t *seeds_row(const seeds_t *sd, size_t y, size_t from,
   const size_t n = (to - from) / SEEDS_SAMPLE + 2;
   int64_t *samples = aln_malloc(n * sizeof(int64_t));
   if(samples == NULL) return NULL;
-  size_t i;
-  for(i = 0; i < n; i++)
-    samples[i] = seeds_h(sd, MIN2(to, from + i * SEEDS_SAMPLE), y);
+  size_t lo = 0, hi = sd->S;
+  while(lo < hi) {
+    const size_t mid = (lo + hi) / 2;
+    if(sd->sa[mid] < from) lo = mid + 1; else hi = mid;
+  }
+  size_t s0 = lo, i;
+  for(i = 0; i < n; i++) {
+    const size_t x = MIN2(to, from + i * SEEDS_SAMPLE);
+    while(s0 < sd->S && sd->sa[s0] < x) s0++;
+    samples[i] = seeds_h_from(sd, x, y, s0);
+  }
   seeds_interpolate(sd, samples, n, from, to, from, to, h);
   *n_out = n;
   return samples;
@@ -406,13 +456,23 @@ void seeds_narrow(seeds_t *sd, score_t *const row[3],
   // from one can stray (two gap letters per diagonal, a matched pair less)
   const size_t xlo = c0 == 0 ? 0 : c0 + 1, xhi = c1;
   const size_t nx = xhi - xlo + 1;
-  int64_t *v = aln_malloc(nx * sizeof(int64_t));
-  int64_t *h = aln_malloc(nx * sizeof(int64_t));
-  if(v == NULL || h == NULL) { free(v); free(h); return; }
+  if(nx > sd->v_cap) {
+    int64_t *vb = aln_malloc(nx * sizeof(int64_t));
+    int64_t *hb = aln_malloc(nx * sizeof(int64_t));
+    size_t *dqb = aln_malloc(nx * sizeof(size_t));
+    if(vb == NULL || hb == NULL || dqb == NULL) {
+      free(vb); free(hb); free(dqb);
+      return;
+    }
+    free(sd->v_buf); free(sd->h_buf); free(sd->dq_buf);
+    sd->v_buf = vb; sd->h_buf = hb; sd->dq_buf = dqb;
+    sd->v_cap = nx;
+  }
+  int64_t *v = sd->v_buf, *h = sd->h_buf;
   if(!seeds_row_kept(sd, y1, xlo, xhi, h)) {
     size_t n;
     int64_t *samples = seeds_row(sd, y1, xlo, xhi, &n, h);
-    if(samples == NULL) { free(v); free(h); return; }
+    if(samples == NULL) return;
     free(samples);
   }
   ptrdiff_t dmin = PTRDIFF_MAX, dmax = PTRDIFF_MIN;
@@ -432,8 +492,7 @@ void seeds_narrow(seeds_t *sd, score_t *const row[3],
     }
     else v[x - xlo] = NEG;
   }
-  free(h);
-  if(dmin > dmax) { free(v); return; }
+  if(dmin > dmax) return;
 
   // Row y2's cells of the strip's diagonals: each scores at most the best
   // of row y1's cells plus dy rows down and dx columns right at most
@@ -442,15 +501,21 @@ void seeds_narrow(seeds_t *sd, score_t *const row[3],
   const ptrdiff_t ylo = (ptrdiff_t)y2 + *lo, yhi = (ptrdiff_t)y2 + *hi;
   const size_t x2lo = ylo < 0 ? 0 : (size_t)ylo;
   const size_t x2hi = yhi >= (ptrdiff_t)sd->len_a ? sd->len_a : (size_t)yhi;
-  if(x2lo > x2hi) { free(v); return; }
+  if(x2lo > x2hi) return;
   const size_t n2 = x2hi - x2lo + 1;
-  int64_t *ub = aln_malloc(n2 * sizeof(int64_t));
-  int64_t *h2 = aln_malloc(n2 * sizeof(int64_t));
-  size_t *dq = aln_malloc(nx * sizeof(size_t));
-  if(ub == NULL || h2 == NULL || dq == NULL) {
-    free(v); free(ub); free(h2); free(dq);
-    return;
+  if(n2 > sd->u_cap) {
+    int64_t *ubb = aln_malloc(n2 * sizeof(int64_t));
+    int64_t *h2b = aln_malloc(n2 * sizeof(int64_t));
+    if(ubb == NULL || h2b == NULL) {
+      free(ubb); free(h2b);
+      return;
+    }
+    free(sd->ub_buf); free(sd->h2_buf);
+    sd->ub_buf = ubb; sd->h2_buf = h2b;
+    sd->u_cap = n2;
   }
+  int64_t *ub = sd->ub_buf, *h2 = sd->h2_buf;
+  size_t *dq = sd->dq_buf;
   const int64_t slope = (int64_t)smax - e;
   int64_t far = NEG;
   size_t xa = xlo, xb = xlo, qh = 0, qt = 0, i2;
@@ -481,11 +546,9 @@ void seeds_narrow(seeds_t *sd, score_t *const row[3],
     }
     ub[i2] = best;
   }
-  free(dq);
-  free(v);
   size_t n;
   int64_t *samples = seeds_row(sd, y2, x2lo, x2hi, &n, h2);
-  if(samples == NULL) { free(ub); free(h2); return; }
+  if(samples == NULL) return;
   for(i2 = 0; i2 < n2; i2++) {
     if(ub[i2] == NEG) continue;
     const size_t xp = x2lo + i2;
@@ -497,8 +560,6 @@ void seeds_narrow(seeds_t *sd, score_t *const row[3],
       tmax = MAX2(tmax, (bound - lb) / e2);
     }
   }
-  free(ub);
-  free(h2);
   *lo = MAX2(*lo, dmin - (ptrdiff_t)tmax);
   *hi = MIN2(*hi, dmax + (ptrdiff_t)tmax);
   free(sd->last);

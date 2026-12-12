@@ -32,8 +32,10 @@
 #  define HB_NEG (SCORE_MIN / 4)
 #  define HB_THREAD_CELLS 1e6
 #  define HB_VL16 (2 * ALN_VL)
+#  define HB_VL8  (4 * ALN_VL)
 #  define HB16_NEG (-16000)
 #  define HB16_RANGE 12000
+#  define HB8_NEG (-100)
 
 typedef struct hb_top hb_top_t;
 typedef struct hb_boundary hb_boundary_t;
@@ -64,6 +66,8 @@ typedef struct {
   int pass_threads;
   score_t smax;
   size_t w16;
+  bool diff8_ok;
+  score_t diff8_ceil;
 #endif
 } hb_state_t;
 
@@ -120,6 +124,7 @@ void hb_check_striped(hb_state_t *st, const char *a, const char *b,
 void hb_passes_striped(hb_state_t *st, const char *a, const char *b,
                        size_t m, size_t n, size_t imid,
                        score_t tb, score_t te, ptrdiff_t dlo, ptrdiff_t dhi,
+                       score_t lower,
                        bool do_f, bool do_r,
                        const hb_chain_t *fsave, const hb_chain_t *rsave);
 bool hb_passes_banded(hb_state_t *st, const char *a, const char *b,

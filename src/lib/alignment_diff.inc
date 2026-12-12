@@ -43,7 +43,9 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
   aligner_t *aligner = p->aligner;
   const sub_table_t *table = p->table;
   const scoring_t *scoring = aligner->scoring;
-  const size_t c0 = p->c0, ls = p->lstride, ly0 = p->ly0;
+  const size_t c0 = p->c0, r0_c0 = p->r0_c0, ls = p->lstride, ly0 = p->ly0;
+  const bool banded = p->trace_rows != NULL;
+  const bool score_only = p->score_only;
   const score_t *lcM = p->lc[MATCH], *lcA = p->lc[GAP_A], *lcB = p->lc[GAP_B];
   const char *seq_a = aligner->seq_a + c0;
   const size_t len_i = p->width;
@@ -61,8 +63,9 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
   const DV codeM = DN(ksplat)(MATCH);
 
   // profile[c*seg + k] lane l: score of seq_a[l*seg+k] against character c
-  // of seq_b (0 past the end of seq_a); then the rows' vectors
-  DV *buf = aln_aligned_alloc(sizeof(DV), (n + 11) * seg * sizeof(DV));
+  // of seq_b (0 past the end of seq_a); then the rows' vectors (+ tb when banded)
+  const size_t extra = (banded && !score_only) ? 12 : 11;
+  DV *buf = aln_aligned_alloc(sizeof(DV), (n + extra) * seg * sizeof(DV));
   if(buf == NULL) {
     atomic_store_explicit(p->nomem, true, memory_order_relaxed);
     atomic_store_explicit(p->stop, true, memory_order_relaxed);
@@ -72,6 +75,7 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
   DV *pOM = buf + n*seg, *pOA = pOM + seg, *pOB = pOA + seg, *pV = pOB + seg;
   DV *cOM = pV + seg, *cOA = cOM + seg, *cOB = cOA + seg, *cV = cOB + seg;
   DV *cm = cV + seg, *ca = cm + seg, *cb = ca + seg;
+  DV *tb = (banded && !score_only) ? (cb + seg) : NULL;
   DV *tmp;
 
   for(c = 0; c < n; c++) {
@@ -96,19 +100,19 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
   // real one, as those columns start level), for the carries between lanes
   score_t hlane[ALN_D_VL];
   for(i = 0; i < len_i; i++) {
-    const size_t x = c0 + 1 + i;
-    const score_t hm = p->r0[MATCH][x], ha = p->r0[GAP_A][x];
-    const score_t hb = p->r0[GAP_B][x], h = MAX3(hm, ha, hb);
+    const size_t x = c0 + 1 + i - r0_c0;
+    const long long hm = p->r0[MATCH][x], ha = p->r0[GAP_A][x];
+    const long long hb = p->r0[GAP_B][x], h = MAX3(hm, ha, hb);
     k = i % seg;
     l = i / seg;
-    pOM[k][l] = (DS)MAX2(hm - h, lo);
-    pOA[k][l] = (DS)MAX2(ha - h, lo);
-    pOB[k][l] = (DS)MAX2(hb - h, lo);
-    pV[k][l] = (DS)(i == 0 ? 0 : h - hl);
-    if(i == 0) hfirst = h;
-    if(k == seg - 1) hlane[l] = h;
-    hlast = h;
-    hl = h;
+    pOM[k][l] = (DS)MAX2(hm - h, (long long)lo);
+    pOA[k][l] = (DS)MAX2(ha - h, (long long)lo);
+    pOB[k][l] = (DS)MAX2(hb - h, (long long)lo);
+    pV[k][l] = (DS)(i == 0 ? 0 : h - (long long)hl);
+    if(i == 0) hfirst = (score_t)h;
+    if(k == seg - 1) hlane[l] = (score_t)h;
+    hlast = (score_t)h;
+    hl = (score_t)h;
   }
   for(l = (len_i - 1) / seg; l < ALN_D_VL; l++)
     if(l * seg + seg > len_i) hlane[l] = hlast;
@@ -117,7 +121,8 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
     l = i / seg;
     pOM[k][l] = pOA[k][l] = pOB[k][l] = pV[k][l] = 0;
   }
-  for(c = 0; c < 3; c++) p->rc[c][p->y0-1 - p->rc_y0] = p->r0[c][c0+len_i];
+  for(c = 0; c < 3; c++)
+    p->rc[c][p->y0-1 - p->rc_y0] = p->r0[c][c0 + len_i - r0_c0];
 
   const size_t kl = (len_i - 1) % seg, ll = (len_i - 1) / seg; // last cell
   size_t left_seen = 0;
@@ -132,16 +137,17 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
        !alignment_wait_row(p->left_done, y, p->stop, &left_seen))
       break;
     const size_t lp = (y-1-ly0)*ls, lc = (y-ly0)*ls;
-    const score_t lm_prev = lcM[lp], la_prev = lcA[lp], lb_prev = lcB[lp];
-    const score_t lm = lcM[lc], la = lcA[lc], lb = lcB[lc];
-    const score_t hc0p = MAX3(lm_prev, la_prev, lb_prev); // H(y-1, c0)
+    const long long lm_prev = lcM[lp], la_prev = lcA[lp], lb_prev = lcB[lp];
+    const long long lm = lcM[lc], la = lcA[lc], lb = lcB[lc];
+    const long long hc0p = MAX3(lm_prev, la_prev, lb_prev); // H(y-1, c0)
     // Column c0 in row y less H(y-1, c0), and its offsets in row y-1
-    const score_t em0 = MAX2(lm - hc0p, lo), ea0 = MAX2(la - hc0p, lo);
-    const score_t eb0 = MAX2(lb - hc0p, lo);
-    const score_t h0 = MAX3(lm, la, lb) - hc0p;
-    const score_t da0 = MAX2(la_prev - hc0p, lo);
-    const score_t db0 = MAX2(lb_prev - hc0p, lo);
-    pV[0][0] = (DS)(hfirst - hc0p); // H(y-1, c0+1) - H(y-1, c0)
+    const score_t em0 = (score_t)MAX2(lm - hc0p, (long long)lo);
+    const score_t ea0 = (score_t)MAX2(la - hc0p, (long long)lo);
+    const score_t eb0 = (score_t)MAX2(lb - hc0p, (long long)lo);
+    const score_t h0 = (score_t)(MAX3(lm, la, lb) - hc0p);
+    const score_t da0 = (score_t)MAX2(la_prev - hc0p, (long long)lo);
+    const score_t db0 = (score_t)MAX2(lb_prev - hc0p, (long long)lo);
+    pV[0][0] = (DS)((long long)hfirst - hc0p); // H(y-1, c0+1) - H(y-1, c0)
 
     // Match from the diagonal and gap_a from above, both less the cell
     // above; gap_b from the left within each lane, less the cell above:
@@ -190,41 +196,62 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
       vf = DN(kmax)(DN(kmax)(vf + vext, vF) - pV[k], vF);
     }
 
-    // Each cell's best, offsets, v, and traceback bytes from its
-    // predecessors: diagonal (match), above (gap_a) and left (gap_b)
+    // Each cell's best, offsets, v, and (unless score_only) traceback bytes
     const DV hend = DN(kmax)(DN(kmax)(cm[seg-1], ca[seg-1]), cb[seg-1]);
     DV hleft = DN(kshift)(hend, (DS)h0);
-    DV dA = DN(kshift)(pOA[seg-1], (DS)da0);
-    DV dB = DN(kshift)(pOB[seg-1], (DS)db0);
-    DV eM = DN(kshift)(cm[seg-1], (DS)em0);
-    DV eA = DN(kshift)(ca[seg-1], (DS)ea0);
-    DV eB = DN(kshift)(cb[seg-1], (DS)eb0);
-    uint8_t *trow = p->trace + (y - 1) * p->trace_stride + p->trace_boff;
-    for(k = 0; k < seg; k++) {
-      const DV h = DN(kmax)(DN(kmax)(cm[k], ca[k]), cb[k]);
-      // The diagonal cell's best state, gap_a before gap_b before match
-      DV fM = DN(ksel)(dB == vzero, codeB, codeM);
-      fM = DN(ksel)(dA == vzero, codeA, fM);
-      // gap_b against values one column back: add v back
-      const DV bc = cb[k] + pV[k];
-      const DV tv = fM |
-                    DN(ktrace)(ca[k], pOA[k] + vext, pOB[k] + vopen,
-                               pOM[k] + vopen) << 2 |
-                    DN(ktrace)(bc, eA + vopen, eB + vext, eM + vopen) << 4;
+    if(score_only) {
+      for(k = 0; k < seg; k++) {
+        const DV h = DN(kmax)(DN(kmax)(cm[k], ca[k]), cb[k]);
+        cV[k] = pV[k] + h - hleft;
+        cOM[k] = DN(kmax)(cm[k] - h, vF);
+        cOA[k] = DN(kmax)(ca[k] - h, vF);
+        cOB[k] = DN(kmax)(cb[k] - h, vF);
+        hleft = h;
+      }
+    } else {
+      DV dA = DN(kshift)(pOA[seg-1], (DS)da0);
+      DV dB = DN(kshift)(pOB[seg-1], (DS)db0);
+      DV eM = DN(kshift)(cm[seg-1], (DS)em0);
+      DV eA = DN(kshift)(ca[seg-1], (DS)ea0);
+      DV eB = DN(kshift)(cb[seg-1], (DS)eb0);
+      uint8_t *trow = banded
+        ? p->trace + (size_t)(p->trace_rows[y] + (ptrdiff_t)(c0 + 1))
+        : p->trace + (y - 1) * p->trace_stride + p->trace_boff;
+      for(k = 0; k < seg; k++) {
+        const DV h = DN(kmax)(DN(kmax)(cm[k], ca[k]), cb[k]);
+        // The diagonal cell's best state, gap_a before gap_b before match
+        DV fM = DN(ksel)(dB == vzero, codeB, codeM);
+        fM = DN(ksel)(dA == vzero, codeA, fM);
+        // gap_b against values one column back: add v back
+        const DV bc = cb[k] + pV[k];
+        const DV tv = fM |
+                      DN(ktrace)(ca[k], pOA[k] + vext, pOB[k] + vopen,
+                                 pOM[k] + vopen) << 2 |
+                      DN(ktrace)(bc, eA + vopen, eB + vext, eM + vopen) << 4;
+        if(banded) {
+          tb[k] = tv;
+        } else {
 #if ALN_D_SUFFIX == 8
-      memcpy(trow + k * ALN_D_VL, &tv, ALN_D_VL);
+          memcpy(trow + k * ALN_D_VL, &tv, ALN_D_VL);
 #else
-      typedef uint8_t DN(tb8v) __attribute__((vector_size(ALN_D_VL)));
-      const DN(tb8v) tb8 = __builtin_convertvector(tv, DN(tb8v));
-      memcpy(trow + k * ALN_D_VL, &tb8, ALN_D_VL);
+          typedef uint8_t DN(tb8v) __attribute__((vector_size(ALN_D_VL)));
+          const DN(tb8v) tb8 = __builtin_convertvector(tv, DN(tb8v));
+          memcpy(trow + k * ALN_D_VL, &tb8, ALN_D_VL);
 #endif
-      cV[k] = pV[k] + h - hleft;
-      cOM[k] = DN(kmax)(cm[k] - h, vF);
-      cOA[k] = DN(kmax)(ca[k] - h, vF);
-      cOB[k] = DN(kmax)(cb[k] - h, vF);
-      hleft = h;
-      dA = pOA[k]; dB = pOB[k];
-      eM = cm[k]; eA = ca[k]; eB = cb[k];
+        }
+        cV[k] = pV[k] + h - hleft;
+        cOM[k] = DN(kmax)(cm[k] - h, vF);
+        cOA[k] = DN(kmax)(ca[k] - h, vF);
+        cOB[k] = DN(kmax)(cb[k] - h, vF);
+        hleft = h;
+        dA = pOA[k]; dB = pOB[k];
+        eM = cm[k]; eA = ca[k]; eB = cb[k];
+      }
+      if(banded) {
+        for(l = 0; l < ALN_D_VL; l++)
+          for(k = 0, i = l*seg; k < seg && i < len_i; k++, i++)
+            trow[i] = (uint8_t)tb[k][l];
+      }
     }
 
     // The last column's scores for the block on the right (and the final
@@ -247,6 +274,19 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
     tmp = pOA; pOA = cOA; cOA = tmp;
     tmp = pOB; pOB = cOB; cOB = tmp;
     tmp = pV; pV = cV; cV = tmp;
+  }
+
+  // Reconstruct the exact absolute bottom row for the strip below
+  if(p->lastrow[MATCH] != NULL && y > p->y1) {
+    long long H = hfirst;
+    for(i = 0; i < len_i; i++) {
+      k = i % seg;
+      l = i / seg;
+      if(i != 0) H += (long long)pV[k][l];
+      p->lastrow[MATCH][c0 + 1 + i] = (score_t)(H + (long long)pOM[k][l]);
+      p->lastrow[GAP_A][c0 + 1 + i] = (score_t)(H + (long long)pOA[k][l]);
+      p->lastrow[GAP_B][c0 + 1 + i] = (score_t)(H + (long long)pOB[k][l]);
+    }
   }
 
   free(buf);

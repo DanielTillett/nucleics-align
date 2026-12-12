@@ -309,7 +309,7 @@ static aln_status_t _sw_align(const char *a, const char *b,
   sw->seq_b = b;
   sw->len_a = len_a;
   sw->len_b = len_b;
-  sw->rect = sw->strips = sw->fast_hit = false;
+  sw->rect = sw->strips = sw->fast_hit = sw->fast_canonical = false;
   free(sw->ckpt);
   sw->ckpt = NULL;
   _no_hits(hist);
@@ -329,6 +329,13 @@ static aln_status_t _sw_align(const char *a, const char *b,
   if(sw->compact && aligner->opts.sw_fast_rect &&
      (double)len_a * (double)len_b >= (double)aligner->opts.sw_rect_min_cells &&
      sw_align_fast_rect(sw, a, b, len_a, len_b, scoring))
+  {
+    hist->indexed = hist->first_done = false;
+    return ALN_OK;
+  }
+  if(sw->compact &&
+     (double)len_a * (double)len_b >= (double)aligner->opts.sw_rect_min_cells &&
+     sw_align_banded(sw, a, b, len_a, len_b, scoring))
   {
     hist->indexed = hist->first_done = false;
     return ALN_OK;
@@ -660,7 +667,7 @@ static int _sw_fetch(sw_aligner_t *sw, alignment_t *result,
       }
       memset(hist->match_scores_mask.b, 0,
              (arr_size + 31) / 32 * sizeof(hist->match_scores_mask.b[0]));
-      if(sw->fast_hit) {
+      if(sw->fast_hit && !sw->fast_canonical) {
         // Mark the exact cells of the fast_res hit already returned to the caller
         size_t w = aligner->score_width;
         size_t x = sw->fast_res.pos_a, y = sw->fast_res.pos_b;
@@ -674,6 +681,7 @@ static int _sw_fetch(sw_aligner_t *sw, alignment_t *result,
         }
         sw->fast_hit = false;
       } else {
+        sw->fast_hit = sw->fast_canonical = false;
         // Walk the first hit again only to mark its cells (no strings)
         found = _follow_hit(sw, sw->full_best, NULL);
         if(found < 0) {

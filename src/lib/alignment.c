@@ -454,6 +454,8 @@ aln_status_t aligner_align_checked(aligner_t *aligner,
 
 void aligner_destroy(aligner_t *aligner)
 {
+  aln_pool_free(aligner->pool);
+  aligner->pool = NULL;
   trace_strips_free(aligner->trace_strips);
   free(aligner->trace);
   free(aligner->trace_rows);

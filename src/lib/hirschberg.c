@@ -131,6 +131,7 @@ static void hb_chain_take(hb_chain_t *c, size_t n, bool reverse,
 
 size_t hirschberg_striped_mismatches = 0;
 size_t hirschberg_part16_max_cols = 0, hirschberg_parts16 = 0;
+size_t hirschberg_diff8_passes = 0;
 bool hirschberg_myers_enabled = true;
 size_t hirschberg_myers_scores = 0;
 
@@ -204,6 +205,22 @@ static void hb_passes(hb_state_t *st, const char *a, const char *b,
                       score_t tb, score_t te, score_t lower,
                       hb_chain_t *fwd, hb_chain_t *rev)
 {
+  // Banded unit-cost Myers split rows: 64 cells per CPU word inside the
+  // exact Ukkonen band when a lower bound is known (beats 32-bit/8-bit
+  // striped SIMD on unit-cost pairs)
+  if(hirschberg_myers_enabled && tb == 0 && te == 0 &&
+     lower != HB_NO_BOUND && lower <= 0 &&
+     fwd->len == 0 && rev->len == 0 &&
+     alignment_myers_row_banded(&st->table, st->scoring, a, imid, b, n,
+                                m, -(long long)lower, false,
+                                HB_NO_BOUND / 4, st->cc) &&
+     alignment_myers_row_banded(&st->table, st->scoring, a + imid, m - imid,
+                                b, n, m, -(long long)lower, true,
+                                HB_NO_BOUND / 4, st->rr)) {
+    memcpy(st->dd, st->cc, (n + 1) * sizeof(score_t));
+    memcpy(st->ss, st->rr, (n + 1) * sizeof(score_t));
+    return;
+  }
   #ifdef HB_STRIPED
   const bool simd = hb_simd_ok(st, m, n);
   if(simd && hb_passes_banded(st, a, b, m, n, imid, tb, te, lower)) {
@@ -238,8 +255,8 @@ static void hb_passes(hb_state_t *st, const char *a, const char *b,
   if(do_r) hb_chain_plan(st, rev, rrows, rrows - rrows / 2, true, n);
   #ifdef HB_STRIPED
   if(simd) {
-    hb_passes_striped(st, a, b, m, n, imid, tb, te, 0, -1, do_f, do_r,
-                      fwd, rev);
+    hb_passes_striped(st, a, b, m, n, imid, tb, te, 0, -1, HB_NO_BOUND,
+                      do_f, do_r, fwd, rev);
     if(hirschberg_check_striped && !st->nomem)
       hb_check_striped(st, a, b, m, n, imid, tb, te, false);
     return;
@@ -483,6 +500,25 @@ static bool hb_state_init(hb_state_t *st, const char *a, const char *b,
     if(hirschberg_part16_max_cols > 0 && st->w16 >= 4 * HB_VL16)
       st->w16 = MAX2(MIN2(st->w16, hirschberg_part16_max_cols / HB_VL16 *
                                    HB_VL16), 4 * HB_VL16);
+
+    // 8-bit difference-encoded pass eligibility (Astra 6.3 band-safe bounds)
+    st->diff8_ok = false;
+    st->diff8_ceil = 0;
+    if(st->opts.diff && scoring->gap_open <= 0 && scoring->gap_extend <= 0) {
+      const long long P = -((long long)scoring->gap_open + scoring->gap_extend);
+      const long long E = -(long long)scoring->gap_extend;
+      const long long S = st->table.smax, T = -(long long)st->table.smin;
+      const long long U = S + 2 * P;
+      const long long D = U + MAX2(T, 2 * P);
+      if(E >= 0 && E <= P &&
+         (long long)HB8_NEG - U >= INT8_MIN &&
+         (long long)HB8_NEG - P >= INT8_MIN &&
+         2 * U <= INT8_MAX &&
+         (long long)HB8_NEG < -(D + U)) {
+        st->diff8_ok = true;
+        st->diff8_ceil = (score_t)U;
+      }
+    }
   }
 
   // Threads per pass: the forward and reverse passes already run at once
@@ -501,7 +537,10 @@ static bool hb_state_init(hb_state_t *st, const char *a, const char *b,
 
   st->vbuf = NULL;
   st->vbuf2 = NULL;
-  st->vbuf_bytes = (3 + st->table.n) * seg * sizeof(vscore_t);
+  size_t seg8 = (len_b + HB_VL8 - 1) / HB_VL8 + 1;
+  size_t nvec32 = (3 + st->table.n) * seg;
+  size_t nvec8 = (6 + st->table.n) * seg8;
+  st->vbuf_bytes = MAX2(nvec32, nvec8) * sizeof(vscore_t);
 #endif
 
   st->dd = rows + (len_b+1);
@@ -563,9 +602,21 @@ static aln_status_t hb_align(const char *a, const char *b,
   st.out_a = result->result_a;
   st.out_b = result->result_b;
 
+  score_t lower = HB_NO_BOUND;
+  #ifdef HB_STRIPED
+  if(st.opts.band && st.opts.band_wfa_budget > 0 &&
+     hb_simd_ok(&st, len_a, len_b) &&
+     len_a <= SIZE_MAX / st.opts.band_wfa_budget) {
+    score_t wfa_sc;
+    if(alignment_wfa_score(&st.table, scoring, a, len_a, b, len_b,
+                           st.opts.band_wfa_budget * len_a, &wfa_sc))
+      lower = wfa_sc;
+  }
+  #endif
+
   hb_chain_t fwd = {.len = 0}, rev = {.len = 0};
   hb_diff(&st, a, b, len_a, len_b, scoring->gap_open, scoring->gap_open,
-          HB_NO_BOUND, &fwd, &rev);
+          lower, &fwd, &rev);
   hb_state_free(&st);
   if(st.nomem) {
     free(st.ops);
@@ -701,6 +752,20 @@ static aln_status_t hb_score(const char *a, const char *b,
   scored = hb_myers(&st, a, len_a, b, len_b, score);
   #endif
 
+  if(scored)
+  {
+  }
+  else if(st.opts.band && st.opts.band_wfa_budget > 0)
+  {
+    const size_t wfa_cap = (size_t)1 << 24;
+    const size_t wb = st.opts.band_wfa_budget;
+    const size_t wfa_budget = (wb <= wfa_cap / 4 &&
+                               len_a <= wfa_cap / 4 / wb)
+                              ? 4 * wb * len_a : wfa_cap;
+    if(alignment_wfa_score(&st.table, scoring, a, len_a, b, len_b,
+                           wfa_budget, score))
+      scored = true;
+  }
   if(scored)
   {
   }

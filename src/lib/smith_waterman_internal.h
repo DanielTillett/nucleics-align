@@ -86,6 +86,7 @@ struct sw_aligner_t {
   score_t *ckpt;
   size_t strip_rows;
   bool fast_hit;
+  bool fast_canonical;
   alignment_t fast_res;
 };
 
@@ -148,6 +149,8 @@ aln_status_t sw_strips_fill(sw_aligner_t *sw, size_t x0, size_t y0,
                             size_t rx, size_t ry, const scoring_t *scoring,
                             score_t best, bool *used);
 int sw_follow_strips(sw_aligner_t *sw, alignment_t *result);
+bool sw_align_banded(sw_aligner_t *sw, const char *a, const char *b,
+                     size_t len_a, size_t len_b, const scoring_t *scoring);
 bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
                         size_t len_a, size_t len_b, const scoring_t *scoring);
 bool sw_align_rect(sw_aligner_t *sw, const char *a, const char *b,

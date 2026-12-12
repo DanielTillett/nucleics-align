@@ -16,7 +16,9 @@ flowchart TD
     HS0 -- other error --> ERR["nw_error() (exit non-zero)"]
     HS0 -- ok --> MY{"Unit cost (0/-1/0/-1)?"}
     MY -- yes --> MYR["Ukkonen-banded Myers (64 cells/word)<br/>(MT striped fallback if divergent)"] --> DONE[Output]
-    MY -- no --> HB{"Banded SIMD pass<br/>pays?"}
+    MY -- no --> WS{"Budgeted WFA<br/>score finishes?"}
+    WS -- yes --> DONE
+    WS -- no --> HB{"Banded SIMD pass<br/>pays?"}
     HB -- yes --> DONE
     HB -- no --> FULLS["Full striped or scalar linear pass"] --> DONE
 
@@ -38,7 +40,7 @@ flowchart TD
     C -- no --> S[Scalar fill of 3 score matrices] --> T[Traceback]
     C -- yes --> W["Exact score from WFA (budgeted),<br/>or high guess from 12-mer matches"]
     W --> D{Does a band pay?}
-    D -- yes --> E["Banded traceback-byte fill in strips<br/>(narrowed by A*PA2 volume and A*PA seeds)"]
+    D -- yes --> E["Banded traceback-byte fill in strips<br/>(peeled-edge 8/16-bit diff; A*PA2 + A*PA seeds)"]
     D -- no --> F["Whole traceback-byte fill<br/>(difference-encoded 8/16-bit lanes)"]
     E --> G{Band fits in 1/4 RAM?}
     G -- yes --> T
@@ -153,18 +155,37 @@ Original `seq-align` would need ~30 GB here, so it was not run.
 | parasail | 0.90 s | 0.83 s | 0.72 s | 1.5 GB |
 | SSW 1.2.5 | 0.27 s | 0.22 s | 0.03 s | 7 MB |
 
+## Recent algorithmic speed-ups (post-v2.0.0, Ryzen AI Max+ 395)
+
+Measured on AMD Ryzen AI Max+ 395 (16c/32t, WSL2 Ubuntu, GCC 15.2, default portable `make` `-O3` build, `benchmarks/gen_pairs.py` seed 11, best of 3 runs) comparing v2.0.0 against the current `master` algorithmic optimisations (peeled-edge 8/16-bit banded NW & Hirschberg, vectorized/bidirectional WFA `--scoreonly`, certified exact banded Smith-Waterman, banded Myers split rows, `O(n)` radix seed indexing, and reusable worker pools):
+
+| Pair | Mode | v2.0.0 | Current | Speedup |
+|---|---|---:|---:|---:|
+| 20 kb 1% | `sw --maxhits 1` | 135.2 ms | 36.0 ms | **3.8x** |
+| 50 kb 1% | `sw --maxhits 1` | 579.7 ms | 99.5 ms | **5.8x** |
+| 50 kb 10% | `full` | 1,308.4 ms | 128.3 ms | **10.2x** |
+| 50 kb 10% | `full (1t)` | 1,654.8 ms | 357.3 ms | **4.6x** |
+| 50 kb 10% | `--linear` | 237.5 ms | 126.2 ms | **1.9x** |
+| 100 kb 0.1% | `--scoreonly` | 35.4 ms | 6.8 ms | **5.2x** |
+| 100 kb 1% | `sw --maxhits 1` | 1,559.4 ms | 184.7 ms | **8.4x** |
+| 100 kb 1% | `sw --fastlocal` | 1,054.9 ms | 165.7 ms | **6.4x** |
+| 300 kb 0.1% | `--scoreonly` | 141.9 ms | 11.2 ms | **12.7x** |
+| 300 kb 1% | `full` | 1,114.0 ms | 449.6 ms | **2.5x** |
+| 300 kb 1% | `--linear` | 1,342.3 ms | 653.8 ms | **2.1x** |
+| 50 kb 1% unit | `--linear` | 87.1 ms | 24.1 ms | **3.6x** |
+
 ## Where the speed comes from
 
 In rough order of what made the biggest difference:
 
 1. **One traceback byte per cell (12x less RAM):** Instead of storing three 4-byte score matrices, compact mode packs the three 2-bit predecessor directions into one byte per cell. Most of the old wall time was actually page-faulting gigabytes of RAM.
 2. **Striped SIMD fills (Farrar 2007) + prefix-scan lazy F:** Written with portable GCC/clang vector extensions (AVX2/SSE4.1/SSE2 multi-versioned on x86-64 Linux, AVX-512 with `NATIVE=1`, NEON on Arm64). Precomputing inter-lane carries with a single scan cuts lazy-F sweeps along bands from ~8 per row down to 1.
-3. **8- and 16-bit narrow / difference-encoded lanes:** Smith-Waterman starts in 8-bit lanes (4x width) and widens to 16- or 32-bit only if scores outgrow the lane. Needleman-Wunsch full traceback fills store differences from the cell above (Suzuki & Kasahara 2018), keeping values in 8 bits for DNA and 16 bits for BLOSUM62 at any sequence length. Linear-space passes use 16-bit relative blocks.
-4. **Exact banding, WFA sizing, and A\*PA strip narrowing:** Before filling a global matrix, a budgeted WFA score pass (or 12-mer sample guess) estimates the band width. Each strip is narrowed using the exact upper bound from the row above, tightened by seeds: words of `a` with no exact copy in `b` must each hold an error, and matched words on different diagonals cost gap letters (the gap-chaining seed heuristic of A\*PA), so a strip covers only the diagonals a best path can use, and strips get shorter as they get narrower. If the band is too big for a quarter of RAM, only one strip's bytes are kept at a time and refilled on traceback.
-5. **Bidirectional wavefront alignment (`--wfa`, `--wfabudget`):** On close pairs, trims empty wavefront diagonals, uses 32-byte AVX2 match extension (8-byte fallback), and finds breakpoints in $O(s)$ wavefront memory.
-6. **Linear-space global alignment (`--linear`) with row reuse:** Hirschberg / Myers-Miller with exact banded passes, 16-bit blocks, two-level intermediate row reuse, and Myers bit-vector split rows for single-threaded unit-cost pairs.
+3. **8- and 16-bit narrow / difference-encoded lanes:** Smith-Waterman starts in 8-bit lanes (4x width) and widens to 16- or 32-bit only if scores outgrow the lane. Needleman-Wunsch full fills and peeled-edge banded strips store differences from the cell above (Suzuki & Kasahara 2018), keeping values in 8 bits for DNA and 16 bits for BLOSUM62 at any sequence length. Linear-space Hirschberg passes similarly use 8-bit difference-encoded blocks for DNA and 16-bit relative blocks for wider scoring ranges.
+4. **Exact banding, WFA sizing, and A\*PA seed narrowing:** Before filling a global matrix, a vectorized/bidirectional budgeted WFA score pass (or 12-mer sample guess) estimates the band width. Each strip is narrowed using the exact upper bound from the row above, tightened by seeds indexed via an `O(n)` 11-bit LSD radix sort with repeat cutoffs and monotonic strip cursors (the gap-chaining seed heuristic of A\*PA), so a strip covers only the diagonals a best path can use, and strips get shorter as they get narrower. If the band is too big for a quarter of RAM, only one strip's bytes are kept at a time (forward strips run score-only, skipping discarded traceback bytes) and refilled on traceback.
+5. **Bidirectional wavefront alignment (`--wfa`, `--wfabudget`, `--scoreonly`):** On close pairs, trims empty wavefront diagonals, uses 32-byte AVX2 match extension (8-byte fallback), and finds breakpoints in $O(s)$ wavefront memory. Eligible affine `--scoreonly` runs also dispatch directly through budgeted vectorized/bidirectional WFA.
+6. **Linear-space global alignment (`--linear`) with row reuse:** Hirschberg / Myers-Miller seeded with a budgeted WFA lower bound, using peeled-edge banded passes with A\*PA2 strip narrowing, 8-bit difference-encoded and 16-bit relative blocks, two-level intermediate row reuse, and banded Myers bit-vector split rows for single-threaded unit-cost pairs.
 7. **Ukkonen-banded Myers' bit-vector edit distance:** Under unit costs (`0 / -1 / 0 / -1`), `--scoreonly` computes 64 cells per CPU word inside an exponential Ukkonen diagonal band (matching `edlib` at 20 kb 1% in 3.4 ms).
-8. **Smith-Waterman rectangles, strip checkpoints, & `--fastlocal`:** Large best-hit searches scan forward and reverse in $O(n)$ memory with lane-width hints to find the exact rectangle of the best hit; if that rectangle still exceeds $2^{28}$ cells, periodic row checkpoints refill one strip at a time. Opt-in `--fastlocal` reconstructs the sub-rectangle with BiWFA or Hirschberg and verifies exact local optimality.
-9. **Column-block & batch threading:** Large single alignments split columns across threads in a pipelined wavefront with bounded 512-`pause` spins and per-boundary condition-variable waits; file batches align independent pairs in parallel and emit them in strict input order.
+8. **Certified exact banded Smith-Waterman, rectangles, strip checkpoints, & `--fastlocal`:** On large single-hit searches, a budgeted WFA lower bound certifies an exact diagonal band preserving optimal score and canonical traceback bytes; otherwise forward and reverse $O(n)$-memory scans with lane-width hints find the exact rectangle of the best hit (switching to periodic row checkpoints if it exceeds $2^{28}$ cells). Opt-in `--fastlocal` uses banded forward/reverse scans and reconstructs the sub-rectangle with BiWFA or Hirschberg, verified against the exact local score.
+9. **Column-block, worker-pool & batch threading:** Large single alignments split columns across a reusable per-aligner worker pool with 64-byte aligned sync state, lane-width-aware strip thresholds, bounded 512-`pause` spins, and a zero-overhead single-block fast path; file batches align independent pairs in parallel and emit them in strict input order.
 
 To reproduce the `5 kb – 50 kb` Nucleics Align timings (best of 3 with GNU `time` at 10 ms resolution, without `--wfa`), see [`benchmarks/README.md`](../benchmarks/README.md) and [`benchmarks/run.sh`](../benchmarks/run.sh). The `pop-os` `5 kb – 1 Mb` millisecond tables (including `--wfa`) were timed directly on simulated DNA pairs (`seed=11`, substitutions + indels) using Python's `time.perf_counter()` and GNU `time -v`.

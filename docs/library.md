@@ -77,7 +77,7 @@ Flags for global alignment: `NA_FREE_START_GAP` and `NA_FREE_END_GAP` make a gap
 
 Every method returns the same optimal score. AUTO and FULL return the same alignment, chosen by the tie-breaking rules below; LINEAR and WFA, and AUTO once `na_aligner_set_linear_above()` or `na_aligner_set_linear_fallback()` has sent a pair to linear memory, may return another alignment with that score.
 
-`na_global_score(al, a, len_a, b, len_b, sc, &score)` gives the score alone in linear memory (unit-cost scoring uses Myers' bit-vector algorithm). It ignores the method; for flags linear memory refuses, it aligns with the compact matrices and reports their score.
+`na_global_score(al, a, len_a, b, len_b, sc, &score)` gives the score alone in linear memory (unit-cost scoring uses Myers' bit-vector algorithm; similar affine pairs use budgeted vectorized/bidirectional WFA). It ignores the method; for flags linear memory refuses, it aligns with the compact matrices and reports their score.
 
 ## Local alignment
 
@@ -150,7 +150,7 @@ The `na_*` functions wrap the aligners in `src/lib`, which the command line tool
 | `smith_waterman_align_checked()`, `smith_waterman_fetch_checked()` | `smith_waterman.h` | Local alignments, best first |
 | `hirschberg_align_checked()`, `hirschberg_score_checked()` | `hirschberg.h` | Linear-memory global alignment and score |
 | `alignment_wfa_align()`, `alignment_wfa_score()` | `alignment.h` | Wavefront alignment and score, given a `sub_table_t` built by `sub_table_build()` |
-| `alignment_myers_score()` | `alignment.h` | Bit-vector unit-cost edit distance |
+| `alignment_myers_score()`, `alignment_myers_row_banded()` | `alignment.h` | Bit-vector unit-cost edit distance and banded split rows |
 | `scoring_init()`, `scoring_system_by_name()`, `scoring_add_mutation()`, `scoring_add_wildcard()` | `alignment_scoring.h` | Scoring setup |
 
 Every aligner has an unchecked form (`needleman_wunsch_align()`, `smith_waterman_align()`, `hirschberg_align()`) that prints the error and calls `exit()` instead of returning a status, and a `*_checked()` form returning an `aln_status_t` (`ALN_OK`, `ALN_ERR_SCORING`, `ALN_ERR_TOO_LONG`, `ALN_ERR_OVERFLOW`, `ALN_ERR_UNSUPPORTED`, `ALN_ERR_NOMEM`, which `na_status_t` mirrors) with an optional `aln_error_t` that `alignment_fprint_error()` formats. `smith_waterman_fetch_checked()` returns 1 for a hit and 0 both at the end and on error: check `err->status`.
