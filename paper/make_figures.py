@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the SVG figures for the Nucleics Align manuscript from the
-archived pop-os (commit 935cb0d) benchmark measurements (no external dependencies).
+"""Generate the SVG figures for the Nucleics Align v2.1.0 manuscript from the
+archived pop-os benchmark measurements (no external dependencies).
 
 Journal style: white ground, Helvetica/Arial (no web fonts, so the PDFs embed
 cleanly), the Okabe-Ito colour-blind-safe palette, and a 760-unit width so a
@@ -148,8 +148,8 @@ def make_fig1():
     s.append(f'  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
     s.append(f'  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
 
-    node(152, 32, 160, 72, "Bidirectional WFA", ["O(s) memory, work budget"], tag="--wfa", optional=True)
-    node(152, 136, 160, 72, "Band certificate", ["WFA probe or 12-mer estimate", "strict bound S_out(b) < L"], focal=True)
+    node(152, 32, 160, 72, "Bidirectional WFA", ["O(s) ring state, work budget"], tag="--wfa", optional=True)
+    node(152, 136, 160, 72, "Band probe & certificate", ["trial: WFA or 12-mer guess", "posterior check S_out(b) < L"], focal=True)
     node(352, 136, 168, 72, "Striped compact fill", ["peeled-edge 8/16-bit diff", "1 byte/cell; strips pruned"], focal=True)
     node(352, 240, 168, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
     node(152, 336, 160, 72, "Linear space", ["Hirschberg / Myers-Miller"], tag="--linear")
@@ -203,6 +203,9 @@ def make_fig2():
     s.append(f'  <text x="378" y="{ay0+4}" class="tick" text-anchor="middle">10%</text>')
 
     for i, (name, a1, a10, r1, r10, fb) in enumerate(rows):
+        if i == 6:
+            ysep = ay0 + pitch * i + 2
+            s.append(f'  <line x1="16" y1="{ysep:.1f}" x2="394" y2="{ysep:.1f}" stroke="{AXIS}" stroke-width="0.8" stroke-dasharray="3,3"/>')
         yc = ay0 + pitch * (i + 0.5) + 4
         s.append(f'  <text x="{ax0-8}" y="{yc+3.5:.1f}" class="lbl" text-anchor="end">{esc(name)}</text>')
         for (med, lo, hi), col, shape, dy, filled in ((a1, BLUE, "circle", -5, True),
@@ -293,11 +296,11 @@ def make_fig2():
 def make_fig3():
     """(a) Scaling from 5 kb to 1 Mb; (b) five protein orthologue pairs under
     BLOSUM62 against parasail."""
-    w, h = 760, 384
+    w, h = 760, 396
     s = header("fig3", w, h, "Length scaling and protein benchmark",
                "Panel a: wall time against sequence length from 5 kb to 1 Mb for Nucleics Align "
-               "and WFA2 BiWFA. Panel b: wall time on five protein orthologue pairs under "
-               "BLOSUM62 for parasail scan and Nucleics Align.")
+               "and WFA2 BiWFA. Panel b: median CLI wall time on five protein orthologue pairs under "
+               "BLOSUM62 for parasail scan, parasail striped, and Nucleics Align.")
 
     # ---- Panel a
     s.append('  <text x="8" y="20" class="panel">a</text>')
@@ -358,11 +361,11 @@ def make_fig3():
     bx0, bx1, by0 = 548, 744, 40
     pitch = 52
     prots = [
-        ("TP53",   "393 / 390 aa",     (2.5, 2.4, 2.0, 2.1)),
-        ("POLR2A", "1,970 / 1,733 aa", (15.0, 5.9, 6.4, 6.5)),
-        ("BRCA1",  "1,863 / 1,812 aa", (13.5, 5.3, 5.9, 6.2)),
-        ("MTOR",   "2,549 / 2,549 aa", (25.7, 8.5, 8.6, 6.9)),
-        ("ATM",    "3,056 / 3,066 aa", (34.9, 10.1, 11.6, 8.8)),
+        ("TP53",   "393 / 390 aa",     (2.1, 2.0, 2.4, 2.0, 2.1)),
+        ("POLR2A", "1,970 / 1,733 aa", (13.9, 6.1, 5.9, 6.4, 6.5)),
+        ("BRCA1",  "1,863 / 1,812 aa", (13.0, 5.9, 5.3, 5.9, 6.2)),
+        ("MTOR",   "2,549 / 2,549 aa", (25.1, 9.9, 8.5, 8.6, 6.9)),
+        ("ATM",    "3,056 / 3,066 aa", (34.0, 13.2, 10.1, 11.6, 8.8)),
     ]
     by1 = by0 + pitch * len(prots)
     vmax = 36.0
@@ -378,11 +381,12 @@ def make_fig3():
     s.append(f'  <line x1="{bx0}" y1="{by0}" x2="{bx0}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
     s.append(f'  <text x="{(bx0+bx1)/2:.1f}" y="{by1+32}" class="axis" text-anchor="middle">Median CLI wall time (ms)</text>')
 
-    progs = [("parasail striped, 1t", VERMILLION, "triangle", True),
-             ("Nucleics full, 1t", BLUE, "circle", True),
-             ("Nucleics --linear, 1t", SKY, "circle", True),
-             ("Nucleics --linear, 8t", SKY, "circle", False)]
-    offs = (-15, -5, 5, 15)
+    progs = [("parasail striped, 1T", VERMILLION, "triangle", True),
+             ("parasail scan, 1T", VERMILLION, "triangle", False),
+             ("Nucleics full, 1T", BLUE, "circle", True),
+             ("Nucleics --linear, 1T", SKY, "circle", True),
+             ("Nucleics --linear, 8T", SKY, "circle", False)]
+    offs = (-18, -9, 0, 9, 18)
     for i, (name, length, vals) in enumerate(prots):
         yc = by0 + pitch * (i + 0.5)
         if i:
@@ -392,16 +396,16 @@ def make_fig3():
         for (pn, col, shape, filled), v, dy in zip(progs, vals, offs):
             yy = yc + dy * 0.9
             s.append(f'  <line x1="{bx0}" y1="{yy:.1f}" x2="{qx(v):.1f}" y2="{yy:.1f}" stroke="{col}" stroke-opacity="0.35" stroke-width="1"/>')
-            marker(s, shape, qx(v), yy, col, filled=filled, r=3.6)
+            marker(s, shape, qx(v), yy, col, filled=filled, r=3.4)
 
-    ly = by1 + 52
-    x = 440
-    for pn, col, shape, filled in progs:
-        marker(s, shape, x + 4, ly - 3, col, filled=filled, r=3.6)
-        s.append(f'  <text x="{x+12}" y="{ly}" class="key">{esc(pn)}</text>')
-        x += 12 + len(pn) * 5.2 + 10
-        if x > 640:
-            x, ly = 440, ly + 15
+    ly = by1 + 50
+    for idx, (pn, col, shape, filled) in enumerate(progs):
+        col_i = idx % 2
+        row_i = idx // 2
+        x = 440 + col_i * 158
+        yy = ly + row_i * 14
+        marker(s, shape, x + 4, yy - 3, col, filled=filled, r=3.4)
+        s.append(f'  <text x="{x+12}" y="{yy}" class="key">{esc(pn)}</text>')
 
     write("fig3_scaling_proteins.svg", s)
 

@@ -317,7 +317,8 @@ bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
   sw->fast_res.pos_b = y0;
   sw->fast_res.len_a = rx;
   sw->fast_res.len_b = ry;
-  sw->fast_hit = sw->fast_canonical = true;
+  sw->fast_hit = true;
+  sw->fast_canonical = false;
   sw->full_best = by * (len_a + 1) + bx;
   sw_describe(sw, scoring, a, b, len_a, len_b, best, sw->full_best, x0, y0);
   return true;

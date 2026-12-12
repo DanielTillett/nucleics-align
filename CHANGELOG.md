@@ -5,7 +5,7 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
-## Unreleased
+## 2.1.0 - 12 Dec 2026
 
 ### Improved
 

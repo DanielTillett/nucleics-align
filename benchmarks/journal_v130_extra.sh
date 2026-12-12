@@ -352,17 +352,18 @@ for length in [20000, 50000]:
             exp.append(sc)
         run_seeds("parasail_scan32_1t", lambda s: [PARA_DNA, "nw", os.path.join(WORK, "pairs", f"{length}_{div}_s{s}.fa")], range(1, 6), exp)
 
-print("\n=== C. BANDED KSW2 AT CERTIFIED BAND WIDTH (20 kb & 50 kb 1%, 5 SEEDS) ===")
+print("\n=== C. BANDED KSW2 AT ENCLOSING CERTIFIED BAND WIDTH w = b + |m-n| (20 kb & 50 kb 1%, 5 SEEDS) ===")
 for length in [20000, 50000]:
     print(f"-- Banded ksw2 {length//1000} kb 1% --")
     exp = []
     bands = []
+    enclosing = []
     for s in range(1, 6):
         fa = os.path.join(WORK, "pairs", f"{length}_1_s{s}.fa")
         _, _, _, sc = run_one([NW, "--scoreonly", "--threads", "8", "--file", fa])
         exp.append(sc)
         # Certified band width: b = floor((s_max*min(m,n) + g_ext*|D| - L) / (s_max - 2*g_ext))
-        # Read lengths
+        # ksw2 uses symmetric margins around the main diagonal, so w = b + |m - n| encloses [min(0,D)-b, max(0,D)+b]
         seqs = []
         cur = []
         for line in open(fa):
@@ -374,8 +375,10 @@ for length in [20000, 50000]:
         m, n = len(seqs[0]), len(seqs[1])
         b = (1 * min(m, n) - 1 * abs(m - n) - sc) // 3
         bands.append(b)
+        enclosing.append(b + abs(m - n))
     print(f"  certified_bands={bands}")
-    run_seeds("ksw2_banded_1t", lambda s: [KSW2_B, os.path.join(WORK, "pairs", f"{length}_1_s{s}.fa"), str(bands[s-1])], range(1, 6), exp)
+    print(f"  enclosing_ksw2_w={enclosing}")
+    run_seeds("ksw2_banded_1t", lambda s: [KSW2_B, os.path.join(WORK, "pairs", f"{length}_1_s{s}.fa"), str(enclosing[s-1])], range(1, 6), exp)
 
 print("\n=== D. PARASAIL 32-BIT LOCAL & NUCLEICS --fastlocal (20 kb, 5 SEEDS, +2/-2/-2/-1) ===")
 for div in ["1", "10", "rand"]:

@@ -1,371 +1,566 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[9pt,a4paper,twocolumn]{extarticle}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage[margin=2.2cm]{geometry}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+
+\usepackage[a4paper,left=15mm,right=15mm,top=20mm,bottom=19mm,columnsep=6mm,headheight=15pt,headsep=6mm,footskip=8mm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
 \usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{stfloats}
 \usepackage[numbers,sort&compress]{natbib}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=oupblue,citecolor=oupblue,urlcolor=oupblue]{hyperref}
 \usepackage{microtype}
 
-\title{\textbf{Nucleics Align: fast, exact affine-gap pairwise alignment for proteins and megabase-scale DNA}}
-\author{Daniel Tillett$^{1,*}$ \\[6pt]
-\small $^{1}$[Affiliation placeholder, City, Country] \\
-\small $^{*}$Correspondence: \texttt{[email@example.org]} \quad ORCID: \texttt{[0000-0000-0000-0000]}}
-\date{26 Nov 2026}
+% Oxford Bioinformatics-inspired palette
+\definecolor{oupblue}{HTML}{003B6F}
+\definecolor{oupsub}{HTML}{2B4C7E}
+\definecolor{ouprule}{HTML}{A7BDD4}
+\definecolor{ouptint}{HTML}{F4F7FA}
+\definecolor{inkgray}{HTML}{333333}
+
+% Line-breaking safety in narrow 87 mm columns
+\emergencystretch=1.8em
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{1.1em}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\renewcommand{\bibfont}{\footnotesize}
+
+% Section styling (sans-serif, Oxford navy)
+\titleformat{\section}
+  {\sffamily\bfseries\fontsize{10.5}{12.5}\selectfont\color{oupblue}}
+  {\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 1pt}{3.5pt}
+
+\titleformat{\subsection}
+  {\sffamily\bfseries\fontsize{9.3}{11}\selectfont\color{inkgray}}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{7.5pt plus 1.5pt minus 1pt}{2.5pt}
+
+% Caption styling
+\captionsetup{
+  font={footnotesize,sf},
+  labelfont={bf,color=oupblue},
+  labelsep=period,
+  justification=justified,
+  singlelinecheck=false,
+  skip=4pt
+}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+
+% List styling
+\setlist[itemize]{leftmargin=1.2em,itemsep=1.5pt,topsep=3pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.4em,itemsep=1.5pt,topsep=3pt,parsep=0pt}
+
+% Running headers & footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{inkgray}\textit{Nucleics Align: fast, exact affine-gap pairwise alignment}}
+\fancyhead[R]{\sffamily\footnotesize\color{inkgray}D. Tillett}
+\fancyfoot[L]{\sffamily\scriptsize\color{gray}Sequence analysis \textbar{} Original Paper}
+\fancyfoot[R]{\sffamily\footnotesize\color{oupblue}\bfseries\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ouprule}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{ouprule}\leaders\hrule height \footrulewidth\hfill}}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \fancyhead[L]{\sffamily\bfseries\fontsize{10.5}{12}\selectfont\color{oupblue}\textit{Bioinformatics}\normalfont\sffamily\footnotesize\color{gray}\quad Preprint (v2.1.0), 12 Dec 2026}
+  \fancyhead[R]{\sffamily\bfseries\footnotesize\color{oupblue}SEQUENCE ANALYSIS\normalfont\sffamily\footnotesize\color{inkgray}\quad\textbar\quad Original Paper}
+  \fancyfoot[L]{\sffamily\scriptsize\color{gray}\textcopyright\ The Author(s) 2026. Software released under the BSD 3-Clause licence.}
+  \fancyfoot[R]{\sffamily\footnotesize\color{oupblue}\bfseries\thepage}
+  \renewcommand{\headrulewidth}{0.8pt}
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{oupblue}\leaders\hrule height \headrulewidth\hfill}}
+  \renewcommand{\footrulewidth}{0.3pt}
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{ouprule}\leaders\hrule height \footrulewidth\hfill}}
+}
+
+% Compact theorem/lemma header macro
+\newcommand{\thmhead}[1]{\par\medskip\noindent{\sffamily\bfseries\color{oupblue}#1}}
 
 \begin{document}
-\maketitle
+\thispagestyle{firstpage}
 
-\begin{abstract}
-\noindent\textbf{Background:} Exact pairwise sequence alignment with affine gap penalties (Needleman--Wunsch, Smith--Waterman, Gotoh) remains necessary whenever heuristic mappers may miss optimal alignments or when reproducible scores and deterministic tie-breaking are required. Existing libraries (\texttt{parasail}, \texttt{ksw2}, \texttt{SSW}, \texttt{WFA2}, \texttt{edlib}, \texttt{SeqAn}, \texttt{EMBOSS}) each excel in parts of this space, but standalone C tools combining general substitution matrices, single-pair multi-threading, linear-space global alignment at high divergence, and $O(s)$-space bidirectional wavefront alignment remain scarce.
+\twocolumn[
+\begin{@twocolumnfalse}
+\vspace*{-4pt}
+{\raggedright\sffamily\bfseries\fontsize{15}{18.5}\selectfont\color{oupblue}\noindent
+Nucleics Align: fast, exact affine-gap pairwise alignment with certified deterministic traceback\par}
+\vspace{6pt}
+{\sffamily\fontsize{10}{12}\selectfont\noindent
+\textbf{Daniel Tillett}$^{1,*}$\par}
+\vspace{3pt}
+{\sffamily\fontsize{8}{10}\selectfont\color{inkgray}\noindent
+$^{1}$Nucleics Pty Ltd \quad\textbar\quad
+$^{*}$Correspondence: \href{mailto:daniel@nucleics.com}{\texttt{daniel@nucleics.com}} \quad\textbar\quad
+ORCID: \href{https://orcid.org/0000-0003-1061-0489}{\texttt{0000-0003-1061-0489}} \quad\textbar\quad
+Date: 12 Dec 2026\par}
+\vspace{7pt}
+\noindent\textcolor{oupblue}{\rule{\textwidth}{1.1pt}}
+\vspace{-4pt}
+\begin{center}
+\colorbox{ouptint}{%
+\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
+\vspace{2pt}
+{\sffamily\bfseries\fontsize{9.5}{11}\selectfont\color{oupblue}Abstract}\par\vspace{3pt}
+\fontsize{8.5}{10.4}\selectfont
+\noindent\textbf{Background:} Exact pairwise sequence alignment with affine gap penalties remains necessary whenever heuristic mappers may miss optimal alignments or when reproducible scores and deterministic tie-breaking are required. Existing exact libraries face steep trade-offs in runtime and memory across sequence lengths, divergence levels, and substitution matrices.
 
-\medskip
-\noindent\textbf{Results:} I developed Nucleics Align (v2.0.0+, commit \texttt{935cb0d}), a standalone C11 library with a public C/C++ API and a CLI suite derived from Isaac Turner's \texttt{seq-align}, for exact pairwise alignment of proteins and megabase-scale DNA. Default matrix paths combine 1-byte-per-cell traceback, peeled-edge difference-encoded 8/16-bit striped SIMD with prefix-scan carries, a strict out-of-band bound preserving byte-identical scalar Gotoh tie-breaking, strip-level upper-bound pruning tightened by an $O(n)$ radix-indexed gap-chaining seed bound, certified exact banded local alignment, and automatic strip-kept memory fallback; optional \texttt{-{}-linear} (Hirschberg/Myers--Miller with 8/16-bit peeled-edge bands and banded Myers split rows), \texttt{-{}-wfa} (budgeted bidirectional wavefront), \texttt{-{}-scoreonly} (Ukkonen-banded Myers for unit costs and budgeted WFA for affine scoring), and \texttt{-{}-fastlocal} modes guarantee the identical optimal score. In benchmarks on native Linux (8-core AMD Ryzen~7 5700G), single-threaded \texttt{-{}-linear} is 3.9--21.8$\times$ faster than unbanded \texttt{ksw2} (128-bit SSE4.1) and 8.5--52$\times$ faster than 32-bit \texttt{parasail} AVX2 \texttt{scan} across 20--50~kb DNA while using 3.1--6.3~MiB (134--642$\times$ less RAM than \texttt{ksw2} and 392--2,219$\times$ less than \texttt{parasail}), and 14.8--19.1$\times$ faster than \texttt{WFA2 BiWFA} on unrelated pairs (up to $54.6\times$ on 8~threads). On 1\% substitution DNA, single-threaded \texttt{-{}-wfa} aligns 20~kb in 11.0~ms (2.8~MiB), 50~kb in 41.8~ms (3.2~MiB), and 1~Mb at 0.1\% in 174.2~ms (11~MiB), while 8-thread \texttt{full} (3.06~s / 296~MiB) and \texttt{-{}-linear} (3.96~s / 50~MiB) both beat single-threaded \texttt{WFA2 BiWFA} (4.29~s) at 1~Mb 1\%. On real genomes (8~requested threads), \texttt{-{}-wfa} aligns 197~kb Mpox genomes in 7.4~ms (3.9~MiB), \texttt{local -{}-maxhits 1} completes in 180.5~ms (18.1~MiB), and \texttt{-{}-linear} aligns 580~kb \textit{Mycoplasma genitalium} chromosomes in 1.47~s (28.2~MiB). On five BLOSUM62 protein orthologues, \texttt{-{}-linear} beats \texttt{parasail} \texttt{striped} in-process by 1.7--2.8$\times$ and reduces CLI RAM 3.3--7.8$\times$, while \texttt{parasail} \texttt{scan} leads in-process by 2.4--3.7$\times$. On unit-cost edit distance, \texttt{-{}-scoreonly} beats \texttt{edlib} at 1\% (20~kb and 50~kb) and ties it at 20~kb 10\%, while \texttt{edlib} leads on unrelated pairs; certified banded local alignment reaches 31.6~ms (8t, 4.4~MiB) at 20~kb 1\%, while \texttt{SSW} remains faster on 1~thread at 10\% where scores fit in 16~bits.
+\vspace{3pt}
+\noindent\textbf{Results:} Nucleics Align (v2.1.0) is a portable C11 library and command-line suite for exact global and local pairwise alignment with no external alignment-library dependencies. Its default matrix paths combine 1-byte-per-cell traceback, peeled-edge 8- and 16-bit difference-encoded striped SIMD with prefix-scan carry propagation, strict global and local band certificates, an affine gap-chaining seed bound, and checkpointed strip storage---preserving byte-identical deterministic Gotoh traceback across every default optimisation. Optional linear-space (\texttt{-{}-linear}), budgeted bidirectional wavefront (\texttt{-{}-wfa}), score-only (\texttt{-{}-scoreonly}), and verified fast-local (\texttt{-{}-fastlocal}) modes guarantee the identical optimal score. On 20--50~kb DNA on an 8-core Linux desktop (AMD Ryzen~7 5700G), single-threaded \texttt{-{}-linear} uses 3.1--6.3~MiB peak resident set size (RSS) and is 3.9--21.7-fold faster than unbanded \texttt{ksw2} (SSE4.1) and 8.5--52.1-fold faster than 32-bit \texttt{parasail} AVX2 \texttt{scan}. \texttt{WFA2 BiWFA} is 1.7--2.1-fold faster than \texttt{-{}-wfa} at 1\% nominal substitution, whereas single-threaded \texttt{-{}-linear} is 2.1--2.4-fold faster at 10\% and 14.8--19.1-fold faster on unrelated pairs (up to 54.6-fold on 8~threads). At 1~Mb and 1\% substitution, 8-thread default alignment (3.06~s, 296~MiB) and \texttt{-{}-linear} (3.96~s, 50~MiB) both outperform single-threaded \texttt{WFA2 BiWFA} (4.29~s). On 197~kb Mpox genomes, certified banded best-hit local alignment finishes in 180.5~ms (18.1~MiB) and global \texttt{-{}-wfa} in 7.4~ms (3.9~MiB). On five BLOSUM62 protein orthologues, \texttt{parasail} \texttt{scan} is fastest in-process (2.3--3.7-fold), while \texttt{-{}-linear} cuts peak CLI RSS 3.4--7.8-fold on the four larger proteins.
 
-\medskip
-\noindent\textbf{Conclusions:} Nucleics Align brings exact affine-gap global alignment to megabase-scale DNA in megabytes of RAM and provides fast, dependency-free exact DNA and protein alignment on desktop hardware.
+\vspace{3pt}
+\noindent\textbf{Conclusions:} Nucleics Align unifies deterministic certified banding, difference-encoded SIMD, linear-space divide-and-conquer, and bidirectional wavefront alignment in one C11 package, giving explicit control over traceback determinism, memory, and speed from multi-thousand-residue proteins to megabase DNA.
 
-\medskip
-\noindent\textbf{Availability:} Source code, C library, CLI tools, Python~3 and Perl interfaces, and reproducible benchmark harnesses are released under the BSD 3-Clause licence at \url{https://github.com/DanielTillett/nucleics-align}.
-\end{abstract}
+\vspace{3pt}
+\noindent\textbf{Availability:} Source code, C11/C++ API, CLI tools, Python~3 and Perl wrappers, and benchmark harnesses are released under the BSD 3-Clause licence at \url{https://github.com/DanielTillett/nucleics-align}.
+\vspace{2pt}
+}}
+\end{center}
+\vspace{-6pt}
+\noindent\textcolor{ouprule}{\rule{\textwidth}{0.7pt}}
+\vspace{8pt}
+\end{@twocolumnfalse}
+]
 
 \section{Introduction}
 
-Exact pairwise sequence alignment by dynamic programming has been a core method in bioinformatics since the 1970s. Needleman and Wunsch introduced optimal global alignment \citep{needleman1970general}, Smith and Waterman formulated optimal local alignment \citep{smith1981identification}, and Gotoh reduced affine gap-penalty alignment from cubic to quadratic time using three coupled dynamic programming matrices \citep{gotoh1982improved}. Under an affine gap model, a contiguous insertion or deletion of $n$ residues scores $g_{\text{open}} + n \cdot g_{\text{extend}}$, penalising gap initiation more heavily than extension so that one contiguous indel is preferred over scattered single-base gaps.
+Exact pairwise sequence alignment by dynamic programming (DP) has underpinned sequence comparison for more than five decades. Needleman and Wunsch formulated optimal global alignment \citep{needleman1970general}, Smith and Waterman formulated optimal local alignment \citep{smith1981identification}, Gotoh reduced affine gap-penalty alignment from cubic to quadratic time using three coupled states \citep{gotoh1982improved}, and Altschul and Erickson clarified the path-level subtleties of optimal affine traceback \citep{altschul1986optimal}. Under an affine model, a contiguous insertion or deletion of $\ell \ge 1$ residues scores $g_o + \ell g_e$, penalising gap initiation more heavily than extension so that contiguous indels are preferred over scattered single-residue gaps.
 
-In high-throughput genomics, heuristic seed-and-extend tools such as BLAST/BLAST+ \citep{altschul1990blast,camacho2009blastplus} and minimap2 \citep{li2018minimap2} dominate database search and read mapping because $O(mn)$ dynamic programming is prohibitive across millions of reads or gigabase references. Exact pairwise alignment remains necessary, however, when comparing viral and organelle genomes, validating variants near complex indels, scoring homologous proteins with BLOSUM \citep{henikoff1992amino} or PAM \citep{dayhoff1978model} matrices, or establishing ground-truth reference alignments when testing heuristic tools.
+While heuristic seed-and-extend mappers such as BLAST+ \citep{altschul1990blast,camacho2009blastplus} and minimap2 \citep{li2018minimap2} dominate database search and read mapping, exact pairwise alignment remains essential when comparing viral and organelle genomes, validating variants across complex indels, aligning proteins with BLOSUM \citep{henikoff1992amino} or PAM \citep{dayhoff1978model} matrices, or establishing ground-truth references for heuristic tools.
 
-Over the past five decades, four main families of exact speed-ups have been developed:
+Four main families of exact acceleration have been developed:
 \begin{enumerate}
-  \item \textbf{SIMD vectorisation and multi-threading.} Early implementations exploited multimedia instructions along anti-diagonals \citep{wozniak1997using} or query profiles \citep{rognes2000sixfold}. Farrar's striped SIMD layout \citep{farrar2007striped} moved the vertical-gap dependency out of the inner loop into a lazy-F correction pass and underpins \texttt{SSW} \citep{zhao2013ssw,sswrepo} and \texttt{parasail} \citep{daily2016parasail}. Prefix-scan carry propagation was introduced for GPU Smith--Waterman by Khajeh-Saeed et~al.~\citep{khajehsaeed2010acceleration}, implemented in \texttt{parasail}'s scan kernels \citep{daily2016parasail}, and used inside adaptive SIMD blocks by Block Aligner \citep{liu2023block}. Suzuki and Kasahara \citep{suzuki2018introducing} showed that storing vertical and horizontal score differences keeps lane values within 8 or 16~bits regardless of sequence length, an approach used in \texttt{ksw2} \citep{li2018minimap2,ksw2repo}. The C++ \texttt{SeqAn} library \citep{rahn2018seqan} combines vectorised DP with multi-threading across and within sequence pairs.
-  \item \textbf{Linear-space divide-and-conquer.} Hirschberg \citep{hirschberg1975linear} and Myers and Miller \citep{myers1988optimal} reduced the working memory of exact global alignment from $O(mn)$ to linear in sequence length at the cost of roughly twice the arithmetic work, later combined with diagonal banding by Chao et~al.~\citep{chao1992aligning}. Many biologists encounter this algorithm via EMBOSS \texttt{stretcher} (alongside full-matrix \texttt{needle}) \citep{rice2000emboss}.
-  \item \textbf{Output-sensitive and volume-pruning methods.} Fickett \citep{fickett1984fast} introduced band-doubling with an out-of-band score bound for exact optimal alignment, Ukkonen \citep{ukkonen1985algorithms} showed that edit distance can be computed in $O(s \cdot \min(m, n))$ time for edit distance $s$, and Spouge \citep{spouge1989speeding} formalised computational volumes for pruning unreachable lattice states. For affine gaps, the Wavefront Alignment (WFA) algorithm \citep{marcosola2021fast,wfa2lib} runs in $O(ns)$ worst-case time and $O(s^2)$ space; Eizenga and Paten (preprint) \citep{eizenga2022improving} generalised its scoring and analysed an $O(n + s^2)$ expected-time variant under uniform random errors; bidirectional WFA (\texttt{BiWFA}) reduces space to $O(s)$ \citep{marcosola2023optimal}; and \texttt{Singletrack} \citep{lopezvillellas2026singletrack} cuts affine backtrace memory $3\times$ inside \texttt{WFA2-lib}. Groot Koerkamp and Ivanov's \texttt{A*PA} \citep{grootkoerkamp2024apa} and \texttt{A*PA2} \citep{grootkoerkamp2024apa2} apply admissible seed heuristics and strip-based computational volumes to unit-cost edit distance.
-  \item \textbf{Bit-vector parallelism.} For unit-cost Levenshtein edit distance, Myers' bit-vector algorithm \citep{myers1999fast} computes 64~DP cells per machine word using a small constant number of bitwise operations and underlies \texttt{edlib} \citep{sosic2017edlib}.
+  \item \textbf{SIMD vectorisation and multi-threading.} Early vectorised aligners exploited anti-diagonal or query-profile parallelism \citep{wozniak1997using,rognes2000sixfold}. Farrar's striped SIMD layout \citep{farrar2007striped} moved intra-row gap dependencies into a lazy-F correction pass and underpins \texttt{SSW} \citep{zhao2013ssw,sswrepo} and \texttt{parasail} \citep{daily2016parasail}. Prefix-scan carry propagation was introduced for GPU Smith--Waterman \citep{khajehsaeed2010acceleration}, used in \texttt{parasail}'s scan kernels \citep{daily2016parasail}, and adapted inside Block Aligner \citep{liu2023block}. Suzuki and Kasahara \citep{suzuki2018introducing} showed that storing vertical and horizontal score differences keeps lane values within 8 or 16~bits independently of sequence length, as used in \texttt{ksw2} \citep{li2018minimap2,ksw2repo}. \texttt{SeqAn} \citep{rahn2018seqan} combines vectorised DP with multi-threading in C++.
+  \item \textbf{Linear-space divide-and-conquer.} Hirschberg \citep{hirschberg1975linear} solved longest common subsequence in linear space, Myers and Miller \citep{myers1988optimal} extended the method to affine-gap global alignment (also available in EMBOSS \texttt{stretcher} alongside full-matrix \texttt{needle} \citep{rice2000emboss}), Huang, Hardison and Miller \citep{huang1990space} introduced linear-space local alignment (with improved time efficiency by Huang and Miller \citep{huang1991time}), and Chao et~al.~\citep{chao1992aligning} combined linear-space alignment with diagonal banding.
+  \item \textbf{Output-sensitive and volume-pruning methods.} Fickett \citep{fickett1984fast} introduced band-doubling with an out-of-band score bound, Ukkonen \citep{ukkonen1985algorithms} bounded edit-distance work by $O(s\min(m, n))$, and Spouge \citep{spouge1989speeding} formalised computational volumes. For affine gaps, Wavefront Alignment (\texttt{WFA}) \citep{marcosola2021fast,wfa2lib} runs in $O(ns)$ worst-case time and $O(s^2)$ space; Eizenga and Paten \citep{eizenga2022improving} generalised its scoring; Bidirectional WFA (\texttt{BiWFA}) \citep{marcosola2023optimal} reduces auxiliary wavefront space to $O(s)$; and \texttt{Singletrack} \citep{lopezvillellas2026singletrack} demonstrated a 3-fold reduction in affine backtrace storage inside a modified \texttt{WFA2-lib}. For unit-cost edit distance, \texttt{A*PA} \citep{grootkoerkamp2024apa} introduced admissible chaining seed heuristics and \texttt{A*PA2} \citep{grootkoerkamp2024apa2} added strip-based computational volumes.
+  \item \textbf{Bit-vector parallelism.} For unit-cost Levenshtein edit distance, Myers' bit-vector algorithm \citep{myers1999fast} computes 64~DP cells per machine word and underlies \texttt{edlib} \citep{sosic2017edlib}.
 \end{enumerate}
 
-Each existing tool occupies a distinct niche. \texttt{edlib} \citep{sosic2017edlib} is limited to unit-cost edit distance without affine gaps or substitution matrices. \texttt{WFA2} and \texttt{BiWFA} \citep{marcosola2021fast,marcosola2023optimal} are fast on closely related pairs, but their work grows with penalty score $s$ so they slow sharply on divergent or unrelated 20--50~kb pairs, and they do not support arbitrary protein substitution matrices. \texttt{parasail} \citep{daily2016parasail} and \texttt{ksw2} \citep{li2018minimap2} support general scoring well, but run single-threaded per pair and consume gigabytes of RAM in full-matrix traceback modes on 50~kb global alignments. \texttt{SSW} \citep{zhao2013ssw} is fast for local alignment but does not provide global affine-gap alignment. \texttt{EMBOSS} \texttt{needle} and \texttt{stretcher} \citep{rice2000emboss} are scalar implementations, while \texttt{SeqAn} \citep{rahn2018seqan} is a C++ template library rather than a lightweight standalone C tool.
+Existing libraries each excel in part of this space. \texttt{edlib} is restricted to unit-cost edit distance. \texttt{WFA2} and \texttt{BiWFA} excel on closely related DNA pairs, but their work grows with normalised penalty $s$ and they do not support general protein substitution matrices. \texttt{parasail} and \texttt{ksw2} support general scoring well, yet run single-threaded per pair and require gigabytes of peak RSS for 50~kb global traceback. \texttt{SSW} targets 16-bit local alignment without global affine alignment, \texttt{EMBOSS} is scalar, and \texttt{SeqAn} is a C++ template library.
 
-I started Nucleics Align by forking Isaac Turner's \texttt{seq-align} \citep{turner2017seqalign} for its exact Gotoh formulation, fixed tie-breaking, and minimal C dependency footprint. Its limitation was resource use: full three-matrix Gotoh storage needs 12~bytes per cell, about 4.5~GiB for a 20~kb pair and 28~GiB for a 50~kb pair. Nucleics Align keeps \texttt{seq-align}'s exact mathematics and scoring flexibility while integrating all four families of exact speed-ups into one portable C11 library and CLI suite. The engineering rule throughout has been strict: every default optimisation must produce the exact same score and alignment, byte for byte, as this codebase's scalar Gotoh baseline (the few intentional bug fixes relative to the original 2017 \texttt{seq-align} are listed in \texttt{CHANGELOG.md}).
+Nucleics Align extends Isaac Turner's \texttt{seq-align} \citep{turner2017seqalign}, preserving its exact Gotoh recurrence and deterministic tie-breaking while integrating all four exact acceleration families into one portable C11 library and CLI suite. Its central design invariant is strict: every default global and local optimisation produces the exact same score and alignment, byte for byte, as the scalar Gotoh baseline.
 
-\section{Implementation}
+\section{System and Methods}
 
-Nucleics Align is written in portable C11 with no external alignment library dependencies and, since v2.0.0, no bundled code: the library (\texttt{src/lib}, built as \texttt{libalign.a}) needs only POSIX threads, and the CLI tools (\texttt{src/cli}) add \texttt{zlib} for compressed input. It builds on Linux, macOS, and Windows under WSL (native Windows compilers are not supported), and provides three CLI tools (\texttt{needleman\_wunsch}, \texttt{smith\_waterman}, \texttt{lcs}), the static library with a public C11/C++ API (\texttt{include/nucleics\_align.h}: opaque scoring, aligner, and result objects, with status codes in place of \texttt{exit()}), a zero-dependency Python~3 wrapper, and Perl modules.
+Nucleics Align (v2.1.0) is implemented in portable C11 with no external alignment-library dependencies and no bundled third-party code. The static library (\texttt{src/lib}, \texttt{libalign.a}) links only against POSIX threads and exposes an opaque C11/C++ API (\texttt{include/nucleics\_align.h}) returning status codes rather than calling \texttt{exit()}. The CLI suite (\texttt{needleman\_wunsch}, \texttt{smith\_waterman}, \texttt{lcs}) adds \texttt{zlib} for compressed input, accompanied by Python~3 and Perl wrappers.
 
-\subsection{Execution dispatch and modes}
+\subsection{Alignment modes and dispatch}
 
-Global alignment in \texttt{needleman\_wunsch} dispatches according to the requested mode and scoring options:
-\begin{enumerate}
-  \item \textbf{Score-only (\texttt{-{}-scoreonly}):} Invokes the checked linear-space score pass. Under unit-cost scoring (\texttt{0/-1/0/-1}), it first attempts Ukkonen-banded Myers bit-vector alignment \citep{myers1999fast,ukkonen1985algorithms} (using a full-width Myers fallback on 1~thread, or handing divergent multi-threaded pairs to multi-threaded striped SIMD). On eligible affine scoring, it next attempts a budgeted vectorised/bidirectional score-only WFA pass (\texttt{alignment\_wfa\_score()}). Otherwise, where scoring options are supported, it tries a banded striped SIMD pass and falls back to a full striped or scalar linear pass. On unsupported scoring (such as free terminal gaps or positive gap-open penalties), it falls back to the full global aligner; other errors terminate with an error status.
-  \item \textbf{Explicit linear space (\texttt{-{}-linear}):} Calls the checked Hirschberg/Myers--Miller aligner directly (seeding its root lower bound from budgeted WFA when available, using peeled-edge 8-bit/16-bit banded passes, and using banded Myers bit-vector split rows for single-threaded unit-cost pairs) and exits non-zero on unsupported options or errors.
-  \item \textbf{Default global alignment:} When \texttt{-{}-wfa} is enabled, it first attempts budgeted bidirectional wavefront alignment (cap configurable via \texttt{-{}-wfabudget <n>}); if \texttt{-{}-linearabove <n>} is set and the longer sequence has at least $n$ letters, it attempts linear-space alignment. If either is unsupported or does not complete, execution falls back to the matrix aligner. The matrix aligner uses a compact 1-byte-per-cell traceback fill whenever \texttt{opts.striped} is enabled and the scoring options are supported by the striped kernels: it first attempts a short budgeted score-only WFA pass (default budget 16~diagonal updates per letter of \texttt{seq\_a}) or 12-mer estimate to size an exact band (Section~\ref{sec:banding}, skipped immediately on small single-threaded inputs where even the narrowest band cannot pay), falling back to a full difference-encoded matrix fill if banding does not pay, and to the scalar three-matrix fill if \texttt{opts.striped} is disabled or scoring options are unsupported by the striped kernels. If \texttt{-{}-linearfallback} is enabled and matrix allocation fails or overflows \texttt{size\_t}, it falls back to linear space (Figure~\ref{fig:arch}).
-\end{enumerate}
+Let $A$ and $B$ be sequences of lengths $m = |A|$ and $n = |B|$, with length difference $D = m - n$. Table~\ref{tab:modes} summarises all alignment modes, their scoring scope, complexity, and traceback guarantees.
 
-\begin{figure}[t]
+\begin{table*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig1_architecture.pdf}
-\caption{Global alignment dispatch in \texttt{needleman\_wunsch} (v2.0.0). The default path (blue) certifies a band (Section~\ref{sec:banding}) and fills it with the striped compact kernel, or fills the full matrix when banding does not pay; scoring the striped kernels do not support goes to the scalar three-matrix fill. Both matrix paths keep byte-identical Gotoh tie-breaking. Opt-in \texttt{-{}-wfa} (dashed) returns directly when it finishes within its work budget; \texttt{-{}-linear} and \texttt{-{}-scoreonly} are explicit modes that return the identical optimal score. Not shown: \texttt{-{}-linearfallback} sends a pair whose matrix allocation fails to linear space. Source SVG in \texttt{paper/figures/fig1\_architecture.svg}, generated by \texttt{paper/make\_figures.py}.}
+\caption{Summary of Nucleics Align v2.1.0 execution modes, complexity, and traceback guarantees. $s$ denotes the normalised wavefront penalty (Section~\ref{sec:wfa}); $w$ denotes active band width and $h$ strip height.}
+\label{tab:modes}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.9cm} c c @{}}
+\toprule
+\textbf{Mode} & \textbf{Scoring scope} & \textbf{Time complexity} & \textbf{Storage / working memory} & \textbf{Threaded} & \textbf{Canonical} \\
+\midrule
+Full three-matrix global (\texttt{-{}-printmatrices} or non-striped flags) & All supported scoring \& flags & $O(mn)$ & $O(mn)$, 12 score bytes/cell & Yes (striped) / No (scalar) & Yes \\
+Compact global (\texttt{full}, unbanded) & Striped-eligible affine scoring & $O(mn)$ & $O(mn)$, 1 trace byte/cell + row buffers & Yes & Yes \\
+Certified global band (\texttt{full}, default) & Penalised affine ($g_o, g_e \le 0$) & Proportional to pruned band area + retries & 1 byte/cell in band, or $wh + 12w\lceil n/h\rceil$ checkpointed & Yes & Yes \\
+Linear space (\texttt{-{}-linear}) & Penalised affine ($g_o \le 0$, no free-end/no-gap flags) & $O(mn)$ worst case; banded / Myers accelerated & $O(m + n)$ working + output strings & Yes & May differ \\
+Wavefront (\texttt{-{}-wfa}) & Uniform match/mismatch + affine ($p_x, p_e > 0, p_o \ge 0$) & $O(ns)$ bounded by work budget & $O(s)$ ring buffers + $O(m+n)$ I/O (exceptional base case) & No & May differ \\
+Score-only (\texttt{-{}-scoreonly}) & Unit-cost or linear-eligible affine (else matrix fallback) & Banded Myers, budgeted WFA, or banded/full SIMD & $O(m + n)$ on linear/WFA/Myers paths & Yes (SIMD) & No trace \\
+Certified best-hit local (\texttt{-{}-maxhits 1}) & Compact local ($g_o, g_e \le 0$, $s_{\max} > 0$) & Band-area scan + traceback (quadratic worst case) & Band checkpoints + replay buffers & Yes & Yes \\
+Fast local (\texttt{-{}-fastlocal}) & Compact single-hit local ($g_e \le 0, g_o + g_e \le 0$) & Banded/full scans + BiWFA or linear reconstruction & $O(m + n)$ scans + sub-rectangle reconstruction & Yes (scans) & May differ \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Global dispatch in \texttt{needleman\_wunsch} routes \texttt{-{}-scoreonly} through Ukkonen-banded Myers bit-vector alignment under unit costs (\texttt{0 / -1 / 0 / -1}), then budgeted score-only WFA on eligible affine scoring, then banded or full striped linear-space passes (falling back to the matrix aligner only on unsupported flags). Explicit \texttt{-{}-linear} invokes Hirschberg/Myers--Miller directly. Default alignment optionally attempts \texttt{-{}-wfa} (within its diagonal-update budget) or \texttt{-{}-linearabove <n>}; if either is unsupported or exhausts its budget (excluding allocation failure, which returns immediately), control proceeds to the compact 1-byte-per-cell matrix aligner. The matrix aligner probes band profitability with a short score-only WFA pass (default 16~diagonal updates per residue of $A$) or a 12-mer heuristic, fills a certified band if estimated work improves upon an unrestricted fill, and otherwise executes an unrestricted 8/16-bit difference-encoded or 32-bit compact striped fill (Figure~\ref{fig:arch}). When \texttt{-{}-linearfallback} is enabled, allocation failure during matrix setup redirects to \texttt{-{}-linear} (note that checked entry points reject unrepresentable \texttt{size\_t} dimensions prior to matrix allocation).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig1_architecture.pdf}
+\caption{Global alignment dispatch in \texttt{needleman\_wunsch} (v2.1.0). The default compact path (blue) estimates a trial band via a WFA probe or 12-mer guess, certifies exactness posteriorly ($S_{\text{out}}(b) < L$, Section~\ref{sec:banding}), and fills pruned peeled-edge 8/16-bit difference-encoded strips (or an unrestricted compact matrix when banding is unprofitable); unsupported scoring flags use the scalar three-matrix fill. All matrix paths preserve byte-identical Gotoh tie-breaking. Opt-in \texttt{-{}-wfa} (dashed), \texttt{-{}-linear}, and \texttt{-{}-scoreonly} guarantee the identical optimal score.}
 \label{fig:arch}
-\end{figure}
+\end{figure*}
 
-\subsection{Compact traceback storage and deterministic tie-breaking}
+\subsection{Compact traceback and deterministic tie-breaking}
 
-The baseline Gotoh implementation stores three 32-bit score matrices (\texttt{MATCH}, \texttt{GAP\_A}, \texttt{GAP\_B}), requiring 12~bytes per cell ($\sim$4.47~GiB for $20{,}000 \times 20{,}000$ cells). In Nucleics Align, compact mode (default in the CLI whenever \texttt{opts.striped} is enabled) packs the three 2-bit predecessor state indicators into one byte per cell while keeping only two score rows in RAM during the forward fill, cutting matrix memory 12-fold. Above 1~MiB, traceback buffers grow by $1.25\times$ rather than power-of-two doubling to avoid over-allocating multi-gigabyte matrices.
+Standard Gotoh DP maintains three 32-bit matrices (\texttt{MATCH}, \texttt{GAP\_A}, \texttt{GAP\_B}; 12~bytes/cell, or $\sim$4.47~GiB for $20{,}000^2$ cells). Compact mode packs the three 2-bit predecessor states into one byte per cell while retaining only active frontier rows, cutting matrix storage 12-fold. Above 1~MiB, traceback buffers grow by 1.25-fold rather than doubling to avoid multi-gigabyte over-allocation.
 
-Whenever multiple paths tie for the optimal score, traceback in every full-matrix path (scalar matrices, compact traceback bytes, exact bands, strip-kept bands, and difference-encoded lanes) follows the same deterministic rule. In Gotoh traceback, the current matrix state fixes the spatial step (\texttt{GAP\_A} steps to $(x, y-1)$, \texttt{GAP\_B} to $(x-1, y)$, \texttt{MATCH} to $(x-1, y-1)$), and at that predecessor cell the next state is chosen in strict priority order \texttt{GAP\_A}, \texttt{GAP\_B}, \texttt{MATCH}. Global alignment starts at $(|A|, |B|)$ using the same state priority; Smith--Waterman always starts in \texttt{MATCH} at the highest-scoring cell (breaking ties by lowest end coordinate $x$, then $y$). This priority tends to push gaps toward the right end of runs (e.g., \texttt{AAA} vs \texttt{AA} gives \texttt{AA-}, and \texttt{ACCA} vs \texttt{ACA} gives \texttt{AC-A}). By contrast, \texttt{-{}-linear} and \texttt{-{}-wfa} always return the identical optimal score but may pick a different equal-scoring alignment due to midpoint or wavefront tie-breaking.
+Every default matrix path---scalar, unbanded compact, certified banded, checkpointed strip-kept, and difference-encoded---enforces identical deterministic traceback. At each step, the current state fixes the coordinate step (\texttt{GAP\_A}: $(x, y-1)$; \texttt{GAP\_B}: $(x-1, y)$; \texttt{MATCH}: $(x-1, y-1)$), and the predecessor state is selected in strict priority \texttt{GAP\_A}, \texttt{GAP\_B}, \texttt{MATCH}. Global alignment starts at $(m, n)$ using the same state priority; local alignment starts in \texttt{MATCH} at the highest-scoring cell, breaking ties by lowest end coordinate $x$, then $y$. This rule shifts gaps consistently toward the right end of homopolymer runs.
 
-\subsection{Portable striped SIMD, prefix-scan carries, and narrow/difference-encoded lanes}
+\subsection{Portable striped SIMD and peeled-edge difference encoding}
 
-All striped dynamic-programming kernels use portable GCC/clang vector extensions rather than architecture-specific intrinsics (the wavefront match-extension loop in Section~\ref{sec:wfa} uses runtime-dispatched AVX2 intrinsics on x86-64 with a portable 8-byte fallback). On x86-64 Linux, GCC/clang function multi-versioning (\texttt{target\_clones} for \texttt{avx2}, \texttt{sse4.1}, and \texttt{default} SSE2) compiles all three variants into one portable binary (8-lane 32-bit vectors under GCC; 4-lane under Clang dispatch, as Clang rejects 8-lane vectors inside \texttt{target\_clones} multi-versioned functions). Building with \texttt{NATIVE=1} (\texttt{-march=native}) enables $16 \times 32$-bit AVX-512 lanes where present, and Arm64 builds (including Apple silicon) use NEON automatically. On non-Linux x86-64 builds without \texttt{NATIVE=1}, multi-versioning is disabled and the build uses baseline SSE2 (with linear-space passes falling back to scalar code).
+Striped DP kernels use portable GCC/Clang vector extensions rather than architecture-specific intrinsics (only WFA match extension uses runtime-dispatched AVX2 intrinsics on x86-64 with a portable 8-byte fallback). On x86-64 Linux, function multi-versioning (\texttt{target\_clones} for \texttt{avx2}, \texttt{sse4.1}, and \texttt{default} SSE2) embeds all three paths in one portable binary ($8 \times 32$-bit lanes under GCC; $4 \times 32$-bit under Clang). \texttt{NATIVE=1} (\texttt{-march=native}) enables $16 \times 32$-bit AVX-512 vectors where present, and Arm64 builds target NEON automatically.
 
-The striped fill follows Farrar's layout \citep{farrar2007striped}, precomputing a per-query substitution profile for the active alphabet. Drawing on prefix-scan carry propagation \citep{khajehsaeed2010acceleration,daily2016parasail,liu2023block}, Nucleics Align precomputes inter-lane vertical-gap carries in a single scan rather than iterating multi-sweep lazy-F loops across banded rows. To increase lane density without losing exactness: global full and peeled-edge banded traceback fills store vertical and horizontal score differences \citep{suzuki2018introducing}, keeping values in 8-bit lanes when the per-step score range fits (including standard DNA scoring) and 16-bit lanes for wider matrices such as BLOSUM62 at any sequence length (peeling the top row and leftmost column of each banded strip in exact 32-bit scalar so out-of-band floor values never enter the difference-encoded interior, preserving byte-identical canonical traceback); local fills begin in 8-bit lanes (four times as many lanes as 32-bit vectors) and widen to 16- or 32-bit lanes only if a score threatens to saturate; and linear-space passes use 8-bit difference-encoded blocks for DNA and 16-bit relative score blocks for wider matrices such as BLOSUM62, including inside peeled-edge banded strips.
+Each fill follows Farrar's striped layout \citep{farrar2007striped} with prefix-scan inter-lane carry propagation \citep{khajehsaeed2010acceleration,daily2016parasail,liu2023block} for the horizontal \texttt{GAP\_B} dependency along each row, reducing lazy-F sweeps along banded rows to a single pass. To maximise lane density without sacrificing exactness:
+\begin{itemize}
+  \item \textbf{Global full and banded compact fills} encode vertical and horizontal score differences \citep{suzuki2018introducing}, fitting 8-bit lanes (32~lanes under AVX2) for standard DNA scoring and 16-bit lanes for wider matrices such as BLOSUM62 independently of sequence length (subject to absolute-score and allocation limits). Inside banded strips, out-of-band floor values would violate bounded-difference invariants; Nucleics Align therefore peels the strip's top row and leftmost column in exact 32-bit scalar, validates that adjacent boundary differences lie in $[-P, S + P]$ (where $S = s_{\max}$, $T = -s_{\min}$, $P = -(g_o + g_e)$), checks the banded range conditions $U = S + 2P$, $D' = U + \max(T, 2P)$, $F - U \ge \text{INT}_{\min}$, $2U \le \text{INT}_{\max}$, and $F < -(D' + U)$ for lane floor $F$, and executes the 8- or 16-bit difference kernel on the interior (falling back to 32-bit striped blocks whenever validation fails; proof in Appendix~\ref{app:peeled}).
+  \item \textbf{Local fills} start in 8-bit lanes when scores may fit and widen to 16- or 32-bit lanes on saturation risk (the certified banded forward scan uses 32-bit striped blocks).
+  \item \textbf{Linear-space passes} use 8-bit difference-encoded blocks for DNA when the same range invariants hold and 16-bit relative score blocks for wider matrices such as BLOSUM62, including inside peeled-edge banded strips.
+\end{itemize}
 
-\subsection{Provably exact banding, strip pruning, and strip-kept memory}
+\subsection{Certified global banding, strip pruning, affine seeds, and strip-kept storage}
 \label{sec:banding}
 
-Let $m = |A|$, $n = |B|$, $D = m - n$, $s_{\max} = \max\big(0, \max_{a,b} S(a,b)\big)$, and assume standard affine gap scoring $g_{\text{open}} + \ell \cdot g_{\text{extend}}$ with fully penalised terminal gaps, non-positive penalties $g_{\text{open}} \le 0$ and $g_{\text{extend}} \le 0$, and $s_{\max} - 2 g_{\text{extend}} > 0$. Extending Fickett's band-doubling bound \citep{fickett1984fast}, before filling a banded global matrix Nucleics Align first attempts a budgeted score-only WFA pass \citep{marcosola2021fast} (default 16~diagonal updates per letter of $A$); when it finishes, it yields the exact optimal score. Otherwise, a fast 12-mer sampling routine produces a deliberately high heuristic score estimate used solely to decide whether a band is worth trying; the final alignment never depends on that estimate.
+Assume standard affine scoring with fully penalised terminal gaps, $g_o \le 0$, $g_e \le 0$, $s_{\max} = \max(0, \max_{a,b} S(a,b))$, and $\Delta = s_{\max} - 2g_e > 0$ (if $\Delta = 0$, banding is disabled). Define $C = s_{\max}\min(m, n) + g_e|D|$ and the closed diagonal band $B(b) = \{(x, y) : \min(0, D) - b \le x - y \le \max(0, D) + b\}$ for $b \in \mathbb{Z}_{\ge 0}$.
 
-Exactness is guaranteed mathematically from the score achieved inside the closed band $B(b) = \{(x, y) : \min(0, D) - b \le x - y \le \max(0, D) + b\}$. Let $S_{\text{out}}(b)$ denote the maximum score of any global path that leaves $B(b)$ (or $-\infty$ if no such path exists). Any global path visiting a cell outside $B(b)$ requires at least $I = |D| + 2(b + 1)$ gap characters and at most $(m + n - I)/2 = \min(m, n) - (b + 1)$ aligned residue pairs; because $g_{\text{open}} \le 0$, $g_{\text{extend}} \le 0$, and $s_{\max} \ge 0$, dropping $g_{\text{open}}$ gives a conservative upper bound satisfied by every path leaving $B(b)$:
+\thmhead{Lemma 1 (Strict global band certificate).} \emph{Let $S_{\text{out}}(b)$ be the maximum score of any global path visiting a cell outside $B(b)$. Given any feasible global alignment score $L$ achieved inside $B(b)$ (or any certified lower bound $L$ on the optimum), choosing}
 \begin{equation}
-  S_{\text{out}}(b) \le s_{\max}\big(\min(m, n) - (b + 1)\big) + g_{\text{extend}}\big(|D| + 2(b + 1)\big).
+  b \ge \left\lfloor \frac{C - L}{\Delta} \right\rfloor
 \end{equation}
-Consequently, once a banded fill finds a feasible global alignment of score $L$, every path leaving $B(b)$ satisfies the strict inequality $S_{\text{out}}(b) < L$ (excluding both better and tied optimal paths outside $B(b)$) whenever:
-\begin{equation}
-  b \ge \left\lfloor \frac{s_{\max}\min(m, n) + g_{\text{extend}}|D| - L}{s_{\max} - 2 g_{\text{extend}}} \right\rfloor.
-\end{equation}
-Excluded predecessor cells outside the computed window are set to the DP floor so no cell score inside $B(b)$ is ever overestimated. When this strict inequality holds, every optimal and tied-optimal global path stays within $B(b)$; therefore, at every cell along any optimal traceback, all predecessor states that tie in the full matrix also lie on a tied-optimal global path inside $B(b)$ with their exact full-matrix scores, so the fixed state-priority rule reproduces byte-identical full-matrix traceback. If the bound fails, the band is widened and re-run until the inequality holds, or abandoned for a full matrix fill (which is exact unconditionally).
+\emph{guarantees the strict inequality $S_{\text{out}}(b) < L$. Consequently, every optimal and tied-optimal global path lies wholly inside $B(b)$, and deterministic Gotoh traceback inside $B(b)$ is byte-identical to unrestricted full-matrix traceback.} (Proof in Appendix~\ref{app:global-band}.)
 
-Inspired by \texttt{A*PA2} \citep{grootkoerkamp2024apa2} and Spouge's computational volumes \citep{spouge1989speeding}, the implementation fills horizontal rectangular strip windows that enclose the active diagonals of $B(b)$. Once a feasible lower bound $L$ is known (from the exact WFA score or from a prior banded pass) and $g_{\text{extend}} < 0$, for each cell $(x, y)$ on the bottom row of a strip with best state score $v = \max(M[x,y], G_A[x,y], G_B[x,y])$ and remaining lengths $r_i = m - x$, $r_j = n - y$, any completion to $(m, n)$ scores at most:
-\begin{equation}
-  U(x, y) = v + s_{\max}\min(r_i, r_j) + g_{\text{extend}}|r_i - r_j|.
-\end{equation}
-Because $s_{\max} \ge 0$, $U(x, y)$ remains a valid upper bound even when all substitution scores are negative. Cells with $U(x, y) < L$ cannot lie on any optimal or tied-optimal path and are pruned; each surviving cell on diagonal $d = x - y$ can deviate by at most $k = \lfloor (U(x, y) - L) / (-2 g_{\text{extend}}) \rfloor$ diagonals beyond $[\min(d, D), \max(d, D)]$ while still completing to a score $\ge L$ (a conservative bound since each extra diagonal also displaces an aligned pair, which would allow the tighter denominator $s_{\max} - 2 g_{\text{extend}}$). The next strip's column window is the union of surviving reachable intervals intersected with the sequence bounds, preserving every optimal and tied-optimal path. When the estimated band footprint exceeds one quarter of physical RAM (falling back to 1~GiB when physical memory cannot be queried), the aligner switches automatically to strip-kept mode, retaining only strip boundary rows during the forward pass and refilling one strip's traceback bytes at a time during traceback (so \texttt{full} memory and strip-kept activation thresholds depend on host physical RAM). On the 62~GiB test host, a 1~Mb, 1\% nominal substitution global alignment activates strip-kept mode and runs in 342~MiB (v1.3.0) while preserving full-matrix tie-breaking.
+\medskip
+Heuristic 12-mer sampling is used solely to decide whether to attempt banding; exactness depends exclusively on the posterior check of Lemma~1 against the achieved score $L$. If Lemma~1 fails with required half-width $\text{need} = \lfloor (C - L)/\Delta \rfloor > b$, the band is widened to $\max(\text{need}, 2b)$ and re-run until certified or abandoned for an unrestricted compact fill.
 
-Since v2.0.0, band strips are narrowed further by a seed bound on the score still attainable from each cell, the gap-chaining seed heuristic of \texttt{A*PA} \citep{grootkoerkamp2024apa} carried over to affine scores. The $k$-letter words of $A$ at every $k$th position serve as seeds: a seed with no exact copy in $B$ forces at least one error inside it, and between consecutive exactly matched seeds a change of diagonal costs gap letters. With scores converted to non-negative penalties as for WFA \citep{eizenga2022improving}, each term is a lower bound on the penalty of every completion, so the bound is admissible and never excludes an optimal or tied-optimal path; it is also never looser than the length-only bound $U(x, y)$. Seed indexing uses a 3-pass 11-bit stable LSD radix sort ($O(|B|)$), an early repeat cutoff in \texttt{seeds\_find()} to avoid quadratic scans on repetitive or homopolymer inputs, a monotonic strip cursor, and reusable scratch buffers; in strip-kept mode, forward strips skip discarded traceback-byte stores (\texttt{score\_only}). Narrower strips are also made shorter. During development on the same host, seed narrowing halved the time of 8-thread banded \texttt{full} alignment on 1\% substitution DNA at 1~Mb (6.2 to 3.1~s) and at 200~kb (0.62 to 0.30~s, with peak memory falling from 657 to 128~MB), with every alignment unchanged.
+\medskip
+\noindent\textbf{Computational-volume strip pruning.} Following \texttt{A*PA2} \citep{grootkoerkamp2024apa2} and Spouge \citep{spouge1989speeding}, banded fills proceed in horizontal strips. Once a feasible lower bound $L$ is known and $g_e < 0$, any completion from a strip-bottom cell $(x, y)$ with best state score $v$ and remaining lengths $r_i = m - x$, $r_j = n - y$ scores at most $U(x, y) = v + s_{\max}\min(r_i, r_j) + g_e|r_i - r_j|$. Cells with $U(x, y) < L$ are pruned; each surviving cell on diagonal $d = x - y$ can deviate by at most
+\begin{equation}
+  k = \left\lfloor \frac{U(x, y) - L}{s_{\max} - 2g_e} \right\rfloor
+\end{equation}
+diagonals beyond $[\min(d, D), \max(d, D)]$ while still reaching score $\ge L$. The next strip's column window is the enclosing interval of surviving diagonal intervals clipped to $B(b)$, preserving all qualifying prefixes inductively (Appendix~\ref{app:global-band}).
+
+\medskip
+\noindent\textbf{Affine gap-chaining seed bound.} Band strips are tightened further by an affine generalisation of the \texttt{A*PA} chaining seed heuristic \citep{grootkoerkamp2024apa}. Non-overlapping $k$-letter words of $A$ are matched against $B$ indexed by an 11-bit stable LSD radix sort ($\lceil k\cdot\text{bits}/11 \rceil$ passes, with \texttt{qsort} fallback) and located by binary search with an early repeat cutoff (\texttt{SEEDS\_MAX\_COPIES}) to prevent quadratic scans on repetitive inputs; strips advance a monotonic seed cursor using reusable scratch buffers. Converting scores to non-negative penalties $O = -2g_o$, $\gamma = s_{\max} - 2g_e$, and $X = 2(s_{\max} - s_{\text{mis},\max})$ \citep{eizenga2022improving}, each disrupted seed incurs at least $c = \min\big(X,\; O + \gamma,\; \lfloor(O + 2\gamma)/2\rfloor,\; k\gamma\big)$.
+
+\thmhead{Proposition 1 (Affine seed admissibility).} \emph{Combining consecutive matched-seed diagonal shifts and skipped-seed costs via their maximum (refunding one gap-open penalty $O$ for an active gap at the strip boundary, discounting between boundary samples by the per-column Lipschitz bound $L_{\text{lip}} = \max(O + \gamma, c)$, and intersecting with $U(x, y)$) yields an admissible upper bound on every completion score; excluding high-copy seeds and relaxing seeds beyond the 64-seed lookahead window preserves admissibility.} (Proof in Appendix~\ref{app:seeds}.)
+
+\medskip
+\noindent\textbf{Checkpointed strip-kept storage.} When estimated band traceback exceeds one quarter of physical RAM (defaulting to 1~GiB if unavailable), Nucleics Align keeps only strip boundary rows during the forward pass (running forward strips \texttt{score\_only} to skip discarded traceback stores) and refills one strip at a time during traceback. For strip width $w$, strip height $h$, and $n$ rows, principal memory is approximately $wh + 12w\lceil n/h \rceil$ bytes, motivating $h \approx \sqrt{12n}$.
 
 \subsection{Budgeted bidirectional wavefront alignment (\texttt{-{}-wfa}, \texttt{-{}-wfabudget})}
 \label{sec:wfa}
 
-When \texttt{-{}-wfa} is requested, Nucleics Align converts affine match/mismatch/gap scoring into non-negative penalty costs \citep{eizenga2022improving}, normalises penalties by $\gcd(p_x, p_o, p_e)$, and advances wavefronts by penalty score \citep{marcosola2021fast}. For short pairs ($|A| + |B| \le 2{,}048$) or non-progressing endpoint splits, it traces back directly through retained wavefronts (note that a non-progressing endpoint split above 2,048~bases can therefore retain wavefronts beyond the normal bidirectional ring buffer). For all progressing recursive splits, Nucleics Align implements bidirectional wavefront alignment (\texttt{BiWFA}) \citep{marcosola2023optimal} with $O(s)$ auxiliary wavefront state (in addition to $O(|A| + |B|)$ storage for the 32-byte sentinel-padded forward/reversed sequences and output buffers): forward and reverse ring-buffer wavefronts advance alternately until they meet across match or affine gap states (accounting for the shared gap-open charge on $I$--$I$ and $D$--$D$ breakpoints), recursively splitting the problem down to the retained-wavefront base case. Each wavefront step decouples its branch-free interior compute loop (compiled with \texttt{target\_clones} for AVX2, SSE4.1, and SSE2, using a reusable all-empty null wavefront so empty sources do not disable vectorisation) from its match-extension loop (runtime-dispatched 32-byte AVX2 \texttt{pcmpeqb}/\texttt{movemask} intrinsics on x86-64, else portable 8-byte word comparison), trims empty leading and trailing diagonals, and skips overlap checks until the sum of forward and reverse furthest offsets reaches $|B|$. To fall back quickly on divergent pairs, the global aligner defaults to capping total diagonal updates at $\min(2^{28},\; 256 \cdot (|A| + |B|))$ (configurable via \texttt{-{}-wfabudget <n>}); if scoring does not reduce to one match score, one mismatch score, and standard affine gap penalties, or if the work budget is exhausted, execution falls back to the matrix aligner. The same vectorised wavefront step and bidirectional meet-in-the-middle extension (for $|A| > 4{,}096$) also power \texttt{alignment\_wfa\_score()}, which serves affine \texttt{-{}-scoreonly}, global band sizing, Hirschberg root lower-bound seeding, and Smith--Waterman diagonal certificates.
+When scoring reduces to one match score $\ell$, one mismatch score $\mu$, and affine penalties $g_o, g_e$ satisfying $p_x = 2(\ell - \mu) > 0$, $p_o = -2g_o \ge 0$, and $p_e = \ell - 2g_e > 0$ \citep{eizenga2022improving}, Nucleics Align normalises penalties by $g = \gcd(p_x, p_o, p_e)$, advances wavefronts by normalised penalty $s$ \citep{marcosola2021fast}, and recovers the exact global score via $S^* = (\ell(m + n) - gs)/2$.
+
+For progressing splits above $m + n = 2{,}048$, Nucleics Align uses Bidirectional WFA (\texttt{BiWFA}) \citep{marcosola2023optimal}, freeing both directional rings before recursive descent so auxiliary wavefront state is $O(s)$ (in addition to $O(m + n)$ sentinel-padded sequence and output storage; short sub-problems $m + n \le 2{,}048$ and exceptional non-progressing endpoint splits fall back to retained-wavefront traceback). Each wavefront step separates a branch-free \texttt{target\_clones} interior compute loop (using a reusable null wavefront) from 32-byte AVX2 \texttt{pcmpeqb}/\texttt{movemask} match extension (8-byte portable fallback), trims empty outer diagonals, and caps total diagonal updates at $\min(2^{28},\; 256(m + n))$ (adjustable via \texttt{-{}-wfabudget}). The same vectorised step and bidirectional meet-in-the-middle extension (activated when $m + n > 4{,}096$) power \texttt{alignment\_wfa\_score()}, serving affine \texttt{-{}-scoreonly}, global band probing, Hirschberg root lower-bound seeding, and local diagonal certificates.
 
 \subsection{Linear-space global alignment (\texttt{-{}-linear}) and banded Myers bit-vector}
 
-The \texttt{-{}-linear} aligner implements Hirschberg's divide-and-conquer algorithm \citep{hirschberg1975linear} extended to Gotoh's affine gap model \citep{myers1988optimal}, combined with budgeted WFA root lower-bound seeding, provably exact peeled-edge banded striped passes \citep{chao1992aligning,farrar2007striped} with \texttt{A*PA2} strip narrowing, 8-bit difference-encoded (DNA) and 16-bit relative (protein) blocks, two-level intermediate row reuse so child sub-problems skip redundant passes, and lazy SIMD scratch allocation. Working score-row memory is $O(|B|)$ (with constant-factor overhead for row reuse and per-thread buffers), plus $O(|A| + |B|)$ for the returned alignment strings. For single-threaded unit-cost pairs (\texttt{0/-1/0/-1}), \texttt{-{}-linear} computes exact forward and reverse split rows via banded Myers bit-vector passes (\texttt{alignment\_myers\_row\_banded()}), pruning columns that cannot lie on a path within the current edit-distance bound.
+The \texttt{-{}-linear} aligner implements Hirschberg/Myers--Miller divide-and-conquer \citep{hirschberg1975linear,myers1988optimal} with budgeted WFA root lower-bound seeding, peeled-edge 8-bit difference-encoded (DNA) and 16-bit relative (protein) banded passes \citep{chao1992aligning,farrar2007striped}, \texttt{A*PA2} strip narrowing, two-level intermediate row reuse, and lazy SIMD scratch allocation. Working memory is $O(n)$ (with constant-factor overhead for row reuse and per-thread buffers) plus $O(m + n)$ for output strings.
 
-For \texttt{-{}-scoreonly} under unit-cost edit distance (\texttt{0/-1/0/-1}), Nucleics Align dispatches first to Myers' 64-bit word-parallel algorithm \citep{myers1999fast} wrapped in Ukkonen exponential diagonal banding \citep{ukkonen1985algorithms}, widening the edit-distance threshold geometrically up to $\min(m, n)/4 + |m - n|$ before falling back to full-width Myers (on 1~thread) or multi-threaded striped SIMD (on multiple threads).
+Under unit-cost edit distance (\texttt{0 / -1 / 0 / -1}), \texttt{-{}-scoreonly} invokes Myers' 64-bit bit-vector algorithm \citep{myers1999fast} inside an Ukkonen exponential band \citep{ukkonen1985algorithms} starting at $K_0 = \max(64, |m - n|)$ and doubling while $K < \lfloor \min(m, n)/2 \rfloor + |m - n|$ (requiring $> 4$ machine words), falling back to full-width Myers (1~thread) or multi-threaded striped SIMD. In \texttt{-{}-linear}, eligible unit-cost sub-problems with a usable score bound and empty reuse chains compute split rows via banded Myers (\texttt{alignment\_myers\_row\_banded()}), masking unreachable columns outside the edit-distance bound; unbanded 1-thread unit-cost sub-problems use full-row Myers.
 
-\subsection{Best-hit local alignment (\texttt{smith\_waterman -{}-maxhits 1} and \texttt{-{}-fastlocal})}
-\label{sec:local}
+\subsection{Certified exact banded local alignment (\texttt{-{}-maxhits 1} and \texttt{-{}-fastlocal})}
 
-When only the single highest-scoring local hit is requested (\texttt{-{}-maxhits 1}), Nucleics Align first checks whether a budgeted score-only WFA lower bound $L > 0$ certifies a narrow exact diagonal band. Letting $P = -(g_{\text{open}} + g_{\text{extend}})$, any local alignment scoring at least $L$ cannot visit a cell $(x, y)$ whose diagonal $d = x - y$ allows at most $q - 1$ residue pairs where $q = 1 + \lfloor (L - 1) / s_{\max} \rfloor$; strengthening the threshold to $R = L - s_{\max} - 2P$ and $q_t = 1 + \lfloor (R - 1) / s_{\max} \rfloor$ guarantees that every cell on any optimal or tied-optimal path, together with all three Gotoh predecessor states at those cells, has exact full-matrix scores and identical traceback bytes inside $[q_t - n,\; m - q_t]$. When this band covers less than 65\% of the matrix width, Nucleics Align executes a checkpointed banded local scan and canonical traceback directly inside $[q_t - n,\; m - q_t]$, reproducing byte-identical Gotoh output (and replaying through \texttt{\_follow\_hit()} if a caller later requests a second hit). Otherwise, Nucleics Align scans forward in $O(|B|)$ memory to locate the optimal end cell and score, then scans in reverse from that cell in $O(|B|)$ memory to locate the start cell, filling only the resulting sub-rectangle (with periodic row checkpoints if it exceeds $2^{28}$ cells and 8- or 16-bit lane selection whenever the optimal score fits). An opt-in \texttt{-{}-fastlocal} mode (off by default) uses the tighter $[q - n,\; m - q]$ diagonal band when WFA certifies one for both forward and reverse scans, reconstructs the sub-rectangle with BiWFA or linear-space global alignment, and verifies exact optimal local score, span coverage, non-gap endpoints, and strictly positive local prefixes before accepting (falling back to the exact local fill on any mismatch).
+For compact single-hit local alignment (\texttt{-{}-maxhits 1}) above $2^{24}$ matrix cells, Nucleics Align first checks whether a budgeted global WFA score $L > 0$ certifies a narrow diagonal band under $s_{\max} > 0$, $g_o \le 0$, $g_e \le 0$ and unrestricted affine transitions. Let $P = -(g_o + g_e) \ge 0$.
 
-\subsection{Multi-threading, error handling, and verification}
+\thmhead{Lemma 2 (Certified local score band).} \emph{Setting $q = \lceil L / s_{\max} \rceil$, every local alignment scoring at least $L$ stays wholly within diagonals $q - n \le x - y \le m - q$.}
 
-By default, the CLI tools use half of the host's logical CPUs (\texttt{-{}-threads <n>} overrides this). Large single alignments (exceeding $4 \times 10^6$ cells and 1,024~columns per thread block, with lane-width-aware thresholds for 8- and 16-bit banded strips) split columns into pipelined wavefront blocks across a reusable per-aligner worker thread team (\texttt{aln\_pool\_t}), while single-block fills take a zero-overhead fast path with stack-allocated column buffers and file batches (\texttt{-{}-file}, \texttt{-{}-files}) align independent pairs concurrently and emit results in strict input order so output is byte-identical to \texttt{-{}-threads 1}. Per-block progress counters (\texttt{aln\_done\_t}, \texttt{hb\_boundary\_t}) are allocated with 64-byte cache-line alignment to prevent false sharing, waiters cache the last observed row to avoid redundant atomic loads, progress is published every 16~rows, and synchronisation uses a bounded 512-\texttt{pause} spin followed by per-boundary condition-variable waits (with terminal wakeup on abort).
+\thmhead{Lemma 3 (Certified canonical local traceback band).} \emph{Let $R = L - s_{\max} - 2P$. Whenever $R > 0$ and $1 \le q_t = \lceil R / s_{\max} \rceil \le \min(m, n)$, restricting the Smith--Waterman recurrence to $[q_t - n, m - q_t]$ (with out-of-band predecessors clamped to $0$) preserves the optimal score, canonical end cell, and every tied-optimal predecessor decision along the traceback, yielding byte-identical deterministic Gotoh output.} (Proofs of Lemmas~2 and~3 in Appendix~\ref{app:local-band}.)
 
-In the C library, every major aligner provides a checked entry point returning an error status instead of calling \texttt{exit()}, and the public API (\texttt{na\_*}) reports every failure as a status code. Continuous integration runs on Linux (x86-64 and Arm64) and macOS with GCC and Clang, including AddressSanitizer and UndefinedBehaviorSanitizer (\texttt{SANITIZE=1 make test}) and a scalar-only build without the SIMD kernels (\texttt{NO\_SIMD=1}). It executes the randomised differential test suite comparing every optimised path against the scalar Gotoh baseline ($\sim$11.8~million checks in twelve suites, each test reseeded from the run's seed and its own name so any failure repeats on its own), targeted regression tests covering deep BiWFA recursion, budget overflow and rejection, Myers word boundaries and unreachable-column masking, 8-bit Hirschberg execution, literal-dash multi-hit local alignment, and \texttt{-{}-fastlocal}, tests of the public API, and 98~CLI regression fixtures (119~runs, as 21~batch fixtures run at both 1 and 4~threads).
+\medskip
+When the widened band of width $w = (m - q_t) - (q_t - n) + 1$ satisfies $w + \max(64, w/4) < 0.65m$, Nucleics Align runs a checkpointed banded 32-bit forward scan and canonical traceback inside $[q_t - n, m - q_t]$, yielding byte-identical Gotoh output (and replaying \texttt{\_follow\_hit()} on rebuilt full matrices if a second hit is later fetched). Otherwise, forward and reverse scans (working space $O(m + n)$ before checkpoints) locate the optimal sub-rectangle, switching to periodic checkpoints above $2^{28}$ cells. Opt-in \texttt{-{}-fastlocal} uses Lemma~2's tighter $[q - n, m - q]$ band for the forward scan (and the exact forward optimum on reversed prefixes for the reverse scan), reconstructs the sub-rectangle with BiWFA or \texttt{-{}-linear}, and verifies optimal local score, span coverage, non-gap endpoints, and strictly positive local prefixes before accepting (masking the actually returned path if a subsequent hit is requested).
+
+\subsection{Multi-threading and verification}
+
+By default, CLI tools use half of logical CPUs (\texttt{-{}-threads <n>} overrides). Single alignments exceeding $4 \times 10^6$ cells and 2,048~columns per block on whole fills (with lane-width-aware thresholds for 8- and 16-bit banded strips) partition columns into pipelined wavefront blocks across a reusable per-aligner worker thread pool (\texttt{aln\_pool\_t}), while single-block fills take a zero-overhead path (stack-allocated column buffers up to 513~rows). Per-block progress counters (\texttt{aln\_done\_t}, \texttt{hb\_boundary\_t}) are 64-byte aligned, progress publishes every 16~rows, and waiters combine bounded 512-\texttt{pause} spins with condition-variable waits. Batch files (\texttt{-{}-file}, \texttt{-{}-files}) align independent pairs concurrently and emit output in input order.
+
+Continuous integration builds on Linux (x86-64 and Arm64) and macOS under GCC and Clang, including ASan/UBSan (\texttt{SANITIZE=1}), scalar-only (\texttt{NO\_SIMD=1}), and native x86 (\texttt{NATIVE=1}) builds. The test suite runs $\sim$11.0~million randomised differential checks across 12~suites against the scalar Gotoh baseline (e.g., 10,958,838~assertions on seed \texttt{1797049959}), targeted regression tests (deep BiWFA recursion, budget overflow, seed admissibility, Myers bounds, 8-bit Hirschberg execution, literal-dash and \texttt{-{}-fastlocal} multi-hit local alignment), public API tests, Python (19) and Perl (48) wrapper tests, and 98~CLI fixtures (119~runs).
+
+\section{Experimental Setup}
+
+All benchmarks ran on an 8-core / 16-thread Linux desktop (AMD Ryzen~7 5700G, 62~GiB RAM, Pop!\_OS 24.04, GCC~13.3.0, default \texttt{make} \texttt{-O3}, \texttt{powersave} governor, SMT active, no manual core pinning) using Nucleics Align v2.1.0 (\texttt{935cb0d} library code; logs archived in \texttt{benchmarks/results/pop-os-935cb0d*.txt}).
+\begin{itemize}
+  \item \textbf{Datasets:} Six public NCBI RefSeq/GenBank DNA genome pairs (16.6--580~kb, circular genomes aligned without origin rotation), five RefSeq BLOSUM62 protein orthologue pairs (390--3,066 amino-acid residues), deterministic simulated DNA pairs generated by \texttt{benchmarks/gen\_pairs.py} (nominal per-base substitution probability $p \in \{0.1\%, 1\%, 5\%, 10\%\}$ with single-base insertion and deletion probabilities $p/5$ each, plus unrelated pairs; note that a given seed shares the same reference sequence $A$ across divergence rates), and three unequal-length long-indel pairs (20~kb vs 18.9--19.3~kb: 1\% substitutions plus 12~deletions of 50--200~bp and 4~insertions of 50--150~bp).
+  \item \textbf{Scoring:} Global DNA used \texttt{+1 / -2 / -4 / -1}; local DNA used \texttt{+2 / -2 / -2 / -1}; unit-cost edit distance used \texttt{0 / -1 / 0 / -1}; proteins used \texttt{BLOSUM62} (\texttt{-10 / -1}). Under default DNA scoring, case-insensitive equal symbols (including \texttt{N/N}) score as matches, whereas \texttt{N/A} scores as a mismatch.
+  \item \textbf{Comparators:} Pinned builds of \texttt{ksw2} (\texttt{289609b}, SSE4.1 \texttt{ksw\_extz2\_sse}, as \texttt{ksw2} lacks AVX2; unbanded \texttt{w=-1} and an enclosing symmetric banded control $w = b + |m - n|$), \texttt{parasail} (\texttt{v2.6.2} / \texttt{600fb26}, AVX2 32-bit DNA \texttt{nw\_trace\_scan} / \texttt{sw\_trace\_striped} and 16-bit protein \texttt{nw\_trace\_scan} and \texttt{nw\_trace\_striped}), \texttt{WFA2-lib} (\texttt{v2.3.5} / \texttt{cf3eb92}, \texttt{-O3 -march=native}, exact high-memory and \texttt{BiWFA} with penalties \texttt{0, 6, 8, 3}), \texttt{edlib} (\texttt{v1.2.7} / \texttt{ec2310e}), and \texttt{SSW} (\texttt{a66636b}). Exact build commands, wrapper boundaries, and replication protocols are detailed in Appendix~\ref{app:comparators}.
+  \item \textbf{Timing, memory, and validation:} CLI process benchmarks measured wall time via \texttt{time.perf\_counter()} around GNU \texttt{time -v}, which also supplied CPU time (10~ms resolution) and peak RSS in binary MiB/GiB ($1\text{ MiB} = 1024^2$~B); C-library benchmarks (\texttt{benchmarks/ablation.c} and the in-process protein benchmark in \texttt{benchmarks/journal\_v130\_extra.sh}) timed alignment calls directly with \texttt{clock\_gettime(CLOCK\_MONOTONIC)}. Nucleics Align CLI emits full gapped strings whereas comparator CLI wrappers emit score and CIGAR length; in the in-process protein benchmark, \texttt{parasail} allocates and frees its result and CIGAR structures inside the timed loop, whereas Nucleics Align creates and frees fresh aligner and result objects for each repetition outside the timed call. All derived ratios were computed from the archived log values before table rounding. Every global and unit-cost comparator was programmatically asserted to return the identical optimal score on every completed pair, and \texttt{benchmarks/journal\_bench.sh} independently re-scored returned alignments/CIGARs and verified input span coverage on all 5~proteins and 20~kb DNA (seed~1: 1\%, 10\%, unrelated).
+\end{itemize}
 
 \section{Results}
 
-All main benchmarks were run on a native Linux desktop (AMD Ryzen~7 5700G, 8~cores / 16~logical CPUs, 62~GiB RAM, Pop!\_OS 24.04 Linux, GCC~13.3.0, default \texttt{make} \texttt{-O3} build; CPU frequency governor \texttt{powersave}, SMT active, no manual core pinning). The archived benchmark logs \texttt{benchmarks/results/pop-os-935cb0d.txt}, \texttt{benchmarks/results/pop-os-935cb0d-journal.txt}, and \texttt{benchmarks/results/pop-os-935cb0d-extra.txt} (Nucleics Align commit \texttt{935cb0d}) record all measurements for Tables~\ref{tab:real}--\ref{tab:protein}, including per-seed wall times, median CPU times and peak RSS, local per-seed scores and SSW flags, independent cross-tool CIGAR/alignment re-scoring checks, full SHA-256 digests for all synthetic/protein FASTAs and Nucleics Align CLI binaries, and 12-character SHA-256 prefixes for Table~\ref{tab:real} FASTAs. CLI timings include process startup, input parsing, alignment, and output writing (so sub-10~ms runs include $\sim$2--4~ms of process startup overhead); the C library ablation (Table~\ref{tab:ablation}) times the alignment call directly via \texttt{clock\_gettime(CLOCK\_MONOTONIC)}. Memory figures report peak resident set size (RSS) from GNU \texttt{time -v} in binary MiB/GiB ($1~\text{MiB} = 1024^2$~bytes; $1~\text{GiB} = 1024$~MiB), and CPU times come from GNU \texttt{time -v} (10~ms resolution, where \texttt{0.00~s} is displayed as $<$10~ms). Unless noted, global DNA runs used \texttt{+1} match, \texttt{-2} mismatch, \texttt{-4} gap open, \texttt{-1} gap extend; local DNA runs used \texttt{+2/-2/-2/-1}; and protein runs used \texttt{-{}-scoring BLOSUM62} (\texttt{-10/-1}). All global modes and comparators in Tables~\ref{tab:real}--\ref{tab:protein} were programmatically asserted to return the identical optimal score on every completed pair.
+\subsection{Real biological DNA genomes}
 
-\subsection{Real biological DNA sequences}
+Six public genome pairs were timed with 8~requested threads (\texttt{-{}-wfa} runs on 1~thread; best of 3~runs for $\le 200$~kb, 1~run for \textit{M.~genitalium}; Table~\ref{tab:real}). On closely related viral and mitochondrial genomes, \texttt{-{}-wfa} completes in 4.9--7.4~ms (2.7--3.9~MiB), reaching 15.7-fold lower wall time than \texttt{full} on 197~kb Mpox (7.4 vs 117.2~ms), while budgeted WFA \texttt{-{}-scoreonly} finishes in 3.1--5.3~ms and certified exact banded \texttt{local -{}-maxhits 1} completes 197~kb Mpox in 180.5~ms (18.1~MiB). On divergent pairs (79.5--85.2\% identity) and 580~kb \textit{M.~genitalium}, \texttt{-{}-linear} achieves the lowest full-alignment wall time while cutting peak RSS 55- to 115-fold (e.g., 1.47~s and 28.2~MiB vs 1.68~s and 3.16~GiB on \textit{M.~genitalium}).
 
-I timed six public NCBI RefSeq/GenBank DNA genome pairs spanning mitochondrial genomes, coronaviruses, orthopoxviruses, and whole bacterial chromosomes with 8~requested threads (noting that \texttt{-{}-wfa} runs single-threaded; minimum wall time and RSS from that run over 3~runs for pairs $\le 200$~kb, 1~run for \textit{M.~genitalium}; reproducible via \texttt{benchmarks/real\_sequences.sh}; Table~\ref{tab:real}). Circular mitochondrial and bacterial genomes were aligned as deposited in RefSeq without origin rotation; the 580~kb \textit{M.~genitalium} pair serves as a whole-chromosome scaling stress test rather than a rearrangement-aware comparison. Reported sequence identities belong to the \texttt{full} traceback and count case-insensitive equal symbols divided by total alignment columns (so \texttt{N/N} counts as an identity match under \texttt{-{}-pretty}, whereas under default DNA alignment scoring ambiguous bases such as \texttt{N} are scored as mismatches).
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Performance on real biological DNA genome pairs (\texttt{pop-os}, AMD Ryzen~7 5700G, 8~requested threads, commit \texttt{935cb0d}; wall~ms / peak~MiB from the fastest run). Global modes used \texttt{+1/-2/-4/-1}; \texttt{local -{}-maxhits 1} used \texttt{+2/-2/-2/-1}. Bold marks the fastest global mode returning a full alignment. $^{\dagger}$~\texttt{-{}-wfa} hit its work budget and fell back; --- not run. Accessions: (a)~\texttt{NC\_012920.1}, \texttt{NC\_011137.1}; (b)~\texttt{NC\_012920.1}, \texttt{NC\_001643.1}; (c)~\texttt{NC\_045512.2}, \texttt{OL672836.1}; (d)~\texttt{NC\_045512.2}, \texttt{NC\_004718.3}; (e)~\texttt{NC\_063383.1}, \texttt{ON563414.3}; (f)~\texttt{NC\_000908.2}, \texttt{CP003773.1}.}
+\caption{Real biological DNA genome pairs (\texttt{pop-os}, AMD Ryzen~7 5700G, 8~requested threads; fastest-run wall ms / peak RSS MiB). Bold marks the fastest global mode returning a full alignment. $^{\dagger}$~= \texttt{-{}-wfa} fell back to matrices; ---~= not run.}
 \label{tab:real}
 \scriptsize
-\setlength{\tabcolsep}{2.8pt}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-Pair & Lengths & Id. & \texttt{full} & \texttt{-{}-wfa} & \texttt{-{}-linear} & \texttt{-{}-scoreonly} & \texttt{local -{}-maxhits 1} & Score \\
+\textbf{Pair (NCBI Accessions)} & \textbf{Lengths} & \textbf{Identity} & \textbf{\texttt{full}} & \textbf{\texttt{-{}-wfa}} & \textbf{\texttt{-{}-linear}} & \textbf{\texttt{-{}-scoreonly}} & \textbf{Best-hit local} & \textbf{Score} \\
 \midrule
-Human/Neanderthal mtDNA$^{\text{a}}$ & 16.6/16.6~kb & 98.72\% & 19.8 / 7.4 & \textbf{5.5} / 2.8 & 24.0 / 3.3 & 3.1 / 2.8 & 26.0 / 4.0 & 15,928 \\
-Human/Chimp mtDNA$^{\text{b}}$ & 16.6/16.6~kb & 85.19\% & 49.8 / 268.4 & 74.3$^{\dagger}$ / 268.2 & \textbf{35.7} / 3.8 & 16.4 / 3.9 & 94.6 / 17.9 & 10,632 \\
-SARS-CoV-2 Wuhan/Omicron$^{\text{c}}$ & 29.9/29.7~kb & 99.03\% & 23.0 / 8.2 & \textbf{4.9} / 2.7 & 37.6 / 3.6 & 3.2 / 2.9 & 39.2 / 5.0 & 29,240 \\
-SARS-CoV-2/SARS-CoV-1$^{\text{d}}$ & 29.9/29.8~kb & 79.54\% & 80.7 / 241.6 & 129.9$^{\dagger}$ / 241.0 & \textbf{77.6} / 4.4 & 23.2 / 4.7 & 251.9 / 40.0 & 11,467 \\
-Mpox Ref/2022 isolate$^{\text{e}}$ & 197.2/197.2~kb & 99.92\% & 117.2 / 21.9 & \textbf{7.4} / 3.9 & 246.3 / 10.3 & 5.3 / 5.0 & 180.5 / 18.1 & 196,823 \\
-\textit{M.~genitalium} G37/M2288$^{\text{f}}$ & 580.1/579.6~kb & 99.09\% & 1,680.6 / 3,233.9 & 2,576.7$^{\dagger}$ / 3,234.5 & \textbf{1,469.3} / 28.2 & 344.4 / 26.7 & --- & 564,775 \\
+Human/Neanderthal mtDNA (\texttt{NC\_012920.1}, \texttt{NC\_011137.1}) & 16.6/16.6~kb & 98.72\% & 19.8 / 7.4 & \textbf{5.5} / 2.8 & 24.0 / 3.3 & 3.1 / 2.8 & 26.0 / 4.0 & 15,928 \\
+Human/Chimp mtDNA (\texttt{NC\_012920.1}, \texttt{NC\_001643.1}) & 16.6/16.6~kb & 85.19\% & 49.8 / 268.4 & 74.3$^{\dagger}$ / 268.2 & \textbf{35.7} / 3.8 & 16.4 / 3.9 & 94.6 / 17.9 & 10,632 \\
+SARS-CoV-2 Wuhan/Omicron (\texttt{NC\_045512.2}, \texttt{OL672836.1}) & 29.9/29.7~kb & 99.03\% & 23.0 / 8.2 & \textbf{4.9} / 2.7 & 37.6 / 3.6 & 3.2 / 2.9 & 39.2 / 5.0 & 29,240 \\
+SARS-CoV-2/SARS-CoV-1 (\texttt{NC\_045512.2}, \texttt{NC\_004718.3}) & 29.9/29.8~kb & 79.54\% & 80.7 / 241.6 & 129.9$^{\dagger}$ / 241.0 & \textbf{77.6} / 4.4 & 23.2 / 4.7 & 251.9 / 40.0 & 11,467 \\
+Mpox Ref/2022 isolate (\texttt{NC\_063383.1}, \texttt{ON563414.3}) & 197.2/197.2~kb & 99.92\% & 117.2 / 21.9 & \textbf{7.4} / 3.9 & 246.3 / 10.3 & 5.3 / 5.0 & 180.5 / 18.1 & 196,823 \\
+\textit{M.~genitalium} G37/M2288 (\texttt{NC\_000908.2}, \texttt{CP003773.1}) & 580.1/579.6~kb & 99.09\% & 1,680.6 / 3,233.9 & 2,576.7$^{\dagger}$ / 3,234.5 & \textbf{1,469.3} / 28.2 & 344.4 / 26.7 & --- & 564,775 \\
 \bottomrule
 \end{tabular}
-\end{table}
-
-On closely related viral and mitochondrial genomes, \texttt{-{}-wfa} (BiWFA) aligns two 197~kb Mpox genomes (99.92\% identity) in 7.4~ms and 3.9~MiB ($15.8\times$ faster than \texttt{full} while using 3.9 vs 21.9~MiB), \texttt{-{}-scoreonly} finishes in 5.3~ms via budgeted WFA, and certified exact banded \texttt{local -{}-maxhits 1} completes in 180.5~ms and 18.1~MiB; SARS-CoV-2 Wuhan vs Omicron (99.03\% identity) runs in 4.9~ms / 2.7~MiB (\texttt{-{}-wfa}) and 39.2~ms / 5.0~MiB (\texttt{local1}), and human vs Neanderthal mtDNA (98.72\% identity) in 5.5~ms / 2.8~MiB (\texttt{-{}-wfa}) and 26.0~ms / 4.0~MiB (\texttt{local1}). On divergent SARS-CoV-2 vs SARS-CoV-1 (79.54\% identity), \texttt{-{}-linear} runs in 77.6~ms vs 80.7~ms for \texttt{full} while reducing peak RSS 55-fold (4.4~MiB vs 241.6~MiB). On human vs chimp mtDNA (85.19\% identity), \texttt{-{}-linear} leads at 35.7~ms vs 49.8~ms for \texttt{full} while cutting RAM 71-fold (3.8~MiB vs 268.4~MiB). Two 580~kb \textit{M.~genitalium} chromosomes (99.09\% identity, 575,139~matches, 4,101~mismatches, 1,154~gap columns) align in 1.47~s with \texttt{-{}-linear} using 28.2~MiB (115-fold less RAM than \texttt{full} at 1.68~s / 3.16~GiB).
+\end{table*}
 
 \subsection{Fresh-process nine-configuration ablation}
 
-To quantify each layer's runtime and peak RAM without cross-run allocator effects, \texttt{benchmarks/ablation.c} timed nine configurations of the C11 library API, each in its own fresh process with GNU \texttt{time -v} RSS measurement, across five independently generated 20~kb DNA pairs (\texttt{benchmarks/gen\_pairs.py}, seeds 1--5, substitution probability $p \in \{1\%, 10\%\}$ with single-base insertions and deletions each at probability $p/5$; Table~\ref{tab:ablation}). Rows 1--6 add successive optimisations to the matrix kernel (compact 1-byte traceback requires \texttt{opts.striped = true}, so row~2 introduces both together; rows~4 and~5 separate 12-mer band sizing from budgeted score-only WFA sizing); rows 7--9 are alternative linear-space and bidirectional wavefront modes. Every configuration returned the exact same optimal score on every pair.
+To isolate each optimisation layer without cross-run allocator reuse, \texttt{benchmarks/ablation.c} timed nine C-library configurations in fresh processes across five 20~kb seeds (Table~\ref{tab:ablation}, Figure~\ref{fig:ablation}a). Compact 1-byte traceback plus 32-bit striped SIMD cuts peak RSS 11.9-fold (4,580 to 386~MiB) and reduces median runtime 6.4--6.8-fold. Difference-encoded 8-bit lanes provide a further 3.4--3.5-fold reduction (129--131~ms). At 1\% substitution, peeled-edge certified banding adds a 6.1-fold reduction (21.6~ms, 7.9~MiB) and \texttt{-{}-wfa} reaches 8.6~ms (2.9~MiB). At 10\% substitution, peeled-edge 8-bit banding with seed narrowing remains faster than unbanded 8-bit DP even on 1~thread (88.4 vs 129.3~ms) while cutting peak RSS 4.1-fold (94.4 vs 385.4~MiB); 8~threads reach 50.2~ms, and \texttt{-{}-linear} reaches 75.0~ms (1T) and 44.2~ms (8T) in 3.4--3.8~MiB.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Fresh-process nine-configuration ablation on 20~kb DNA (\texttt{pop-os}, AMD Ryzen~7 5700G, commit \texttt{935cb0d}, 5~independent seeds, C11 library API; median [min--max] wall~ms and median peak RSS in MiB). With peeled-edge 8-bit difference-encoded banded strips and seed narrowing, rows~4--6 stay banded even at 10\% substitution (93.9--94.4~MiB vs 385.4~MiB unbanded). $^{\dagger}$~\texttt{-{}-wfa} hit its work budget and fell back.}
+\caption{Fresh-process nine-configuration ablation on 20~kb DNA (C11 library API, 5~seeds; median [min--max] wall ms / median peak RSS MiB). $^{\dagger}$~= \texttt{-{}-wfa} fell back to matrices after exhausting its budget.}
 \label{tab:ablation}
 \footnotesize
+\setlength{\tabcolsep}{8pt}
 \begin{tabular}{@{}lrr@{}}
 \toprule
-Configuration & 20~kb, 1\% sub. (ms / MiB) & 20~kb, 10\% sub. (ms / MiB) \\
+\textbf{Configuration} & \textbf{20~kb, 1\% sub. (ms / MiB)} & \textbf{20~kb, 10\% sub. (ms / MiB)} \\
 \midrule
-1. Scalar 3-matrix baseline (1~thr.) & 2,901.3 [2,893.8--2,906.2] / 4,580.2 & 2,990.1 [2,982.4--3,009.6] / 4,580.2 \\
-2. + Compact 1-byte \& striped 32-bit SIMD (1~thr.) & 453.9 [452.6--460.1] / 385.7 & 439.1 [437.2--448.3] / 385.7 \\
-3. + Difference-encoded 8-bit lanes (1~thr.) & 130.9 [127.7--139.2] / 385.4 & 129.3 [126.9--132.0] / 385.4 \\
-4. + Certified banding, 12-mer sizing only (1~thr.) & 21.6 [20.0--22.8] / 7.9 & 88.9 [85.6--92.7] / 93.9 \\
-5. + Certified banding, WFA sizing enabled (12-mer fallback, 1~thr.) & 23.3 [22.2--23.9] / 8.2 & 88.4 [86.7--92.7] / 94.4 \\
-6. + Multi-threading (8~thr.) & 22.8 [22.3--23.8] / 8.3 & 50.2 [49.1--56.6] / 94.3 \\
-7. Linear space \texttt{-{}-linear} (1~thr.) & 36.2 [35.2--37.6] / 3.1 & 75.0 [73.4--76.5] / 3.4 \\
-8. Linear space \texttt{-{}-linear} (8~thr.) & 28.8 [28.3--30.1] / 3.6 & 44.2 [42.4--45.1] / 3.8 \\
-9. Bidirectional wavefront \texttt{-{}-wfa} (1~thr.) & 8.6 [7.5--9.6] / 2.9 & 120.5$^{\dagger}$ [118.1--128.8] / 94.1 \\
+1. Scalar 3-matrix baseline (1T) & 2,901.3 [2,893.8--2,906.2] / 4,580.2 & 2,990.1 [2,982.4--3,009.6] / 4,580.2 \\
+2. + Compact 1-byte \& striped 32-bit SIMD (1T) & 453.9 [452.6--460.1] / 385.7 & 439.1 [437.2--448.3] / 385.7 \\
+3. + Difference-encoded 8-bit lanes (1T) & 130.9 [127.7--139.2] / 385.4 & 129.3 [126.9--132.0] / 385.4 \\
+4. + Certified banding, 12-mer probe only (1T) & 21.6 [20.0--22.8] / 7.9 & 88.9 [85.6--92.7] / 93.9 \\
+5. + Certified banding, WFA probe enabled (1T) & 23.3 [22.2--23.9] / 8.2 & 88.4 [86.7--92.7] / 94.4 \\
+6. + Multi-threading (8T) & 22.8 [22.3--23.8] / 8.3 & 50.2 [49.1--56.6] / 94.3 \\
+\midrule
+7. Linear space \texttt{-{}-linear} (1T) & 36.2 [35.2--37.6] / 3.1 & 75.0 [73.4--76.5] / 3.4 \\
+8. Linear space \texttt{-{}-linear} (8T) & 28.8 [28.3--30.1] / 3.6 & 44.2 [42.4--45.1] / 3.8 \\
+9. Bidirectional wavefront \texttt{-{}-wfa} (1T) & 8.6 [7.5--9.6] / 2.9 & 120.5$^{\dagger}$ [118.1--128.8] / 94.1 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-The scalar three-matrix library call is the baseline (2.90--2.99~s, 4,580~MiB). Compact 1-byte traceback combined with striped 32-bit SIMD cuts peak RAM 11.9-fold (4,580 to 386~MiB) and speeds up the alignment call 6.4--6.8$\times$ (439--454~ms). Difference-encoded 8-bit lanes add a further 3.4--3.5$\times$ speedup (129--131~ms). At 1\% substitution, provably exact peeled-edge banding yields a $6.1\times$ jump (130.9 to 21.6~ms, 7.9~MiB) and BiWFA \texttt{-{}-wfa} reaches 8.6~ms in 2.9~MiB. At 10\% substitution, peeled-edge 8-bit banded strips with seed narrowing remain profitable even on 1~thread (88.4~ms vs 129.3~ms unbanded, while cutting RAM 4.1-fold from 385.4 to 94.4~MiB); 8-thread parallelism reaches 50.2~ms, and \texttt{-{}-linear} reaches 75.0~ms on 1~thread and 44.2~ms on 8~threads in 3.4--3.8~MiB (Figure~\ref{fig:ablation}).
-
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig2_ablation_compare.pdf}
-\caption{(a)~Nine-configuration ablation on 20~kb DNA (C library, one fresh process per run, 5~seeds): median wall time with min--max range at 1\% and 10\% substitution, and median peak RSS; $^{\dagger}$~\texttt{-{}-wfa} exceeded its work budget and fell back to matrices. (b)~Wall time against peak RSS for exact global aligners on 50~kb DNA (5-seed medians, Table~\ref{tab:compare}); lower left is faster and smaller. Colour marks the program, shape the substitution rate, and hollow marks 8~threads. Source SVG in \texttt{paper/figures/fig2\_ablation\_compare.svg}.}
+\includegraphics[width=0.98\textwidth]{figures/fig2_ablation_compare.pdf}
+\caption{(a) Nine-configuration ablation on 20~kb DNA (C library, fresh processes, 5~seeds): median wall time with min--max range and median peak RSS; the dashed line separates cumulative matrix optimisations (1--6) from alternative exact modes (7--9); $^{\dagger}$~\texttt{-{}-wfa} fell back to matrices. (b) Median wall time against peak RSS for selected exact global aligners on 50~kb DNA (Table~\ref{tab:compare}; \texttt{parasail} at $\sim$6~s / 9.3~GiB and externally banded \texttt{ksw2} omitted for axis legibility). Colour marks program, shape substitution rate, and hollow marks 8~threads.}
 \label{fig:ablation}
-\end{figure}
+\end{figure*}
 
-\subsection{Scaling from 5~kb to 1~Mb on simulated DNA}
+\subsection{Scaling from 5~kb to 1~Mb}
 
-Simulated DNA pairs from 5~kb to 1~Mb were generated deterministically with \texttt{benchmarks/gen\_pairs.py} (\texttt{seed=11}, nominal substitution probability $p \in \{0.1\%, 1\%, 5\%, 10\%\}$ with single-base insertions and deletions each at probability $p/5$, or unrelated pairs) and timed on \texttt{pop-os} (commit \texttt{935cb0d}, 8~requested threads for Nucleics Align, noting that \texttt{-{}-wfa} is single-threaded, reproducible via \texttt{benchmarks/journal\_bench.sh}; Table~\ref{tab:scaling}). Standard lengths (5--50~kb) report minimum wall time and median peak RSS over 3~runs; large lengths (100~kb--1~Mb) are single-run observations (unlike the 5-seed medians in Table~\ref{tab:compare}). Every global mode, including matched-input, matched-scoring single-threaded \texttt{WFA2 BiWFA} (\texttt{v2.3.5}) runs at 100~kb, 300~kb, and 1~Mb (0.1\% and 1\%), was programmatically asserted to return the identical optimal score on every completed pair. With BiWFA, \texttt{-{}-wfa} aligns 50~kb 1\% in 42.7~ms / 3~MiB, 100~kb 1\% in 138.4~ms / 4~MiB, and 1~Mb 0.1\% in 174.2~ms / 11~MiB ($10.0\times$ faster than \texttt{full} at 11 vs 234~MiB, and $12.5\times$ faster than \texttt{-{}-linear}), while budgeted WFA \texttt{-{}-scoreonly} matches \texttt{WFA2 BiWFA} at 100~kb 0.1\% (5.6 vs 5.4~ms) and 300~kb 0.1\% (13.5 vs 13.1~ms). Across the four 100~kb to 1~Mb rows where Nucleics \texttt{-{}-wfa} completes in BiWFA, \texttt{WFA2 BiWFA} is 1.4--2.4$\times$ faster in wall time while Nucleics \texttt{-{}-wfa} uses less peak RSS (3--11~MiB vs 5--16~MiB). At 1~Mb 1\%, both 8-thread \texttt{full} (3,062.0~ms / 296~MiB in strip-kept mode, preserving canonical Gotoh tie-breaking) and 8-thread \texttt{-{}-linear} (3,964.7~ms / 50~MiB) beat single-threaded \texttt{WFA2 BiWFA} (4,286.5~ms / 44~MiB), while \texttt{-{}-scoreonly} finishes in 1,230.0~ms. On longer divergent pairs, \texttt{-{}-linear} keeps peak RSS at 46--96~MiB even at 1~Mb and 5\% nominal substitution rate (48.1~s; Figure~\ref{fig:scaling}).
+Simulated DNA pairs from 5~kb to 1~Mb (\texttt{seed=11}; best of 3 for 5--50~kb, 1~run for 100~kb--1~Mb) show the crossover between wavefront, certified banded, and linear-space modes (Table~\ref{tab:scale}, Figure~\ref{fig:scale}a). At 0.1\% substitution, \texttt{-{}-wfa} aligns 1~Mb in 174.2~ms (11~MiB)---10.0-fold faster than \texttt{full} (1,742~ms, 234~MiB)---while \texttt{WFA2 BiWFA} reaches 79.0~ms (16~MiB), and budgeted WFA \texttt{-{}-scoreonly} closely tracks \texttt{WFA2 BiWFA} at 100~kb (5.6 vs 5.4~ms) and 300~kb (13.5 vs 13.1~ms). At 1~Mb and 1\% substitution, both 8-thread \texttt{full} (3.06~s, 296~MiB in strip-kept mode) and 8-thread \texttt{-{}-linear} (3.96~s, 50~MiB) outperform single-threaded \texttt{WFA2 BiWFA} (4.29~s, 44~MiB), while \texttt{-{}-linear} aligns 1~Mb at 5\% substitution in 48.1~s using 96~MiB (full matrix and \texttt{-{}-wfa} were skipped at 1~Mb 5\% because their unbanded or fallback footprints exceed desktop practicality).
 
-\begin{figure}[t]
+\begin{table*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig3_scaling_proteins.pdf}
-\caption{(a)~Wall time against sequence length from 5~kb to 1~Mb (Table~\ref{tab:scaling}): Nucleics Align \texttt{full} and \texttt{-{}-linear} on 8~requested threads, \texttt{-{}-wfa} and \texttt{WFA2 BiWFA} on 1. $^{\dagger}$~At 1\% substitution \texttt{-{}-wfa} exceeds its default work budget from 300~kb and falls back to matrices. (b)~Median CLI wall time on five protein orthologue pairs under BLOSUM62 for \texttt{parasail} \texttt{striped} and Nucleics Align (Table~\ref{tab:protein}). Source SVG in \texttt{paper/figures/fig3\_scaling\_proteins.svg}.}
-\label{fig:scaling}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\caption{Scaling on simulated DNA from 5~kb to 1~Mb (\texttt{pop-os}, AMD Ryzen~7 5700G, commit \texttt{935cb0d}; wall~ms / peak~MiB). Nucleics Align ran with 8~requested threads (\texttt{-{}-wfa} is single-threaded); \texttt{WFA2 BiWFA} ran on 1~thread. Standard lengths (5--50~kb): min wall / median RSS of 3~runs; large lengths (100~kb--1~Mb): 1~run. DNA global modes used \texttt{+1/-2/-4/-1}; \texttt{local1} (\texttt{-{}-maxhits 1 -{}-minscore 1}, 8~threads) used \texttt{+2/-2/-2/-1}. Bold marks the fastest Nucleics Align global mode returning a full alignment. $^{\dagger}$~\texttt{-{}-wfa} hit its work budget and fell back; --- not run.}
-\label{tab:scaling}
+\caption{Scaling on simulated DNA from 5~kb to 1~Mb (\texttt{pop-os}, seed~11; wall ms / peak RSS MiB). Nucleics Align ran with 8~requested threads (\texttt{-{}-wfa} uses 1T); \texttt{WFA2 BiWFA} uses 1T. Bold marks the fastest Nucleics Align mode returning a full alignment. $^{\dagger}$~= \texttt{-{}-wfa} fell back; ---~= not run.}
+\label{tab:scale}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
+\setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
-Length & Sub.\ rate & \texttt{full} & \texttt{-{}-wfa} & \texttt{-{}-linear} & \texttt{-{}-scoreonly} & \texttt{local1} (8t) & \texttt{WFA2 BiWFA} (1t) \\
+\textbf{Length} & \textbf{Sub. rate} & \textbf{\texttt{full} (ms / MiB)} & \textbf{\texttt{-{}-wfa} (ms / MiB)} & \textbf{\texttt{-{}-linear} (ms / MiB)} & \textbf{\texttt{-{}-scoreonly} (ms / MiB)} & \textbf{Best-hit local (8T)} & \textbf{\texttt{WFA2 BiWFA} (1T)} \\
 \midrule
 5~kb & 1\% & 5.1 / 3 & \textbf{3.0} / 2 & 7.3 / 3 & 2.3 / 2 & 5.4 / 3 & --- \\
 5~kb & 10\% & 12.0 / 9 & 20.7$^{\dagger}$ / 9 & \textbf{9.9} / 3 & 5.4 / 3 & 22.6 / 31 & --- \\
-5~kb & rand & 15.9 / 25 & 23.1$^{\dagger}$ / 25 & \textbf{11.7} / 3 & 5.5 / 3 & 32.7 / 31 & --- \\
+5~kb & Unrelated & 15.9 / 25 & 23.1$^{\dagger}$ / 25 & \textbf{11.7} / 3 & 5.5 / 3 & 32.7 / 31 & --- \\
 20~kb & 1\% & 25.7 / 8 & \textbf{10.0} / 3 & 30.7 / 4 & 5.2 / 3 & 33.5 / 4 & --- \\
 20~kb & 10\% & 52.8 / 96 & 86.5$^{\dagger}$ / 96 & \textbf{44.1} / 4 & 14.6 / 4 & 128.0 / 23 & --- \\
-20~kb & rand & 73.7 / 387 & 106.5$^{\dagger}$ / 387 & \textbf{56.5} / 4 & 21.3 / 4 & 180.7 / 23 & --- \\
+20~kb & Unrelated & 73.7 / 387 & 106.5$^{\dagger}$ / 387 & \textbf{56.5} / 4 & 21.3 / 4 & 180.7 / 23 & --- \\
 50~kb & 1\% & 65.8 / 23 & \textbf{42.7} / 3 & 86.9 / 5 & 29.0 / 5 & 86.5 / 8 & --- \\
 50~kb & 10\% & 202.6 / 559 & 273.6$^{\dagger}$ / 559 & \textbf{142.8} / 6 & 45.5 / 6 & 694.5 / 83 & --- \\
-50~kb & rand & 397.5 / 2,403 & 464.7$^{\dagger}$ / 2,403 & \textbf{204.2} / 6 & 85.8 / 7 & 917.9 / 82 & --- \\
+50~kb & Unrelated & 397.5 / 2,403 & 464.7$^{\dagger}$ / 2,403 & \textbf{204.2} / 6 & 85.8 / 7 & 917.9 / 82 & --- \\
 100~kb & 0.1\% & 60.0 / 14 & \textbf{7.8} / 3 & 148.3 / 6 & 5.6 / 4 & --- & 5.4 / 5 \\
 100~kb & 1\% & 161.5 / 82 & \textbf{138.4} / 4 & 206.8 / 7 & 69.4 / 7 & --- & 58.4 / 8 \\
 100~kb & 5\% & 415.3 / 1,141 & 569.6$^{\dagger}$ / 1,141 & \textbf{286.9} / 8 & 89.5 / 8 & --- & --- \\
 300~kb & 0.1\% & 222.3 / 35 & \textbf{24.7} / 5 & 472.2 / 13 & 13.5 / 7 & --- & 13.1 / 7 \\
 300~kb & 1\% & \textbf{648.2} / 728 & 1,038.5$^{\dagger}$ / 728 & 744.6 / 16 & 192.6 / 15 & --- & 411.8 / 17 \\
-300~kb & 5\% & 1,951.4 / 116 (strips) & 2,353.4$^{\dagger}$ / 118 & \textbf{1,490.3} / 20 & 536.9 / 20 & --- & --- \\
+300~kb & 5\% & 1,951.4 / 116 \textit{(strips)} & 2,353.4$^{\dagger}$ / 118 & \textbf{1,490.3} / 20 & 536.9 / 20 & --- & --- \\
 1~Mb & 0.1\% & 1,742.3 / 234 & \textbf{174.2} / 11 & 2,169.6 / 46 & 534.2 / 44 & --- & 79.0 / 16 \\
-1~Mb & 1\% & \textbf{3,062.0} / 296 (strips) & 3,814.6$^{\dagger}$ / 297 & 3,964.7 / 50 & 1,230.0 / 47 & --- & 4,286.5 / 44 \\
+1~Mb & 1\% & \textbf{3,062.0} / 296 \textit{(strips)} & 3,814.6$^{\dagger}$ / 297 & 3,964.7 / 50 & 1,230.0 / 47 & --- & 4,286.5 / 44 \\
 1~Mb & 5\% & --- & --- & \textbf{48,091.8} / 96 & 33,522.8 / 91 & --- & --- \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\subsection{Reproducible 5-seed comparison with existing exact aligners}
-
-Using the self-contained harnesses \texttt{benchmarks/compare\_harness.sh} and \texttt{benchmarks/journal\_v130\_extra.sh} on native Linux \texttt{pop-os}, I compared Nucleics Align (v1.3.0, default \texttt{make} \texttt{-O3}, portable AVX2/SSE4.1/SSE2 dispatch) against clean pinned builds of \texttt{ksw2} (\texttt{289609b}, \texttt{gcc -O3 -msse4.1}, 128-bit SSE4.1 \texttt{ksw\_extz2\_sse} with \texttt{w=-1}, \texttt{zdrop=-1}, \texttt{flag=0} for unbanded exact score + CIGAR, plus a banded \texttt{ksw2} control given Nucleics Align's exact certified band width on 1\% pairs) \citep{li2018minimap2,ksw2repo}, \texttt{parasail} (\texttt{v2.6.2} / \texttt{600fb26}, \texttt{gcc -O3 -mavx2}, 32-bit \texttt{nw\_trace\_scan\_avx2\_256\_32} for global DNA and 32-bit \texttt{sw\_trace\_striped\_avx2\_256\_32} for exact local DNA without 16-bit saturation) \citep{daily2016parasail}, \texttt{WFA2-lib} (\texttt{v2.3.5} / \texttt{cf3eb92}, built via \texttt{make BUILD\_EXAMPLES=0 BUILD\_TOOLS=0 all} with \texttt{-O3 -march=native}, exact high-memory and ultralow \texttt{BiWFA} modes with \texttt{wf\_heuristic\_none}, \texttt{compute\_alignment} CIGAR, affine penalties \texttt{match=0, mismatch=6, gap\_open=8, gap\_extend=3} mapped back via $\text{score} = (|A|+|B|-\text{penalty})/2$) \citep{marcosola2021fast,marcosola2023optimal,wfa2lib}, \texttt{edlib} (\texttt{v1.2.7} / \texttt{ec2310e}, \texttt{g++ -O3}, \texttt{EDLIB\_MODE\_NW}, \texttt{EDLIB\_TASK\_DISTANCE}, unit-cost global edit distance) \citep{sosic2017edlib}, and \texttt{SSW} (\texttt{a66636b}, \texttt{gcc -O3}, \texttt{ssw\_align} with \texttt{+2/-2/-2/-1} local scoring, score + CIGAR) \citep{zhao2013ssw,sswrepo}. Note that the timed CLI runs for Nucleics Align print full gapped alignment strings whereas the comparator wrappers emit score and CIGAR length (so CLI timings reflect end-to-end wrapper execution rather than identical serialisation). I timed all tools across five independently generated deterministic DNA pairs per condition (\texttt{benchmarks/gen\_pairs.py}, seeds 1--5, mutually exclusive per-base substitution probability $p$ and single-base insertion/deletion probabilities $p/5$; 1~seed for \texttt{WFA2 high} on 20~kb unrelated; \texttt{WFA2 high} on 50~kb unrelated was skipped due to multi-gigabyte memory demand). Every global and unit-cost tool returned the exact same optimal score on every completed pair. For local alignment, Nucleics Align used \texttt{-{}-minscore 1} so it reported the optimal hit on every seed, agreeing in score with 32-bit \texttt{parasail} on all 15~pairs and with \texttt{SSW} on all 10\% and unrelated seeds (while \texttt{SSW} saturated at 32,767 on all five 1\% seeds; Table~\ref{tab:compare}).
-
-\begin{table}[t]
+\begin{figure*}[t]
 \centering
-\caption{Reproducible 5-seed comparator benchmark (\texttt{pop-os}, AMD Ryzen~7 5700G, native Linux, commit \texttt{935cb0d}; median wall~ms [min--max] and median CPU~ms in parentheses; CPU not recorded for unit-cost rows). Bold marks the lowest displayed wall time per column among comparable exact runs within each block. $^{\dagger}$~\texttt{-{}-wfa} hit its work budget and fell back. $^{\S}$~1~seed only. $^{*}$~\texttt{SSW} saturated at \texttt{INT16\_MAX = 32,767} on all 5~seeds (true optimal scores 38,776--38,940; \texttt{ssw\_flag = [1, 1, 0, 1, 0]}).}
+\includegraphics[width=0.98\textwidth]{figures/fig3_scaling_proteins.pdf}
+\caption{(a) Wall time against sequence length from 5~kb to 1~Mb (Table~\ref{tab:scale}): Nucleics Align \texttt{full} and \texttt{-{}-linear} on 8~requested threads, \texttt{-{}-wfa} and \texttt{WFA2 BiWFA} on 1T; $^{\dagger}$~above 100~kb at 1\%, \texttt{-{}-wfa} exceeds its default budget and falls back. (b) Median CLI wall time on five BLOSUM62 protein orthologue pairs for \texttt{parasail striped} (1T), \texttt{parasail scan} (1T), and Nucleics Align (Table~\ref{tab:proteins}).}
+\label{fig:scale}
+\end{figure*}
+
+\subsection{Five-seed comparator benchmark}
+
+Across five independent seeds at 20~kb and 50~kb (Table~\ref{tab:compare}, Figure~\ref{fig:ablation}b), clear regime boundaries emerge:
+\begin{itemize}
+  \item \textbf{Global affine alignment:} At 1\% substitution, \texttt{WFA2 BiWFA} achieves the lowest median wall time (6.7 and 19.6~ms), 1.7--2.1-fold faster than single-threaded Nucleics \texttt{-{}-wfa} (11.0 and 41.8~ms, which itself is 1.8--1.9-fold faster than \texttt{WFA2} high-memory mode in 10--38-fold lower peak RSS). Giving \texttt{ksw2} the enclosing symmetric half-width $w = b + |m - n|$ externally yields 16.4~ms (16.6~MiB) at 20~kb 1\% and 84.6~ms (89.7~MiB) at 50~kb 1\%; at 50~kb 1\%, single-threaded Nucleics default (67.4~ms, 22.7~MiB---including band discovery, certification, and gapped output) requires less wall time and 4.0-fold less peak RSS. Across all six 20--50~kb workloads, single-threaded Nucleics \texttt{-{}-linear} is 3.9--21.7-fold faster than unbanded \texttt{ksw2} (134--642-fold lower peak RSS) and 8.5--52.1-fold faster than 32-bit \texttt{parasail} AVX2 \texttt{scan} (392--2,219-fold lower peak RSS). On the four divergent and unrelated workloads (10\% and unrelated at 20--50~kb), single-threaded \texttt{-{}-linear} leads every single-threaded comparator: 3.9--6.7-fold faster than unbanded \texttt{ksw2} (134--587-fold lower peak RSS), 8.5--16.0-fold faster than 32-bit \texttt{parasail} AVX2 \texttt{scan} (392--2,029-fold lower peak RSS), 2.1--2.4-fold faster than \texttt{WFA2 BiWFA} at 10\%, and 14.8--19.1-fold faster on unrelated pairs (54.6-fold faster on 8~threads at 50~kb unrelated).
+  \item \textbf{Unit-cost edit distance:} Both tools agreed on all 30~pairs. \texttt{-{}-scoreonly} requires less median wall time than \texttt{edlib} at 20~kb 1\% (3.08 vs 3.49~ms) and 50~kb 1\% (6.19 vs 6.47~ms), has comparable median wall time at 20~kb 10\% (6.72 vs 6.68~ms) and is 3.4\% slower at 50~kb 10\% (20.46 vs 19.78~ms), whereas \texttt{edlib} leads on unrelated pairs (18.7 vs 26.5~ms at 20~kb; 74.8 vs 138.4~ms at 50~kb).
+  \item \textbf{Best-hit local alignment (20~kb):} Nucleics default, \texttt{-{}-fastlocal}, and 32-bit \texttt{parasail} agreed on all 15~pairs, and agreed with \texttt{SSW} on all 10\% and unrelated pairs (\texttt{ssw\_flag = 0}). Certified exact banding brings 20~kb 1\% down to 44.5~ms / 4.2~MiB on 1T (34.7-fold faster than 32-bit \texttt{parasail}) and 31.6~ms on 8T, while \texttt{-{}-fastlocal} 8T reaches 21.3~ms / 2.8~MiB (72-fold faster than \texttt{parasail}). On 10\% substitution, 16-bit \texttt{SSW} leads on 1T (132.3 vs 346.1~ms) and matches 8T Nucleics default (133.0~ms); on unrelated pairs, \texttt{-{}-fastlocal} beats \texttt{SSW} on both 1T (458.3 vs 542.7~ms, 4.2 vs 95.6~MiB) and 8T (153.8~ms). On 1\% pairs, true optimal scores (38,776--38,940) exceed \texttt{SSW}'s 16-bit limit (\texttt{INT16\_MAX = 32,767}), saturating all five seeds.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Five-seed comparator benchmark (\texttt{pop-os}, AMD Ryzen~7 5700G; median wall ms [min--max] and median CPU ms in parentheses). Bold marks the lowest archived median wall time per column among comparable exact runs within each block. $^{\dagger}$~= \texttt{-{}-wfa} fell back; $^{\S}$~= 1~seed; $^{*}$~= \texttt{SSW} saturated at \texttt{32,767} on all 5~seeds (\texttt{ssw\_flag = [1, 1, 0, 1, 0]}).}
 \label{tab:compare}
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
-Benchmark \& tool & 1\% sub. (ms) & 10\% sub. (ms) & Unrelated (ms) & Median RSS (1\%/10\%/rand) \\
+\textbf{Benchmark \& tool} & \textbf{1\% sub. (ms)} & \textbf{10\% sub. (ms)} & \textbf{Unrelated (ms)} & \textbf{Median peak RSS (1\% / 10\% / unrel.)} \\
 \midrule
 \multicolumn{5}{@{}l}{\textbf{Global affine, 20~kb (\texttt{+1/-2/-4/-1})}} \\
-Nucleics Align (default, 1~thr.) & 25.8 [23.8--27.4] (20) & 95.7 [90.7--100.2] (80) & 122.4 [118.9--127.6] (110) & 8.2 / 94.3 / 386.0~MiB \\
-Nucleics Align \texttt{-{}-linear} (1~thr.) & 38.2 [37.5--39.3] (30) & 78.9 [76.3--82.0] (70) & 117.4 [117.0--119.0] (110) & 3.1 / 3.3 / 3.9~MiB \\
-Nucleics Align \texttt{-{}-wfa} (1~thr.) & 11.0 [10.0--11.6] ($<$10) & 126.4$^{\dagger}$ [123.4--131.5] (110) & 151.6$^{\dagger}$ [149.1--157.7] (140) & 2.8 / 94.2 / 385.9~MiB \\
-Nucleics Align (default, 8~thr.) & 24.3 [24.2--24.5] (20) & 54.9 [52.7--57.0] (130) & 75.0 [74.4--75.7] (360) & 8.3 / 94.2 / 386.8~MiB \\
-Nucleics Align \texttt{-{}-linear} (8~thr.) & 32.3 [31.8--32.8] (30) & \textbf{46.0} [45.1--47.2] (70) & \textbf{57.8} [55.8--59.8] (150) & 3.3 / 3.8 / 4.0~MiB \\
-\texttt{ksw2} (\texttt{289609b}, unbanded SSE4.1, 1~thr.) & 462.4 [444.4--470.2] (460) & 455.8 [447.5--461.8] (450) & 462.7 [461.1--473.3] (450) & 523.2 / 523.2 / 523.1~MiB \\
-\texttt{ksw2} (banded at certified $b$, 1~thr.) & 16.0 [15.0--16.6] ($<$10) & --- & --- & 16.5 / --- / ---~MiB \\
-\texttt{parasail} (\texttt{v2.6.2}, scan32 AVX2, 1~thr.) & 967.2 [955.4--982.4] (950) & 970.8 [962.9--989.2] (960) & 1,000.8 [994.1--1,040] (990) & 1,527 / 1,528 / 1,528~MiB \\
-\texttt{WFA2} (\texttt{v2.3.5} high, 1~thr.) & 20.5 [17.9--23.8] (10) & 950.3 [923.3--1,046] (940) & 10,359$^{\S}$ (10,310) & 29.2 / 1,491 / 17,028~MiB \\
-\texttt{WFA2 BiWFA} (\texttt{v2.3.5}, 1~thr.) & \textbf{6.7} [6.5--7.1] ($<$10) & 161.9 [159.9--174.3] (150) & 1,733.7 [1,694--1,761] (1,720) & 4.1 / 9.6 / 24.0~MiB \\
+Nucleics Align default (1T) & 25.8 [23.8--27.4] (20) & 95.7 [90.7--100.2] (80) & 122.4 [118.9--127.6] (110) & 8.2 / 94.3 / 386.0~MiB \\
+Nucleics Align \texttt{-{}-linear} (1T) & 38.2 [37.5--39.3] (30) & 78.9 [76.3--82.0] (70) & 117.4 [117.0--119.0] (110) & 3.1 / 3.3 / 3.9~MiB \\
+Nucleics Align \texttt{-{}-wfa} (1T) & 11.0 [10.0--11.6] ($<$10) & 126.4$^{\dagger}$ [123.4--131.5] (110) & 151.6$^{\dagger}$ [149.1--157.7] (140) & 2.8 / 94.2 / 385.9~MiB \\
+Nucleics Align default (8T) & 24.3 [24.2--24.5] (20) & 54.9 [52.7--57.0] (130) & 75.0 [74.4--75.7] (360) & 8.3 / 94.2 / 386.8~MiB \\
+Nucleics Align \texttt{-{}-linear} (8T) & 32.3 [31.8--32.8] (30) & \textbf{46.0} [45.1--47.2] (70) & \textbf{57.8} [55.8--59.8] (150) & 3.3 / 3.8 / 4.0~MiB \\
+\texttt{ksw2} (unbanded SSE4.1, 1T) & 462.4 [444.4--470.2] (460) & 455.8 [447.5--461.8] (450) & 462.7 [461.1--473.3] (450) & 523.2 / 523.2 / 523.1~MiB \\
+\texttt{ksw2} (enclosing $w = b + |D|$, 1T) & 16.4 [15.6--16.7] ($<$10) & --- & --- & 16.6 / --- / ---~MiB \\
+\texttt{parasail} (scan32 AVX2, 1T) & 967.2 [955.4--982.4] (950) & 970.8 [962.9--989.2] (960) & 1,000.8 [994.1--1,040] (990) & 1,527 / 1,528 / 1,528~MiB \\
+\texttt{WFA2} (high-memory, 1T) & 20.5 [17.9--23.8] (10) & 950.3 [923.3--1,046] (940) & 10,359$^{\S}$ (10,310) & 29.2 / 1,491 / 17,028~MiB \\
+\texttt{WFA2 BiWFA} (1T) & \textbf{6.7} [6.5--7.1] ($<$10) & 161.9 [159.9--174.3] (150) & 1,733.7 [1,694--1,761] (1,720) & 4.1 / 9.6 / 24.0~MiB \\
 \midrule
 \multicolumn{5}{@{}l}{\textbf{Global affine, 50~kb (\texttt{+1/-2/-4/-1})}} \\
-Nucleics Align (default, 1~thr.) & 67.4 [65.1--67.9] (50) & 498.3 [480.7--508.9] (490) & 665.9 [651.5--705.2] (650) & 22.7 / 558.8 / 2,392~MiB \\
-Nucleics Align \texttt{-{}-linear} (1~thr.) & 116.8 [114.4--119.2] (110) & 378.3 [367.4--389.3] (370) & 581.8 [573.9--624.1] (570) & 4.3 / 4.7 / 6.3~MiB \\
-Nucleics Align \texttt{-{}-wfa} (1~thr.) & 41.8 [38.2--46.9] (30) & 610.3$^{\dagger}$ [597.4--807.0] (600) & 718.1$^{\dagger}$ [695.0--741.6] (710) & 3.2 / 558.6 / 2,392~MiB \\
-Nucleics Align (default, 8~thr.) & 66.5 [65.3--68.4] (60) & 199.7 [192.8--207.5] (810) & 396.5 [392.1--398.4] (2,080) & 22.7 / 558.7 / 2,403~MiB \\
-Nucleics Align \texttt{-{}-linear} (8~thr.) & 86.5 [85.2--89.7] (110) & \textbf{143.1} [142.3--145.7] (410) & \textbf{203.3} [195.1--209.6] (810) & 4.8 / 5.6 / 6.8~MiB \\
-\texttt{ksw2} (\texttt{289609b}, unbanded SSE4.1, 1~thr.) & 2,540.0 [2,510--2,580] (2,520) & 2,537.5 [2,525--2,581] (2,520) & 2,502.7 [2,486--2,521] (2,490) & 2,762 / 2,759 / 2,762~MiB \\
-\texttt{ksw2} (banded at certified $b$, 1~thr.) & 83.8 [79.5--88.3] (70) & --- & --- & 88.0 / --- / ---~MiB \\
-\texttt{parasail} (\texttt{v2.6.2}, scan32 AVX2, 1~thr.) & 6,086.1 [5,951--6,202] (6,060) & 6,066.8 [6,049--6,148] (6,050) & 6,210.4 [6,144--6,262] (6,170) & 9,541 / 9,534 / 9,540~MiB \\
-\texttt{WFA2} (\texttt{v2.3.5} high, 1~thr.) & 75.5 [70.6--82.2] (60) & 5,573.6 [5,420--5,738] (5,540) & --- & 120.9 / 9,225 / ---~MiB \\
-\texttt{WFA2 BiWFA} (\texttt{v2.3.5}, 1~thr.) & \textbf{19.6} [18.4--20.6] (10) & 894.0 [884.1--925.9] (880) & 11,096.9 [10,643--11,851] (11,070) & 5.4 / 18.5 / 44.2~MiB \\
+Nucleics Align default (1T) & 67.4 [65.1--67.9] (50) & 498.3 [480.7--508.9] (490) & 665.9 [651.5--705.2] (650) & 22.7 / 558.8 / 2,392~MiB \\
+Nucleics Align \texttt{-{}-linear} (1T) & 116.8 [114.4--119.2] (110) & 378.3 [367.4--389.3] (370) & 581.8 [573.9--624.1] (570) & 4.3 / 4.7 / 6.3~MiB \\
+Nucleics Align \texttt{-{}-wfa} (1T) & 41.8 [38.2--46.9] (30) & 610.3$^{\dagger}$ [597.4--807.0] (600) & 718.1$^{\dagger}$ [695.0--741.6] (710) & 3.2 / 558.6 / 2,392~MiB \\
+Nucleics Align default (8T) & 66.5 [65.3--68.4] (60) & 199.7 [192.8--207.5] (810) & 396.5 [392.1--398.4] (2,080) & 22.7 / 558.7 / 2,403~MiB \\
+Nucleics Align \texttt{-{}-linear} (8T) & 86.5 [85.2--89.7] (110) & \textbf{143.1} [142.3--145.7] (410) & \textbf{203.3} [195.1--209.6] (810) & 4.8 / 5.6 / 6.8~MiB \\
+\texttt{ksw2} (unbanded SSE4.1, 1T) & 2,540.0 [2,510--2,580] (2,520) & 2,537.5 [2,525--2,581] (2,520) & 2,502.7 [2,486--2,521] (2,490) & 2,762 / 2,759 / 2,762~MiB \\
+\texttt{ksw2} (enclosing $w = b + |D|$, 1T) & 84.6 [79.3--87.0] (70) & --- & --- & 89.7 / --- / ---~MiB \\
+\texttt{parasail} (scan32 AVX2, 1T) & 6,086.1 [5,951--6,202] (6,060) & 6,066.8 [6,049--6,148] (6,050) & 6,210.4 [6,144--6,262] (6,170) & 9,541 / 9,534 / 9,540~MiB \\
+\texttt{WFA2} (high-memory, 1T) & 75.5 [70.6--82.2] (60) & 5,573.6 [5,420--5,738] (5,540) & --- & 120.9 / 9,225 / ---~MiB \\
+\texttt{WFA2 BiWFA} (1T) & \textbf{19.6} [18.4--20.6] (10) & 894.0 [884.1--925.9] (880) & 11,096.9 [10,643--11,851] (11,070) & 5.4 / 18.5 / 44.2~MiB \\
 \midrule
-\multicolumn{5}{@{}l}{\textbf{Unit-cost edit distance, 20~kb / 50~kb (\texttt{0/-1/0/-1}, score-only, 1~thr.)}} \\
+\multicolumn{5}{@{}l}{\textbf{Unit-cost edit distance, 20~kb / 50~kb (\texttt{0/-1/0/-1}, 1T)}} \\
 Nucleics Align \texttt{-{}-scoreonly} (20~kb) & \textbf{3.1} [3.0--3.4] & 6.7 [6.7--7.2] & 26.5 [26.2--28.1] & 2.2 / 2.3 / 2.2~MiB \\
 \texttt{edlib} (\texttt{v1.2.7}, 20~kb) & 3.5 [3.4--3.7] & \textbf{6.7} [6.4--7.0] & \textbf{18.7} [18.4--19.8] & 3.9 / 3.9 / 4.0~MiB \\
 Nucleics Align \texttt{-{}-scoreonly} (50~kb) & \textbf{6.2} [6.1--6.4] & 20.5 [19.8--22.2] & 138.4 [137.6--144.0] & 2.5 / 2.5 / 2.5~MiB \\
 \texttt{edlib} (\texttt{v1.2.7}, 50~kb) & 6.5 [6.1--6.6] & \textbf{19.8} [19.2--20.2] & \textbf{74.8} [74.3--76.6] & 4.1 / 4.0 / 4.0~MiB \\
 \midrule
-\multicolumn{5}{@{}l}{\textbf{Best local hit, 20~kb (\texttt{-{}-maxhits 1 -{}-minscore 1}, \texttt{+2/-2/-2/-1})}} \\
-Nucleics Align default (1~thr.) & 44.5 [41.6--50.4] (40) & 346.1 [339.2--351.4] (330) & 615.7 [608.0--621.4] (600) & 4.2 / 21.7 / 21.4~MiB \\
-Nucleics Align \texttt{-{}-fastlocal} (1~thr.) & 46.1 [43.7--49.6] (40) & 465.1 [456.8--480.4] (460) & 458.3 [445.8--465.4] (450) & 2.8 / 3.6 / 4.2~MiB \\
-Nucleics Align default (8~thr.) & 31.6 [24.9--36.8] (50) & 133.0 [130.6--138.4] (530) & 188.8 [180.2--193.9] (920) & 4.4 / 22.9 / 22.5~MiB \\
-Nucleics Align \texttt{-{}-fastlocal} (8~thr.) & \textbf{21.3} [20.8--22.5] (50) & 157.7 [146.8--161.0] (580) & \textbf{153.8} [143.9--160.6] (620) & 2.8 / 4.7 / 5.4~MiB \\
-\texttt{parasail} (\texttt{v2.6.2}, sw32 AVX2, 1~thr.) & 1,541.6 [1,527--1,550] (1,530) & 1,223.5 [1,181--1,254] (1,210) & 1,153.5 [1,120--1,187] (1,140) & 1,527 / 1,528 / 1,528~MiB \\
-\texttt{SSW} (\texttt{a66636b}, 1~thr.) & 2,294.8$^{*}$ [200.7--2,305.2] (2,280) & \textbf{132.3} [117.5--144.2] (120) & 542.7 [284.5--842.6] (530) & 884.1 / 7.8 / 95.6~MiB \\
+\multicolumn{5}{@{}l}{\textbf{Best-hit local, 20~kb (\texttt{-{}-maxhits 1 -{}-minscore 1}, \texttt{+2/-2/-2/-1})}} \\
+Nucleics Align default (1T) & 44.5 [41.6--50.4] (40) & 346.1 [339.2--351.4] (330) & 615.7 [608.0--621.4] (600) & 4.2 / 21.7 / 21.4~MiB \\
+Nucleics Align \texttt{-{}-fastlocal} (1T) & 46.1 [43.7--49.6] (40) & 465.1 [456.8--480.4] (460) & 458.3 [445.8--465.4] (450) & 2.8 / 3.6 / 4.2~MiB \\
+Nucleics Align default (8T) & 31.6 [24.9--36.8] (50) & 133.0 [130.6--138.4] (530) & 188.8 [180.2--193.9] (920) & 4.4 / 22.9 / 22.5~MiB \\
+Nucleics Align \texttt{-{}-fastlocal} (8T) & \textbf{21.3} [20.8--22.5] (50) & 157.7 [146.8--161.0] (580) & \textbf{153.8} [143.9--160.6] (620) & 2.8 / 4.7 / 5.4~MiB \\
+\texttt{parasail} (sw32 AVX2, 1T) & 1,541.6 [1,527--1,550] (1,530) & 1,223.5 [1,181--1,254] (1,210) & 1,153.5 [1,120--1,187] (1,140) & 1,527 / 1,528 / 1,528~MiB \\
+\texttt{SSW} (16-bit, 1T) & 2,294.8$^{*}$ [200.7--2,305.2] (2,280) & \textbf{132.3} [117.5--144.2] (120) & 542.7 [284.5--842.6] (530) & 884.1 / 7.8 / 95.6~MiB \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-In matched single-thread runs, Nucleics Align \texttt{-{}-linear} is 3.9--21.8$\times$ faster than unbanded \texttt{ksw2} (which runs 128-bit SSE4.1, whereas Nucleics Align dispatches 256-bit AVX2) across all six 20~kb and 50~kb conditions using 134--642$\times$ less RAM, and 8.5--52$\times$ faster than 32-bit \texttt{parasail} AVX2 \texttt{scan} using 392--2,219$\times$ less RAM (\texttt{parasail} consumes 1.5~GiB at 20~kb and 9.3~GiB at 50~kb). Giving \texttt{ksw2} Nucleics Align's exact certified band widths externally ($b = 334$--364 at 20~kb 1\% and 829--926 at 50~kb 1\%) isolates the effect of banding: at 50~kb 1\%, single-threaded Nucleics default (67.4~ms / 22.7~MiB, including band discovery, certification, and gapped string output) now beats banded \texttt{ksw2} (83.8~ms / 88.0~MiB) in both wall time and memory ($3.9\times$ less RAM). Single-threaded \texttt{-{}-wfa} beats \texttt{WFA2} high-memory mode by $1.8\times$ in 10--38$\times$ less RAM, while \texttt{WFA2 BiWFA} remains 1.6--2.1$\times$ faster in wall time at 1\% substitution (6.7 and 19.6~ms). At high divergence on 1~thread, \texttt{-{}-linear} beats \texttt{WFA2 BiWFA} across every 10\% and unrelated condition: $2.05\times$ faster at 20~kb 10\% (78.9 vs 161.9~ms), $2.36\times$ faster at 50~kb 10\% (378.3 vs 894.0~ms), $14.8\times$ faster on 20~kb unrelated (117.4 vs 1,733.7~ms), and $19.1\times$ faster on 50~kb unrelated (581.8 vs 11,096.9~ms, 6.3 vs 44.2~MiB). On 8~threads, \texttt{-{}-linear} reaches 143.1~ms (50~kb 10\%) and 203.3~ms (50~kb unrelated, $54.6\times$ faster than \texttt{WFA2 BiWFA}), and 8-thread \texttt{full} CPU time on 50~kb unrelated (2,080~ms) is lower than 1-thread \texttt{ksw2} (2,490~ms) while running $6.3\times$ faster in wall time.
+\subsection{Real protein orthologues (BLOSUM62), thread scaling, and long indels}
 
-On unit-cost edit distance (\texttt{-{}-scoreonly} vs \texttt{edlib v1.2.7}), both tools agreed on every score across all 30~pairs (6~conditions $\times$ 5~seeds). Ukkonen-banded Myers beats \texttt{edlib} at 20~kb 1\% (3.08 vs 3.49~ms, 2.2 vs 3.9~MiB) and 50~kb 1\% (6.19 vs 6.47~ms, 2.5 vs 4.1~MiB), ties at 20~kb 10\% (6.72 vs 6.68~ms) and is within 3\% at 50~kb 10\% (20.46 vs 19.78~ms), while \texttt{edlib} leads on unrelated pairs (18.7 vs 26.5~ms at 20~kb; 74.8 vs 138.4~ms at 50~kb). To verify traceback validity beyond reported scores, \texttt{benchmarks/journal\_bench.sh} independently re-scored the returned alignments or CIGAR strings and verified exact input span coverage on 20~kb (1\%, 10\%, and \texttt{rand}, seed~1) across all five global tools (\texttt{full}, \texttt{-{}-linear}, \texttt{-{}-wfa}, \texttt{ksw2}, and \texttt{WFA2 BiWFA}), confirming exact agreement (18,934, 10,215, and $-13{,}508$).
+On five BLOSUM62 protein orthologue pairs (Table~\ref{tab:proteins}, Figure~\ref{fig:scale}b), single-threaded Nucleics \texttt{full} requires less end-to-end CLI wall time than both \texttt{parasail striped} (2.4--3.4-fold) and \texttt{parasail scan} (1.03--1.30-fold) on all four larger proteins, while \texttt{-{}-linear} reduces peak CLI RSS 3.4--7.8-fold on those four pairs (TP53: 2.2 vs 1.8~MiB) and reaches 6.9~ms (MTOR) and 8.8~ms (ATM) on 8T. In warm in-process library calls (15~repetitions; Appendix~\ref{app:comparators}), \texttt{parasail scan} leads the faster single-threaded Nucleics mode by 2.3--3.7-fold (2.7--3.7-fold over \texttt{-{}-linear 1T}), whereas Nucleics \texttt{full 1T} is 1.5--3.3-fold faster and \texttt{-{}-linear 1T} is 1.7--2.8-fold faster than \texttt{parasail striped}.
 
-On 20~kb local alignment (\texttt{-{}-maxhits 1 -{}-minscore 1}), Nucleics Align default, \texttt{-{}-fastlocal}, and 32-bit \texttt{parasail} agreed in score on all 15~pairs, and agreed with \texttt{SSW} on all 10\% (28,686--29,521) and unrelated pairs (3,241--3,332) with \texttt{ssw\_flag = 0}. Certified exact banded local alignment accelerates 20~kb 1\% to 44.5~ms / 4.2~MiB on 1~thread ($34.6\times$ faster than 32-bit \texttt{parasail} at 1,541.6~ms / 1,527~MiB) and 31.6~ms / 4.4~MiB on 8~threads, while 8-thread \texttt{-{}-fastlocal} reaches 21.3~ms / 2.8~MiB ($72\times$ faster than \texttt{parasail}). On 10\% and unrelated pairs, single-threaded Nucleics default is 1.9--3.5$\times$ faster than \texttt{parasail} using $70\times$ less RAM (21.4--21.7~MiB); against 16-bit \texttt{SSW} on 1~thread, \texttt{SSW} is faster at 10\% (132.3 vs 346.1~ms) while \texttt{-{}-fastlocal} 1t beats \texttt{SSW} on unrelated pairs (458.3 vs 542.7~ms in 4.2 vs 95.6~MiB), and on 8~threads Nucleics default matches \texttt{SSW} at 10\% (133.0 vs 132.3~ms) and \texttt{-{}-fastlocal} is $3.5\times$ faster on unrelated pairs (153.8 vs 542.7~ms). At 1\% substitution ($^{*}$), the true optimal local score (38,776--38,940) exceeds SSW's signed 16-bit limit (\texttt{INT16\_MAX = 32,767}; all five seeds saturate at 32,767 and three of five return \texttt{ssw\_flag = 1}).
-
-\subsection{Multi-pair real protein benchmark (BLOSUM62)}
-
-Because wavefront aligners such as \texttt{WFA2} and edit-distance aligners such as \texttt{edlib} do not support arbitrary protein substitution matrices, I benchmarked five real NCBI RefSeq orthologue pairs spanning 390 to 3,066~amino acids and 49.1\% to 98.9\% sequence identity (column identity of the default global traceback) under \texttt{BLOSUM62} (\texttt{-10/-1}) comparing pinned \texttt{parasail} (\texttt{v2.6.2} / \texttt{600fb26}, \texttt{gcc -O3 -mavx2}, both \texttt{nw\_trace\_scan\_avx2\_256\_16} and \texttt{nw\_trace\_striped\_avx2\_256\_16}, with \texttt{open=11, extend=1} matching Gotoh \texttt{-10/-1}, full CIGAR traceback) \citep{daily2016parasail} against Nucleics Align (\texttt{benchmarks/protein\_bench.sh}, \texttt{benchmarks/journal\_bench.sh}, \texttt{benchmarks/journal\_extra.py}, and \texttt{benchmarks/journal\_v130\_extra.sh}; Table~\ref{tab:protein}, Figure~\ref{fig:scaling}b). Every global tool returned the identical optimal score on every pair, and independent BLOSUM62 re-scoring of the returned alignments/CIGARs for \texttt{parasail} \texttt{striped}, \texttt{full}, and \texttt{-{}-linear} confirmed exact scores and input span coverage across all five pairs.
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Real protein orthologue benchmark under BLOSUM62 (\texttt{-10/-1}, \texttt{pop-os}, AMD Ryzen~7 5700G, commit \texttt{935cb0d}; median CLI wall~ms / peak~MiB over 3~runs; score-only and local ran with 8~requested threads). \texttt{parasail} CLI reports \texttt{nw\_trace\_striped\_avx2\_256\_16}. Bold marks the lowest displayed CLI time among global modes returning a full alignment. Accessions: TP53 (\texttt{NP\_000537.3}, \texttt{NP\_035770.2}); POLR2A/Rpo21 (\texttt{NP\_000928.1}, \texttt{NP\_010141.1}); BRCA1 (\texttt{NP\_009225.1}, \texttt{NP\_033894.3}); MTOR (\texttt{NP\_004949.1}, \texttt{NP\_064393.2}); ATM (\texttt{NP\_000042.3}, \texttt{NP\_031525.2}).}
-\label{tab:protein}
+\caption{Real protein orthologues under BLOSUM62 (\texttt{-10/-1}, \texttt{pop-os}; median CLI wall ms / peak RSS MiB of 3~runs; \texttt{-{}-scoreonly} and best-hit local used 8T). Bold marks the lowest archived median CLI wall time among global modes returning a full alignment.}
+\label{tab:proteins}
 \scriptsize
-\setlength{\tabcolsep}{1.6pt}
-\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
 \toprule
-Protein pair & Len.\ (aa) & Id. & \texttt{parasail} (1t) & \texttt{full} (1t) & \texttt{full} (8t) & linear (1t) & linear (8t) & scoreonly & local1 & Global score \\
+\textbf{Protein pair (NCBI Accessions)} & \textbf{Len.} & \textbf{Id.} & \textbf{\texttt{parasail}} & \textbf{\texttt{parasail}} & \textbf{\texttt{full}} & \textbf{\texttt{full}} & \textbf{\texttt{-{}-linear}} & \textbf{\texttt{-{}-linear}} & \textbf{\texttt{-{}-score-}} & \textbf{Best-hit} & \textbf{Score} \\
+ & \textbf{(aa)} & & \textbf{scan (1T)} & \textbf{striped (1T)} & \textbf{(1T)} & \textbf{(8T)} & \textbf{(1T)} & \textbf{(8T)} & \textbf{\texttt{only}} & \textbf{local} & \\
 \midrule
-Human/Mouse TP53 & 393/390 & 76.77\% & 2.5/2.0 & 2.4/2.4 & 2.4/2.6 & \textbf{2.0}/2.2 & 2.1/2.2 & 2.0/2.3 & 2.3/2.8 & 1,540 \\
-Human POLR2A/Yeast Rpo21 & 1,970/1,733 & 49.09\% & 15.0/8.1 & 5.9/6.4 & \textbf{5.9}/6.5 & 6.4/2.4 & 6.5/2.3 & 4.3/2.4 & 7.3/7.1 & 4,630 \\
-Human/Mouse BRCA1 & 1,863/1,812 & 55.76\% & 13.5/8.1 & \textbf{5.3}/6.5 & 6.1/6.5 & 5.9/2.4 & 6.2/2.3 & 3.9/2.4 & 7.4/7.1 & 4,827 \\
-Human/Mouse MTOR & 2,549/2,549 & 98.94\% & 25.7/13.8 & 8.5/10.6 & 8.9/10.6 & 8.6/2.3 & \textbf{6.9}/2.5 & 4.2/2.4 & 11.7/11.5 & 13,042 \\
-Human/Mouse ATM & 3,056/3,066 & 83.84\% & 34.9/19.6 & 10.1/12.6 & 10.6/12.7 & 11.6/2.5 & \textbf{8.8}/2.5 & 4.9/2.4 & 16.0/14.5 & 13,333 \\
+Human/Mouse TP53 (\texttt{NP\_000537.3}, \texttt{NP\_035770.2}) & 393/390 & 76.77\% & 2.0/1.8 & 2.1/1.8 & 2.4/2.4 & 2.4/2.6 & \textbf{2.0}/2.2 & 2.1/2.2 & 2.0/2.3 & 2.3/2.8 & 1,540 \\
+Human POLR2A/Yeast Rpo21 (\texttt{NP\_000928.1}, \texttt{NP\_010141.1}) & 1,970/1,733 & 49.09\% & 6.1/8.3 & 13.9/8.1 & 5.9/6.4 & \textbf{5.9}/6.5 & 6.4/2.4 & 6.5/2.3 & 4.3/2.4 & 7.3/7.1 & 4,630 \\
+Human/Mouse BRCA1 (\texttt{NP\_009225.1}, \texttt{NP\_033894.3}) & 1,863/1,812 & 55.76\% & 5.9/8.2 & 13.0/8.1 & \textbf{5.3}/6.5 & 6.1/6.5 & 5.9/2.4 & 6.2/2.3 & 3.9/2.4 & 7.4/7.1 & 4,827 \\
+Human/Mouse MTOR (\texttt{NP\_004949.1}, \texttt{NP\_064393.2}) & 2,549/2,549 & 98.94\% & 9.9/14.1 & 25.1/14.0 & 8.5/10.6 & 8.9/10.6 & 8.6/2.3 & \textbf{6.9}/2.5 & 4.2/2.4 & 11.7/11.5 & 13,042 \\
+Human/Mouse ATM (\texttt{NP\_000042.3}, \texttt{NP\_031525.2}) & 3,056/3,066 & 83.84\% & 13.2/19.6 & 34.0/19.5 & 10.1/12.6 & 10.6/12.7 & 11.6/2.5 & \textbf{8.8}/2.5 & 4.9/2.4 & 16.0/14.5 & 13,333 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-In end-to-end CLI invocation on the four large proteins, single-threaded \texttt{full} and \texttt{-{}-linear} beat \texttt{parasail} AVX2 \texttt{striped} by 2.2--3.5$\times$ while \texttt{-{}-linear} cuts peak RAM 3.3--7.8$\times$ (2.3--2.5 vs 8.1--19.6~MiB), and 8-thread \texttt{-{}-linear} reaches 6.9~ms on MTOR and 8.8~ms on ATM. In pure in-process library calls (15~warm repetitions per protein, zero startup overhead, full traceback/CIGAR decode; \texttt{benchmarks/results/pop-os-935cb0d-extra.txt}), \texttt{parasail} \texttt{scan} leads (TP53 0.064 vs 0.237~ms \texttt{-{}-linear} 1t; POLR2A 1.155 vs 2.803~ms \texttt{full} 1t; BRCA1 1.120 vs 2.678~ms; MTOR 1.572 vs 4.862~ms; ATM 2.981 vs 6.887~ms), whereas Nucleics \texttt{full} 1t is 3.0--3.3$\times$ faster than \texttt{parasail} \texttt{striped} (8.860, 8.023, 15.707, and 22.790~ms) and Nucleics \texttt{-{}-linear} 1t (0.237, 3.774, 3.593, 5.751, and 8.014~ms) is 1.7--2.8$\times$ faster than \texttt{parasail} \texttt{striped}.
-
-\subsection{Thread scaling and long-indel workloads}
-\label{sec:scaling_extra}
-
-To quantify multi-threaded scaling and sensitivity to block indels, I ran two additional experiments (\texttt{benchmarks/journal\_v130\_extra.sh}, archived in \texttt{benchmarks/results/pop-os-935cb0d-extra.txt}). Across 1, 2, 4, 8, and 16~threads on 50~kb 10\% (seed~1, median of 3~runs), \texttt{full} scales from 498.1~ms (1t) to 289.7~ms (2t, $1.72\times$), 201.5~ms (4t, $2.47\times$), 179.4~ms (8t, $2.78\times$), and 166.4~ms (16t, $2.99\times$); \texttt{-{}-linear} scales from 370.3~ms (1t) to 218.3~ms (2t, $1.70\times$), 167.3~ms (4t, $2.21\times$), 134.1~ms (8t, $2.76\times$, with 380~ms total CPU vs 360~ms at 1t), and 133.0~ms (16t, $2.78\times$). On three unequal-length long-indel pairs (20~kb vs 18.9--19.3~kb, 1\% substitutions plus sixteen 50--200~bp block deletions and insertions), every tool returned the identical optimal score (16,763, 15,923, 16,075): \texttt{WFA2 BiWFA} led at 34.3~ms (6.8~MiB), Nucleics \texttt{-{}-linear} took 37.7~ms on 8~threads (3.5~MiB) and 52.6~ms on 1~thread (3.1~MiB), Nucleics \texttt{full} 1t stayed banded at 63.9~ms (32.3~MiB), Nucleics \texttt{-{}-wfa} 1t hit its budget due to the cumulative block-indel penalty and fell back cleanly (93.6~ms / 32.2~MiB), unbanded \texttt{ksw2} took 433.7~ms (495.8~MiB), and 32-bit \texttt{parasail} \texttt{scan} took 952.5~ms (1,450.6~MiB).
+Across six thread-scaling series (1, 2, 4, 8, 16~threads including SMT; full curves in Appendix~\ref{app:comparators}), 8-thread speedups span 1.79--3.09-fold (22.4--38.7\% efficiency), e.g., 50~kb 10\% \texttt{full} scales from 498.1~ms (1T) to 179.4~ms (8T, 2.78-fold) and 166.4~ms (16T, 2.99-fold), and \texttt{-{}-linear} scales from 370.3~ms (1T) to 134.1~ms (8T, 2.76-fold). On three unequal-length long-indel pairs (20~kb vs 18.9--19.3~kb), every tool agreed on all three scores (\texttt{16,763}, \texttt{15,923}, \texttt{16,075}): \texttt{WFA2 BiWFA} led at 34.3~ms (6.8~MiB), Nucleics \texttt{-{}-linear} took 37.7~ms (8T, 3.5~MiB) and 52.6~ms (1T, 3.1~MiB), \texttt{full 1T} completed within a certified band in 63.9~ms (32.3~MiB), \texttt{-{}-wfa 1T} exhausted its budget and completed via matrices in 93.6~ms (32.2~MiB), unbanded \texttt{ksw2} took 433.7~ms (495.8~MiB), and 32-bit \texttt{parasail} \texttt{scan} took 952.5~ms (1,450.6~MiB).
 
 \section{Discussion}
 
-Exact pairwise alignment has often forced a choice between general-purpose DP libraries that are slow and memory-hungry on long sequences, and output-sensitive wavefront aligners that are fast on near-identical inputs but degrade sharply on divergent ones. Nucleics Align combines compact traceback storage, difference-encoded striped SIMD with prefix-scan carry propagation, provably exact strip banding, Hirschberg/Myers--Miller linear space, and bidirectional WFA with $O(s)$ wavefront state inside one portable C11 codebase, covering kilobase proteins and viral genomes up to megabase DNA pairs with clear speed-versus-memory trade-offs.
+The principal contribution of Nucleics Align is showing that exact, byte-identical deterministic affine-gap traceback can be preserved across aggressive modern optimisations---certified global and local banding, affine gap-chaining seed pruning, peeled-edge 8/16-bit difference encoding, and checkpointed strip storage---while giving callers explicit linear-space and bidirectional wavefront alternatives when tie-breaking may relax.
 
-\subsection{Novelty and engineering contributions}
+The benchmark crossovers reflect algorithmic structure rather than incidental tuning. On closely related DNA ($\le 1\%$ divergence), wavefront algorithms evaluate $O(s^2)$ cells per split, so \texttt{WFA2 BiWFA} and Nucleics \texttt{-{}-wfa} dominate in both time and memory; as divergence or sequence length increases (e.g., 10\% substitution, unrelated DNA, or 1~Mb at 1\%), wavefront penalty $s$ grows linearly with length, causing quadratic wavefront work whereas peeled-edge 8-bit difference-encoded DP (in $O(wh + w\lceil n/h\rceil)$ checkpointed band memory) and Hirschberg (in $O(m + n)$ linear memory) maintain high SIMD throughput without quadratic wavefront blow-up. On short proteins in-process, \texttt{parasail}'s dedicated 16-bit AVX2 \texttt{scan} kernel avoids Nucleics Align's difference-encoding overhead and dynamic dispatch, whereas Nucleics Align's compact traceback and linear-space passes avoid multi-megabyte page faults in CLI use and scale seamlessly to megabase sequences. Similarly, why 8-thread scaling reaches 1.79--3.09-fold on 8~physical cores is directly tied to single-thread efficiency: as peeled-edge 8-bit banding shrinks the per-strip DP work, fixed pipelined wavefront synchronisation accounts for a larger share of wall time, yet total CPU time remains low (on 50~kb unrelated pairs, 8-thread \texttt{full} CPU time of 2.08~s is 16.5\% lower than 1-thread \texttt{ksw2} at 2.49~s, and 8-thread \texttt{-{}-linear} uses 0.41--0.81~s CPU).
 
-Nucleics Align builds on established algorithmic foundations \citep{gotoh1982improved,hirschberg1975linear,fickett1984fast,myers1988optimal,farrar2007striped,suzuki2018introducing,marcosola2021fast,marcosola2023optimal,myers1999fast,grootkoerkamp2024apa2}. Its primary contributions are engineering and systems-level: (1)~extending Fickett's out-of-band bound \citep{fickett1984fast} with a strict inequality (Section~\ref{sec:banding}) that excludes tied optimal paths outside the band, combined with strip-level upper-bound pruning (tightened since v2.0.0 by an affine form of the \texttt{A*PA} gap-chaining seed bound) and automatic strip-kept memory fallback so full-matrix Gotoh tie-breaking is preserved byte-for-byte even when a band would otherwise exceed RAM; and (2)~bringing all four exact speed-up families together with portable multi-versioned SIMD, cache-line-padded condition-variable single-pair multi-threading, and full general substitution-matrix support inside a zero-external-alignment-dependency C11 library and CLI suite.
-
-Nucleics Align is not a replacement for seed-and-extend read mappers such as \texttt{minimap2} \citep{li2018minimap2} or database search tools such as \texttt{BLAST+} \citep{camacho2009blastplus}, nor for \texttt{edlib} \citep{sosic2017edlib} when only unit-cost edit distance is needed (Table~\ref{tab:compare}), nor for in-process \texttt{parasail} \texttt{scan} on short proteins when full-matrix memory is acceptable (Section~3.5). It targets workflows that require exact affine-gap global, overlap, or local alignment, including custom substitution matrices, wildcards, and fixed tie-breaking, from both the command line and C, Python, or Perl. Recent advances such as \texttt{Singletrack} \citep{lopezvillellas2026singletrack} inside \texttt{WFA2-lib} (which cuts affine backtrace storage $3\times$ in its demonstrated configuration) and GPU-accelerated \texttt{WFA-GPU} \citep{aguadopuig2023wfagpu} remain complementary for wavefront-dominated and batch GPU workloads.
-
-\subsection{Limitations and trade-offs}
-
+\subsection{Limitations and future work}
 \begin{enumerate}
-  \item \textbf{Multi-threaded efficiency and CPU overhead:} On 8~physical cores, single-pair wavefront parallelism achieves 3.4--3.7$\times$ wall-time speedup ($\sim$44--47\% efficiency) and plateaus at 16~SMT threads (Section~\ref{sec:scaling_extra}). Bounded 512-\texttt{pause} spins plus condition-variable waits keep 8-thread \texttt{full} CPU time on 50~kb unrelated pairs (2.41~s) within 4\% of 1-thread \texttt{ksw2} (2.32~s), while \texttt{-{}-linear} on 8~threads uses less than half \texttt{ksw2}'s CPU time (0.80--1.15~s vs 2.32--2.34~s), and \texttt{-{}-threads 1} eliminates synchronisation overhead on busy multi-job servers.
-  \item \textbf{Divergent local alignment remains $O(mn)$ in time:} While certified exact banded Smith--Waterman (Section~\ref{sec:local}) eliminates quadratic scans on long closely related local pairs (and \texttt{-{}-fastlocal} uses the tighter $[q - n,\; m - q]$ diagonal band), divergent or unrelated local pairs where WFA cannot certify a narrow band still require $O(mn)$ full-width scans (as in the v1.3.0 archived runs in Tables~\ref{tab:real} and~\ref{tab:compare}), and on 1~thread \texttt{SSW} remains faster where scores fit in 16~bits.
-  \item \textbf{WFA crossover and scoring scope:} \texttt{-{}-wfa} applies only when scoring reduces to one match score, one mismatch score, and standard affine gap penalties. Although BiWFA aligns 50~kb 1\% (39.4~ms / 3~MiB), 100~kb 1\% (136.1~ms / 4~MiB), and 1~Mb 0.1\% (160.7~ms / 11~MiB) in megabytes of RAM, it exhausts its default $\min(2^{28}, 256(|A|+|B|))$ work budget on divergent ($\ge 5\%$), unrelated, or heavy block-indel pairs as well as 1\% pairs from 300~kb upward (unless raised with \texttt{-{}-wfabudget}) and falls back to the matrix aligner; it therefore remains opt-in.
-  \item \textbf{Memory vs tie-breaking and host-dependent strip-kept switching:} Full compact alignment on 580~kb \textit{M.~genitalium} still uses 4.33~GiB, and automatic strip-kept activation depends on host physical RAM (25\% of RAM), so hosts with less RAM switch to strip-kept mode earlier. \texttt{-{}-linear} and \texttt{-{}-wfa} avoid large matrix allocations while returning the identical optimal score, but may select a different equal-scoring alignment when ties exist.
-  \item \textbf{Single-piece affine gaps, comparator scope, and single-host benchmarking:} Nucleics Align implements Gotoh's single-piece affine gap model rather than the dual-affine convex gap cost used by \texttt{minimap2}/\texttt{ksw2} \citep{li2018minimap2}. Benchmarks were measured on one x86-64 Zen~3 host under the default \texttt{powersave} governor; AVX-512 (\texttt{NATIVE=1}) and Arm64 NEON paths are verified in CI but not timed here, and C++ \texttt{SeqAn} and Rust \texttt{A*PA2} (unit-cost edit distance) were outside the C comparator harness.
+  \item \textbf{Divergent local alignment and worst-case scaling:} For closely related local pairs, Lemmas~2--3 restrict computation to a small fraction of the DP matrix (e.g., 180.5~ms on 197~kb Mpox and 31.6~ms on 20~kb 1\%). However, at fixed divergence $\epsilon$, certified local band area still grows as $\Theta(\epsilon N^2)$, and on divergent or unrelated local pairs where WFA cannot certify a narrow band, full-width $O(mn)$ scans remain necessary; on 1~thread at 10\% divergence, 16-bit \texttt{SSW} remains faster where scores do not saturate.
+  \item \textbf{Wavefront scope and budget:} \texttt{-{}-wfa} applies only to uniform match/mismatch affine scoring and remains opt-in because divergent, unrelated, or long 1\% pairs ($\ge 300$~kb under the default budget) exhaust its work cap and fall back to matrices.
+  \item \textbf{Memory versus deterministic tie-breaking:} Full compact alignment on 580~kb \textit{M.~genitalium} requires 3.16~GiB peak RSS, and automatic strip-kept activation depends on host physical RAM (25\% threshold). \texttt{-{}-linear}, \texttt{-{}-wfa}, and \texttt{-{}-fastlocal} avoid large matrix allocations while guaranteeing the optimal score, but may choose a different tied optimal path.
+  \item \textbf{Scoring model, comparator scope, and host coverage:} Nucleics Align implements Gotoh's single-piece affine gap model rather than dual-piece convex affine gaps (\texttt{minimap2}/\texttt{ksw2} \citep{li2018minimap2}), which remain planned future work. Main benchmarks were measured on one x86-64 Zen~3 host under the \texttt{powersave} governor; complementary approaches such as \texttt{Singletrack} \citep{lopezvillellas2026singletrack}, GPU-accelerated \texttt{WFA-GPU} \citep{aguadopuig2023wfagpu}, C++ \texttt{SeqAn} \citep{rahn2018seqan}, and Rust \texttt{A*PA2} \citep{grootkoerkamp2024apa2} were outside the C comparator harness.
 \end{enumerate}
 
-\subsection{Future work}
-
-A planned extension builds directly on the current architecture: dual-piece convex affine gap penalties (matching \texttt{minimap2}/\texttt{ksw2} long-indel scoring).
-
 \section*{Availability, acknowledgements, and declarations}
+\begin{itemize}
+  \item \textbf{Code and data availability:} Nucleics Align v2.1.0 is released under the BSD 3-Clause licence at \url{https://github.com/DanielTillett/nucleics-align} (citation metadata in \texttt{CITATION.cff}; a Zenodo archive DOI will be minted on submission). All biological sequences are publicly available from NCBI RefSeq/GenBank under the listed accessions; benchmark scripts and raw logs are archived in \texttt{benchmarks/} and \texttt{benchmarks/results/\allowbreak pop-os-935cb0d*.txt}.
+  \item \textbf{Acknowledgements:} Nucleics Align extends Isaac Turner's \texttt{seq-align} (Unlicense). Substitution matrices in \texttt{scoring/} originate from the NCBI BLAST archive.
+  \item \textbf{Funding:} This work was funded by Nucleics Pty Ltd.
+  \item \textbf{Competing interests:} Daniel Tillett is the founder and director of Nucleics Pty Ltd. Nucleics Align is released under the open-source BSD 3-Clause licence with no commercial restrictions.
+  \item \textbf{Declaration of AI-assisted technologies:} Large language models (Claude, Codex, and Gemini) assisted with software optimisation, code auditing, testing, and manuscript drafting. All algorithms, proofs, benchmark measurements, and scientific claims were verified by the author, who takes full responsibility for this work.
+\end{itemize}
 
-\noindent\textbf{Code and data availability:} Nucleics Align is released under the BSD 3-Clause licence at \url{https://github.com/DanielTillett/nucleics-align} (citation metadata in \texttt{CITATION.cff}; this manuscript describes release v2.0.0, \url{https://github.com/DanielTillett/nucleics-align/releases/tag/v2.0.0}; a Zenodo archive DOI will be minted when this manuscript is posted). All real biological sequences in Tables~\ref{tab:real} and \ref{tab:protein} are publicly available from NCBI RefSeq/GenBank under the listed accessions and can be reproduced with \texttt{benchmarks/real\_sequences.sh} and \texttt{benchmarks/protein\_bench.sh}; the ablation, 5-seed comparator, scaling, in-process protein, thread-scaling, and long-indel suites are reproduced by \texttt{benchmarks/ablation.c}, \texttt{benchmarks/gen\_pairs.py}, \texttt{benchmarks/compare\_harness.sh}, \texttt{benchmarks/journal\_bench.sh}, \texttt{benchmarks/journal\_extra.py}, and \texttt{benchmarks/journal\_v130\_extra.sh}, with raw logs archived in \texttt{benchmarks/results/pop-os-935cb0d.txt}, \texttt{benchmarks/results/pop-os-935cb0d-journal.txt}, and \texttt{benchmarks/results/pop-os-935cb0d-extra.txt}.
+\appendix
+\section{Global Band Certificate and Strip-Pruning Invariant}
+\label{app:global-band}
+
+\noindent\textbf{Proof of Lemma 1.} Any global alignment of $(A, B)$ visiting a cell $(x, y)$ on diagonal $d = x - y$ requires at least $|d|$ gap characters in the prefix to $(x, y)$ and at least $|D - d|$ in the suffix to $(m, n)$, totalling at least $I \ge |d| + |D - d|$ gap characters. If $(x, y) \notin B(b)$, then either $d < \min(0, D) - b$ or $d > \max(0, D) + b$, so $I \ge |D| + 2(b + 1)$ and the number of aligned residue pairs is $(m + n - I)/2 \le \min(m, n) - (b + 1)$. Because $g_o \le 0$, $g_e \le 0$, and $s_{\max} \ge 0$, dropping $g_o$ yields
+\begin{align}
+  S_{\text{out}}(b) &\le s_{\max}\big(\min(m, n) - (b + 1)\big) \nonumber\\
+  &\quad + g_e\big(|D| + 2(b + 1)\big) = C - (b + 1)\Delta.
+\end{align}
+Since $b \ge \lfloor (C - L)/\Delta \rfloor$ implies $b + 1 > (C - L)/\Delta$ and $\Delta > 0$, it follows that $S_{\text{out}}(b) < L$. Setting excluded out-of-band cells to the DP floor never overestimates any in-band score, and because no optimal or tied-optimal path exits $B(b)$, every optimal cell and every tied predecessor along it retains its exact full-matrix score, preserving deterministic Gotoh traceback byte for byte. $\square$
 
 \medskip
-\noindent\textbf{Acknowledgements:} Nucleics Align is derived from Isaac Turner's \texttt{seq-align} (Unlicense); versions before 2.0.0 also bundled his \texttt{string\_buffer} (CC0~1.0), \texttt{seq\_file} (public domain), and \texttt{sort\_r} (public domain) libraries. Substitution matrices in \texttt{scoring/} are from the NCBI BLAST matrix archive.
+\noindent\textbf{Strip-pruning induction.} Suppose by induction that at the top boundary of strip $t$, every cell lying on any global path of score $\ge L$ has its exact unrestricted score. For each cell $(x, y)$ on the bottom row of strip $t$ with best state score $v$ and remaining lengths $(r_i, r_j)$, any completion deviating by $k + 1$ diagonals beyond $[\min(d, D), \max(d, D)]$ loses at least $(k + 1)(s_{\max} - 2g_e)$ relative to $U(x, y)$. Thus a path of score $\ge L$ through $(x, y)$ can reach only diagonals within $[\min(d, D) - k, \max(d, D) + k]$ for $k = \lfloor (U(x, y) - L)/(s_{\max} - 2g_e) \rfloor$. Taking the enclosing interval over all surviving cells, clipped to $B(b)$, contains every cell visited in strip $t + 1$ by any global path scoring $\ge L$, maintaining the inductive invariant.
+
+\section{Admissibility of the Affine Gap-Chaining Seed Heuristic}
+\label{app:seeds}
+
+Partition $A$ into non-overlapping $k$-mers starting at multiples of $k$. Converting affine scores to non-negative penalties gives $O = -2g_o \ge 0$, $\gamma = s_{\max} - 2g_e > 0$, and $X = 2(s_{\max} - s_{\text{mis},\max}) \ge 0$. Any alignment crossing a $k$-mer without an exact match incurs at least one mismatch ($X$) or a gap run of length $r \ge 1$ costing $O + r\gamma$ that disrupts at most $1 + \lceil (r - 1)/k \rceil$ consecutive $k$-mers. Dividing $O + r\gamma$ by $1 + \lceil (r - 1)/k \rceil$ over all $r \ge 1$ is bounded below by the minimum at $r \in \{1, 2, \infty\}$, giving the per-disrupted-seed lower bound
+\begin{equation}
+  c = \min\!\left(X,\; O + \gamma,\; \left\lfloor \frac{O + 2\gamma}{2} \right\rfloor,\; k\gamma\right).
+\end{equation}
+Between two matched seeds on diagonals $d_1, d_2$ separated by $u$ intervening unmatched seeds, a valid completion must pay at least the diagonal gap cost $\gamma|d_2 - d_1|$ (plus $O$ when $d_2 \ne d_1$) and at least $u \cdot c$ for the disrupted seeds; taking the maximum avoids double-counting gap letters against disrupted seeds. Refunding one gap-open penalty $O$ accounts for any gap already open upon entering the strip. Excluding high-copy seeds (\texttt{cnt > SEEDS\_MAX\_COPIES}) only relaxes constraints (never increasing the penalty lower bound). When evaluating a boundary cell $(x, y)$ whose first seed at or after $x$ is $s_0$, the implementation searches matched copies with $j \ge y$ within a 64-seed lookahead window $s \in [s_0, \min(S, s_0 + 64))$ and accounts for all seeds beyond the window via the precomputed suffix minimum \texttt{Gs[s0 + 64] - c * s0} $= \min_{s \ge s_0 + 64,\, m \in \text{matches}(s)} (c(s - s_0) + G[m])$; because this suffix minimum drops both the non-negative diagonal gap cost and the $j \ge y$ filter, it is a strict lower bound on every chain whose first matched seed lies beyond the window. Along a strip row, \texttt{seeds\_h\_from()} is evaluated every \texttt{SEEDS\_SAMPLE} columns; stepping one column in $A$ shifts the diagonal by $1$ (changing diagonal gap cost by at most $O + \gamma$) and crosses at most one non-overlapping seed (changing skipped-seed penalty by at most $c$), so the exact chain bound $h(x, y)$ is $L_{\text{lip}}$-Lipschitz in $x$ with $L_{\text{lip}} = \max(O + \gamma, c)$. Consequently, for every column $x \in [x_i, x_{i+1}]$ between adjacent samples, the distance-discounted bound $\max\big(h(x_i, y) - L_{\text{lip}}(x - x_i),\; h(x_{i+1}, y) - L_{\text{lip}}(x_{i+1} - x)\big)$ is a valid lower bound on $h(x, y)$. Finally, intersecting the converted score upper bound with the length-only bound $U(x, y)$ preserves admissibility for every optimal and tied-optimal path.
+
+\section{Proofs of the Certified Local Alignment Bands (Lemmas~2 and~3)}
+\label{app:local-band}
+
+\noindent\textbf{Proof of Lemma 2.} Any local alignment visiting cell $(x, y)$ on diagonal $d = x - y$ can pair at most $\min(x, y)$ residues in its prefix and $\min(m - x, n - y)$ in its suffix. Observing $\min(x, y) + \min(m - x, n - y) \le \min(m - d, n + d)$ for all $(x, y)$ on diagonal $d$, any local alignment with at least $q$ aligned residue pairs satisfies $q \le n + d$ and $q \le m - d$, i.e., $q - n \le d \le m - q$. Since $g_o, g_e \le 0$ and $s_{\max} > 0$, every local alignment scoring at least $L > 0$ contains at least $q = \lceil L / s_{\max} \rceil$ residue pairs and therefore lies inside $[q - n, m - q]$. A valid global WFA score $L > 0$ is always a lower bound on the optimal local score. $\square$
 
 \medskip
-\noindent\textbf{Funding:} [Placeholder: None / Funding source.]
+\noindent\textbf{Proof of Lemma 3.} By monotonicity of the Smith--Waterman recurrence (every state takes a maximum over $0$ and predecessor scores plus constants), restricting the recurrence to any closed diagonal band $B$ and clamping out-of-band predecessors to the local restart floor $0$ satisfies $Z_B(c) \le Z_{\text{full}}(c)$ for every cell $c \in B$ and every state $Z \in \{M, G_A, G_B\}$. Because $P \ge 0$ gives $R = L - s_{\max} - 2P \le L - s_{\max}$, we have $q_t = \lceil R / s_{\max} \rceil \le q - 1$, so the widened band $B_t = [q_t - n, m - q_t]$ strictly contains $[q - n, m - q]$ (adding at least one margin diagonal on each side for immediate spatial neighbours and gap-open margins of cost $P = -(g_o + g_e)$). By Lemma~2, every optimal and tied-optimal local path of score $S^* \ge L$ lies wholly inside $[q - n, m - q] \subseteq B_t$, so by induction along each such path, every state $(c, Z)$ on it achieves $Z_{B_t}(c) = Z_{\text{full}}(c)$. Combining $Z_{B_t} \le Z_{\text{full}}$ everywhere with equality on every optimal and tied-optimal path ensures that: (i) the maximum score in $B_t$ equals $S^*$ and the exact set of optimal end cells is preserved, fixing the canonical minimum-$(x, y)$ end cell; and (ii) at every visited traceback state $(c, Z)$, every tied-optimal predecessor state $(u, W)$ retains its exact full-matrix score while no non-optimal predecessor can exceed its full-matrix score to create a spurious tie. Thus the deterministic \texttt{GAP\_A > GAP\_B > MATCH} rule selects the identical predecessor at every step, producing byte-identical canonical local traceback (cells not lying on an optimal path need not retain unrestricted scores). When $R \le 0$ or $q_t \notin [1, \min(m, n)]$, the implementation falls back to unbanded local scans. $\square$
+
+\section{Peeled-Edge Difference-Encoded SIMD Range Safety}
+\label{app:peeled}
+
+Inside a banded strip, peeling row $y_0$ and column $c_0 + 1$ in exact 32-bit scalar eliminates out-of-band floor values from the interior boundary. Define $S = s_{\max} \ge 0$, $T = -s_{\min} \ge 0$, $P = -(g_o + g_e) \ge 0$, $E = -g_e$ ($0 \le E \le P$), $U = S + 2P$, $D' = U + \max(T, 2P)$, and lane floor $F \in \{-100, -16{,}000\}$. The runtime guard checks both the base condition ($K + S + P < |F|$) and the banded conditions $F - U \ge \text{INT}_{\min}$, $2U \le \text{INT}_{\max}$, and $F < -(D' + U)$, verifies that every adjacent peeled-boundary best-score difference $H(x, y) - H(x-1, y)$ and $H(x, y) - H(x, y-1)$ lies in $[-P, S + P]$, and confirms $\min H - (\text{width} + \text{height})\max(T, P) > \text{min}$ so no interior cell reaches the 32-bit sentinel floor.
+\begin{enumerate}
+  \item \textbf{Difference invariant ($v, u \in [-P, S + P]$):} At any interior cell $(x, y)$, opening a gap from $(x, y-1)$ or $(x-1, y)$ gives $u(x, y) = H(x, y) - H(x, y-1) \ge -P$ and $v(x, y) = H(x, y) - H(x-1, y) \ge -P$. Conversely, $M(x, y) = H(x-1, y-1) + S(a_x, b_y) \le (H(x, y-1) + P) + S$, $G_A(x, y) \le H(x, y-1) - E \le H(x, y-1)$, and any horizontal gap run reaching $G_B(x, y)$ from an interior start $(x', y)$ or peeled column $(c_0 + 1, y)$ pays $P + (x - x' - 1)E$ while row $y - 1$ admits a matching horizontal gap run costing at most the same, yielding $G_B(x, y) - H(x, y-1) \le S + P$ (and symmetrically $v(x, y) \le S + P$).
+  \item \textbf{State updates (\texttt{alignment\_diff.inc}):} Assuming $p_V \in [-P, S + P]$ and prior offsets $p_{OM}, p_{OA}, p_{OB} \in [F, 0]$:
+  \begin{itemize}
+    \item \texttt{cm = max(prof - pV, F)}: $\text{prof} - p_V \in [-T - S - P,\; S + P] \subseteq [-D',\; U] \subset (F, \text{INT}_{\max}]$, with no overflow and no floor clipping of real matches.
+    \item \texttt{ca = max(max(pOA - E, max(pOM, pOB) - P), F)}: every operand lies in $[F - P, 0] \subseteq [F - U, 0] \subseteq [\text{INT}_{\min}, 0]$, and since $\max(p_{OM}, p_{OA}, p_{OB}) = 0$, $ca \in [-P, 0]$.
+    \item Intra-lane \texttt{cb}: with \texttt{vx, vb} $\in [F, S + P]$, \texttt{vx - P} and \texttt{vb - E} lie in $[F - P, S + P] \subseteq [F - U, U]$, and subtracting \texttt{pV} $\in [-P, S + P]$ from \texttt{t} $\in [F, S + P]$ lies in $[F - (S + P), S + 2P] \subseteq [F - U, U] \subseteq [\text{INT}_{\min}, \text{INT}_{\max}]$.
+    \item Inter-lane prefix-scan carries and lazy-F: carries are accumulated in exact 64-bit absolute scores, converted relative to $H(y-1)$ of lane $l+1$'s first column, and clamped to $[F, U]$ (never truncating any real carry since $G_B - H(x, y-1) \le S + P \le U$). Each lazy-F step computes \texttt{max(vf - E, F) - pV} $\in [F - (S + P), U + P] \subseteq [F - U, 2U] \subseteq [\text{INT}_{\min}, \text{INT}_{\max}]$.
+    \item Next-row differences and offsets: \texttt{cV = (pV + h) - hleft} has intermediate sum \texttt{pV + h} $\in [-2P, 2(S + P)] \subseteq [-U, 2U] \subseteq [\text{INT}_{\min}, \text{INT}_{\max}]$ and final value $v(x, y) \in [-P, S + P]$; offsets \texttt{cm/ca/cb - h} lie in $[F - (S + P), 0] \subseteq [F - U, 0] \subseteq [\text{INT}_{\min}, 0]$ before clamping to $[F, 0]$.
+  \end{itemize}
+  \item \textbf{Traceback comparisons and floor-clipping safety:} \texttt{MATCH} compares prior offsets \texttt{dA == 0}, \texttt{dB == 0} (exact because optimal states have offset $0$); \texttt{GAP\_A} compares \texttt{ca} ($\ge -P$) against \texttt{pOA - E}, \texttt{pOB - P}, \texttt{pOM - P} $\in [F - U, 0]$; \texttt{GAP\_B} computes \texttt{bc = cb + pV} $\in [F - P, 2(S + P)] \subseteq [F - U, 2U]$ (at least $-2P$ for any real cell) and compares against \texttt{eA - P}, \texttt{eB - E}, \texttt{eM - P} $\in [F - U, U]$. Because $F < -(D' + U)$ and every real deciding transition has value $\ge -D'$ while one step can raise a floor-clipped value by at most $+U$, no floor-clipped state can ever reach $-D'$, alter any cell score, or create a spurious traceback tie.
+\end{enumerate}
+
+\section{Comparator Configuration and Complete Thread-Scaling Data}
+\label{app:comparators}
+
+All comparators were built cleanly on \texttt{pop-os} (\texttt{GCC 13.3.0}, \texttt{benchmarks/\allowbreak compare\_harness.sh}, \texttt{benchmarks/\allowbreak journal\_bench.sh}, \texttt{benchmarks/\allowbreak journal\_v130\_extra.sh}):
+\begin{itemize}
+  \item \texttt{ksw2} (\texttt{289609b}, 2023): \texttt{gcc -O3 -msse4.1}, \texttt{ksw\_extz2\_sse} (\texttt{zdrop=-1}, \texttt{flag=0}; unbanded \texttt{w=-1} and symmetric enclosing $w = b + |m - n|$).
+  \item \texttt{parasail} (\texttt{v2.6.2} / \texttt{600fb26}): \texttt{gcc -O3 -mavx2}, 32-bit \texttt{nw\_trace\_scan\_\allowbreak avx2\_256\_32} and \texttt{sw\_trace\_striped\_\allowbreak avx2\_256\_32} for DNA; 16-bit \texttt{nw\_trace\_scan\_\allowbreak avx2\_256\_16} and \texttt{nw\_trace\_striped\_\allowbreak avx2\_256\_16} (\texttt{open=11, extend=1}) for BLOSUM62 proteins.
+  \item \texttt{WFA2-lib} (\texttt{v2.3.5} / \texttt{cf3eb92}): \texttt{-O3 -march=native}, \texttt{wf\_heuristic\_none}, penalties \texttt{(0, 6, 8, 3)} mapped via $S = (m + n - s_{\text{wfa}})/2$.
+  \item \texttt{edlib} (\texttt{v1.2.7} / \texttt{ec2310e}): \texttt{g++ -O3}, \texttt{EDLIB\_MODE\_NW}, \texttt{EDLIB\_TASK\_DISTANCE}.
+  \item \texttt{SSW} (\texttt{a66636b}, 2026): \texttt{gcc -O3}, \texttt{ssw\_align} (\texttt{+2 / -2 / -2 / -1}).
+\end{itemize}
+
+\noindent\textbf{In-process protein medians (15~warm reps, ms):} TP53: \texttt{parasail scan} 0.064, \texttt{parasail striped} 0.410, \texttt{full 1T} 0.277, \texttt{-{}-linear 1T} 0.237; POLR2A: 1.155 / 8.860 / 2.803 / 3.774; BRCA1: 1.120 / 8.023 / 2.678 / 3.593; MTOR: 1.572 / 15.707 / 4.862 / 5.751; ATM: 2.981 / 22.790 / 6.887 / 8.014.
 
 \medskip
-\noindent\textbf{Competing interests:} Daniel Tillett is the founder and director of Nucleics Pty Ltd; Nucleics Align is released under the open-source BSD 3-Clause licence with no commercial restrictions or patents.
-
-\medskip
-\noindent\textbf{Declaration of AI-assisted technologies:} Large language models (Claude, Codex, and Gemini) were used during software optimisation, code auditing, testing, and manuscript drafting. All algorithms, benchmark measurements, test verification, and scientific claims were reviewed and verified by the author, who takes full responsibility for this work.
+\noindent\textbf{Complete thread scaling (seed~1, median of 3, wall ms [speedup vs 1T], 16T includes SMT):}\nopagebreak[4]
+\begin{itemize}
+  \item \textbf{20~kb 10\%:} \texttt{full} 92.4 ($1.00\times$) / 64.6 ($1.43\times$) / 50.6 ($1.83\times$) / 48.1 ($1.92\times$) / 49.4 ($1.87\times$); \texttt{-{}-linear} 78.8 ($1.00\times$) / 52.0 ($1.52\times$) / 47.2 ($1.67\times$) / 44.1 ($1.79\times$) / 44.5 ($1.77\times$).
+  \item \textbf{50~kb 10\%:} \texttt{full} 498.1 ($1.00\times$) / 289.7 ($1.72\times$) / 201.5 ($2.47\times$) / 179.4 ($2.78\times$) / 166.4 ($2.99\times$); \texttt{-{}-linear} 370.3 ($1.00\times$) / 218.3 ($1.70\times$) / 167.3 ($2.21\times$) / 134.1 ($2.76\times$) / 133.0 ($2.78\times$).
+  \item \textbf{50~kb unrelated:} \texttt{full} 642.1 ($1.00\times$) / 446.1 ($1.44\times$) / 366.8 ($1.75\times$) / 354.0 ($1.81\times$) / 368.7 ($1.74\times$); \texttt{-{}-linear} 579.7 ($1.00\times$) / 350.5 ($1.65\times$) / 237.5 ($2.44\times$) / 187.4 ($3.09\times$) / 185.4 ($3.13\times$).
+\end{itemize}
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}

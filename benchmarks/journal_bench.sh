@@ -198,6 +198,7 @@ ROOT, WORK, THREADS = sys.argv[1], sys.argv[2], sys.argv[3]
 NW = os.path.join(ROOT, "bin/needleman_wunsch")
 SW = os.path.join(ROOT, "bin/smith_waterman")
 PARASAIL = os.path.join(WORK, "bin/run_parasail_prot")
+PARASAIL_SCAN = os.path.join(WORK, "bin/run_parasail_scan")
 WFA2 = os.path.join(WORK, "bin/run_wfa2")
 WFA2_CIG = os.path.join(WORK, "bin/run_wfa2_cigar")
 KSW2_CIG = os.path.join(WORK, "bin/run_ksw2_cigar")
@@ -234,6 +235,8 @@ for name, f1, f2 in pairs:
     p1, p2 = os.path.join(PROT_DIR, f1), os.path.join(PROT_DIR, f2)
     sa, sb = read_seqs(p1)[0], read_seqs(p2)[0]
     med, lo, hi, cpu, rss, psc, _ = run_timed([PARASAIL, p1, p2], reps=3)
+    smed, slo, shi, scpu, srss, spsc, _ = run_timed([PARASAIL_SCAN, p1, p2], reps=3)
+    assert spsc == psc, f"Parasail scan/striped score mismatch {name}: {spsc} vs {psc}"
     # Re-score parasail CIGAR independently
     p_out = subprocess.check_output([PARASAIL, p1, p2, "--cigar"], text=True)
     cig = re.search(r"cigar:\s*(\S+)", p_out).group(1)
@@ -248,7 +251,7 @@ for name, f1, f2 in pairs:
         assert aa.replace("-", "") == sa and ab.replace("-", "") == sb
         rsc_n = rescore_aligned(aa, ab, b62_fn, -10, -1)
         assert rsc_n == psc, f"Nucleics {mode} rescore mismatch {name}: {rsc_n} vs {psc}"
-    print(f"  {name:26s}  parasail_1t={med:7.2f} ms [{lo:6.2f}-{hi:6.2f}]  rss={rss:6.1f} MiB  score={psc} (parasail/full/linear CIGAR+span verified)")
+    print(f"  {name:26s}  striped_1t={med:7.2f} ms [{lo:6.2f}-{hi:6.2f}]  rss={rss:6.1f} MiB  scan_1t={smed:6.2f} ms [{slo:5.2f}-{shi:5.2f}]  rss={srss:5.1f} MiB  score={psc} (parasail/full/linear CIGAR+span verified)")
 
 print("\n=== INDEPENDENT CROSS-TOOL DNA CIGAR/ALIGNMENT RE-SCORING (20 kb seed 1, +1/-2/-4/-1) ===")
 dna_fn = lambda x, y: 1 if x == y else -2
@@ -282,7 +285,7 @@ for div in ["1", "10", "rand"]:
     assert len(set(scores.values())) == 1, f"Cross-tool mismatch {div}: {scores}"
     print(f"  20 kb {div:4s}  ALL 5 TOOLS RE-SCORED & SPAN-VERIFIED: score={k_rsc} ({list(scores.keys())})")
 
-print("\n=== v1.3.0 SCALING TABLE 3 (5 kb - 1 Mb, 8 default threads, gen_pairs.py seed=11, score-asserted) ===")
+print("\n=== SCALING TABLE 3 (5 kb - 1 Mb, 8 default threads, gen_pairs.py seed=11, score-asserted) ===")
 SCALE_DIR = os.path.join(WORK, "scale")
 GEN = os.path.join(ROOT, "benchmarks/gen_pairs.py")
 

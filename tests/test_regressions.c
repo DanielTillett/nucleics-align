@@ -339,6 +339,74 @@ static void test_perf_audit_regressions(void)
     ASSERT(cc[half + 1] == neg);
     sub_table_free(&tab);
   }
+
+  // 5. --fastlocal subsequent hits must mask the cells of the actually returned first hit
+  //    (this 40-bp fixture produces a non-canonical --fastlocal first hit whose unmasked
+  //     cells are overlapped by a later hit if fast_canonical is erroneously left true)
+  {
+    const char *a = "CATTACACACGCCAGTGAGAACCGGACCTATACCAAACCG";
+    const char *b = "CTTTAGACGAGCTACAATCGGACCTATACCAAACCGACGT";
+    const size_t na = strlen(a), nb = strlen(b);
+
+    scoring_t sc;
+    scoring_init(&sc, 2, -2, -2, -1, false, false, false, false, false, true);
+    alignment_options_t o_fast, o_canon;
+    alignment_options_default(&o_fast);
+    o_fast.sw_rect_min_cells = 1;
+    o_fast.sw_fast_rect = true;
+    alignment_options_default(&o_canon);
+    o_canon.sw_rect_min_cells = 1;
+    o_canon.sw_fast_rect = false;
+
+    sw_aligner_t *swf = smith_waterman_new();
+    sw_aligner_t *swc = smith_waterman_new();
+    smith_waterman_set_compact(swf, true);
+    smith_waterman_set_min_score(swf, 1);
+    smith_waterman_set_options(swf, &o_fast);
+    smith_waterman_set_compact(swc, true);
+    smith_waterman_set_min_score(swc, 1);
+    smith_waterman_set_options(swc, &o_canon);
+
+    alignment_t *h1 = alignment_create(na + nb + 16);
+    alignment_t *hn = alignment_create(na + nb + 16);
+    alignment_t *hc = alignment_create(na + nb + 16);
+    smith_waterman_align2(a, b, na, nb, &sc, swf);
+    smith_waterman_align2(a, b, na, nb, &sc, swc);
+    ASSERT(smith_waterman_fetch(swf, h1) == 1 && h1->score > 0);
+    ASSERT(smith_waterman_fetch(swc, hc) == 1 && hc->score == h1->score);
+    // Confirm the fixture actually triggers a non-canonical --fastlocal path
+    ASSERT(strcmp(h1->result_a, hc->result_a) != 0 ||
+           strcmp(h1->result_b, hc->result_b) != 0);
+
+    // Record all cells (x, y) visited by the actually returned first hit h1
+    const size_t w = na + 1;
+    unsigned char *used = calloc((na + 1) * (nb + 1), 1);
+    ASSERT(used != NULL);
+    size_t x = h1->pos_a, y = h1->pos_b;
+    used[y * w + x] = 1;
+    for(size_t k = 0; k < h1->length; k++) {
+      if(h1->result_a[k] != '-') x++;
+      if(h1->result_b[k] != '-') y++;
+      used[y * w + x] = 1;
+    }
+
+    // Every subsequent hit must share zero cells with h1
+    size_t more = 0;
+    while(smith_waterman_fetch(swf, hn) == 1) {
+      more++;
+      x = hn->pos_a; y = hn->pos_b;
+      ASSERT(!used[y * w + x]);
+      for(size_t k = 0; k < hn->length; k++) {
+        if(hn->result_a[k] != '-') x++;
+        if(hn->result_b[k] != '-') y++;
+        ASSERT(!used[y * w + x]);
+      }
+    }
+    ASSERT(more > 0);
+    free(used);
+    alignment_free(h1); alignment_free(hn); alignment_free(hc);
+    smith_waterman_free(swf); smith_waterman_free(swc);
+  }
 }
 
 void test_regressions(void)

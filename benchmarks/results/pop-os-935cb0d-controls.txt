@@ -1,0 +1,20 @@
+# Supplementary pop-os comparator controls (AMD Ryzen 7 5700G, Pop!_OS 24.04, GCC 13.3.0)
+# Companion to benchmarks/results/pop-os-935cb0d.txt, -journal.txt, -extra.txt
+# parasail: v2.6.2 (600fb261), ksw2: 289609bd
+
+=== PARASAIL SCAN & STRIPED CLI (5 REAL PROTEINS, MEDIAN OF 3) ===
+  Human/Mouse TP53            scan_1t=  1.97 ms [ 1.86- 3.02]  rss=  1.8 MiB  |  striped_1t=  2.13 ms [ 2.03- 2.19]  rss=  1.8 MiB  score=1540
+  Human POLR2A/Yeast Rpo21    scan_1t=  6.07 ms [ 6.03- 6.11]  rss=  8.3 MiB  |  striped_1t= 13.90 ms [13.88-14.21]  rss=  8.1 MiB  score=4630
+  Human/Mouse BRCA1           scan_1t=  5.87 ms [ 5.82- 6.16]  rss=  8.2 MiB  |  striped_1t= 12.97 ms [12.70-13.53]  rss=  8.1 MiB  score=4827
+  Human/Mouse MTOR            scan_1t=  9.86 ms [ 9.37-10.05]  rss= 14.1 MiB  |  striped_1t= 25.12 ms [23.67-26.34]  rss= 14.0 MiB  score=13042
+  Human/Mouse ATM             scan_1t= 13.18 ms [13.15-13.74]  rss= 19.6 MiB  |  striped_1t= 33.99 ms [32.74-34.29]  rss= 19.5 MiB  score=13333
+
+=== BANDED KSW2 WITH ENCLOSING w = b + |m - n| (20 kb & 50 kb 1%, 5 SEEDS) ===
+-- Banded ksw2 20 kb 1% --
+  certified_bands=[346, 364, 353, 363, 334]
+  enclosing_ksw2_w=[359, 374, 361, 375, 338]
+  ksw2_banded_1t       wall=   16.36 ms [  15.64-  16.65]  cpu=    0.0 ms  rss=   16.6 MiB  scores=[18934, 18888, 18933, 18885, 18994]
+-- Banded ksw2 50 kb 1% --
+  certified_bands=[829, 879, 926, 876, 843]
+  enclosing_ksw2_w=[834, 884, 935, 891, 864]
+  ksw2_banded_1t       wall=   84.57 ms [  79.34-  87.04]  cpu=   70.0 ms  rss=   89.7 MiB  scores=[47508, 47357, 47211, 47340, 47450]
