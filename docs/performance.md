@@ -56,9 +56,9 @@ flowchart TD
   <img src="figures/dp-banding-strips.svg" width="760" alt="Full DP matrix vs exact banding in strips vs linear space Hirschberg vs wavefront alignment">
 </p>
 
-## Benchmarks on Linux (`pop-os`, AMD Ryzen 7 5700G, v1.3.0)
+## Benchmarks on Linux (`pop-os`, AMD Ryzen 7 5700G, `935cb0d`)
 
-Measured on an 8-core / 16-thread desktop (AMD Ryzen 7 5700G, 62 GiB RAM, Pop!_OS 24.04 Linux, GCC 13.3.0, default `make` build at `-O3`, default 8 threads, default DNA scoring `+1 / -2 / -4 / -1`, Nucleics Align v1.3.0 commit `2529b86`, archived in [`benchmarks/results/pop-os-v1.3.0-journal.txt`](../benchmarks/results/pop-os-v1.3.0-journal.txt)). Standard pairs (`5 kb – 50 kb`) are min wall / median RSS of 3 runs; large pairs (`100 kb – 1 Mb`) are 1 run each, timed with millisecond precision (`time.perf_counter()` + GNU `time -v` in binary MiB). **Bold** marks the fastest global mode returning a full alignment (excluding `--scoreonly` and `local --maxhits 1`).
+Measured on an 8-core / 16-thread desktop (AMD Ryzen 7 5700G, 62 GiB RAM, Pop!_OS 24.04 Linux, GCC 13.3.0, default `make` build at `-O3`, default 8 threads, default DNA scoring `+1 / -2 / -4 / -1`, commit `935cb0d`, archived in [`benchmarks/results/pop-os-935cb0d-journal.txt`](../benchmarks/results/pop-os-935cb0d-journal.txt)). Standard pairs (`5 kb – 50 kb`) are min wall / median RSS of 3 runs; large pairs (`100 kb – 1 Mb`) are 1 run each, timed with millisecond precision (`time.perf_counter()` + GNU `time -v` in binary MiB). **Bold** marks the fastest global mode returning a full alignment (excluding `--scoreonly` and `local --maxhits 1`).
 
 <p align="center">
   <img src="figures/perf-pop-os.svg" width="760" alt="Global alignment wall time on pop-os (Ryzen 7 5700G) from 5 kb to 1 Mb">
@@ -68,33 +68,33 @@ Measured on an 8-core / 16-thread desktop (AMD Ryzen 7 5700G, 62 GiB RAM, Pop!_O
 
 | Length | Div | `full` (wall / MiB) | `--wfa` (wall / MiB) | `--linear` (wall / MiB) | `--scoreonly` (wall / MiB) | `local --maxhits 1` (wall / MiB) |
 |---|---|---:|---:|---:|---:|---:|
-| 5 kb | 1% | 6.3 ms / 4 MiB | **2.8 ms** / 2 MiB | 7.1 ms / 2 MiB | 3.1 ms / 2 MiB | 23.5 ms / 30 MiB |
-| 5 kb | 10% | 14.1 ms / 27 MiB | 23.2 ms / 27 MiB | **11.1 ms** / 3 MiB | 4.8 ms / 3 MiB | 21.6 ms / 31 MiB |
-| 5 kb | rand | **12.4 ms** / 27 MiB | 21.0 ms / 27 MiB | 13.4 ms / 3 MiB | 4.9 ms / 2 MiB | 30.5 ms / 31 MiB |
-| 20 kb | 1% | 25.6 ms / 16 MiB | **9.5 ms** / 3 MiB | 30.1 ms / 3 MiB | 8.7 ms / 3 MiB | 144.6 ms / 24 MiB |
-| 20 kb | 10% | 71.0 ms / 387 MiB | 100.3 ms / 387 MiB | **70.1 ms** / 4 MiB | 15.6 ms / 4 MiB | 124.9 ms / 24 MiB |
-| 20 kb | rand | **70.3 ms** / 387 MiB | 102.0 ms / 387 MiB | 76.4 ms / 4 MiB | 20.1 ms / 4 MiB | 153.0 ms / 24 MiB |
-| 50 kb | 1% | 125.8 ms / 83 MiB | **39.4 ms** / 3 MiB | 105.4 ms / 4 MiB | 33.5 ms / 4 MiB | 618.8 ms / 87 MiB |
-| 50 kb | 10% | 420.4 ms / 2,397 MiB | 498.1 ms / 2,397 MiB | **226.2 ms** / 7 MiB | 63.2 ms / 6 MiB | 550.1 ms / 86 MiB |
-| 50 kb | rand | 402.1 ms / 2,395 MiB | 474.8 ms / 2,395 MiB | **277.9 ms** / 7 MiB | 96.8 ms / 6 MiB | 702.3 ms / 86 MiB |
+| 5 kb | 1% | 5.1 ms / 3 MiB | **3.0 ms** / 2 MiB | 7.3 ms / 3 MiB | 2.3 ms / 2 MiB | 5.4 ms / 3 MiB |
+| 5 kb | 10% | 12.0 ms / 9 MiB | 20.7 ms / 9 MiB | **9.9 ms** / 3 MiB | 5.4 ms / 3 MiB | 22.6 ms / 31 MiB |
+| 5 kb | rand | 15.9 ms / 25 MiB | 23.1 ms / 25 MiB | **11.7 ms** / 3 MiB | 5.5 ms / 3 MiB | 32.7 ms / 31 MiB |
+| 20 kb | 1% | 25.7 ms / 8 MiB | **10.0 ms** / 3 MiB | 30.7 ms / 4 MiB | 5.2 ms / 3 MiB | 33.5 ms / 4 MiB |
+| 20 kb | 10% | 52.8 ms / 96 MiB | 86.5 ms / 96 MiB | **44.1 ms** / 4 MiB | 14.6 ms / 4 MiB | 128.0 ms / 23 MiB |
+| 20 kb | rand | 73.7 ms / 387 MiB | 106.5 ms / 387 MiB | **56.5 ms** / 4 MiB | 21.3 ms / 4 MiB | 180.7 ms / 23 MiB |
+| 50 kb | 1% | 65.8 ms / 23 MiB | **42.7 ms** / 3 MiB | 86.9 ms / 5 MiB | 29.0 ms / 5 MiB | 86.5 ms / 8 MiB |
+| 50 kb | 10% | 202.6 ms / 559 MiB | 273.6 ms / 559 MiB | **142.8 ms** / 6 MiB | 45.5 ms / 6 MiB | 694.5 ms / 83 MiB |
+| 50 kb | rand | 397.5 ms / 2,403 MiB | 464.7 ms / 2,403 MiB | **204.2 ms** / 6 MiB | 85.8 ms / 7 MiB | 917.9 ms / 82 MiB |
 
 ### Large lengths (100 kb – 1 Mb, 1 run)
 
 | Length | Div | `full` (wall / MiB) | `--wfa` (wall / MiB) | `--linear` (wall / MiB) | `--scoreonly` (wall / MiB) |
 |---|---|---:|---:|---:|---:|
-| 100 kb | 0.1% | 70.9 ms / 38 MiB | **9.9 ms** / 3 MiB | 211.8 ms / 7 MiB | 39.1 ms / 6 MiB |
-| 100 kb | 1% | 476.7 ms / 308 MiB | **136.1 ms** / 4 MiB | 304.8 ms / 6 MiB | 108.3 ms / 6 MiB |
-| 100 kb | 5% | **453.8 ms** / 1,474 MiB | 627.6 ms / 1,474 MiB | 482.0 ms / 9 MiB | 143.2 ms / 8 MiB |
-| 300 kb | 0.1% | 374.1 ms / 282 MiB | **24.1 ms** / 5 MiB | 545.5 ms / 15 MiB | 126.3 ms / 15 MiB |
-| 300 kb | 1% | **969.8 ms** / 2,693 MiB | 1,418.0 ms / 2,693 MiB | 1,170.1 ms / 16 MiB | 276.7 ms / 16 MiB |
-| 300 kb | 5% | 3,562.8 ms / 206 MiB *(strips)* | 4,033.3 ms / 206 MiB | **2,870.9 ms** / 22 MiB | 1,073.0 ms / 20 MiB |
-| 1 Mb | 0.1% | 4,041.0 ms / 3,125 MiB | **160.7 ms** / 11 MiB | 3,183.5 ms / 46 MiB | 1,072.8 ms / 44 MiB |
-| 1 Mb | 1% | 9,349.3 ms / 342 MiB *(strips)* | 10,220.5 ms / 342 MiB | **7,293.5 ms** / 50 MiB | 2,658.4 ms / 47 MiB |
-| 1 Mb | 5% | *(not run)* | *(not run)* | **95,338.5 ms** / 110 MiB | 58,836.2 ms / 94 MiB |
+| 100 kb | 0.1% | 60.0 ms / 14 MiB | **7.8 ms** / 3 MiB | 148.3 ms / 6 MiB | 5.6 ms / 4 MiB |
+| 100 kb | 1% | 161.5 ms / 82 MiB | **138.4 ms** / 4 MiB | 206.8 ms / 7 MiB | 69.4 ms / 7 MiB |
+| 100 kb | 5% | 415.3 ms / 1,141 MiB | 569.6 ms / 1,141 MiB | **286.9 ms** / 8 MiB | 89.5 ms / 8 MiB |
+| 300 kb | 0.1% | 222.3 ms / 35 MiB | **24.7 ms** / 5 MiB | 472.2 ms / 13 MiB | 13.5 ms / 7 MiB |
+| 300 kb | 1% | **648.2 ms** / 728 MiB | 1,038.5 ms / 728 MiB | 744.6 ms / 16 MiB | 192.6 ms / 15 MiB |
+| 300 kb | 5% | 1,951.4 ms / 116 MiB *(strips)* | 2,353.4 ms / 118 MiB | **1,490.3 ms** / 20 MiB | 536.9 ms / 20 MiB |
+| 1 Mb | 0.1% | 1,742.3 ms / 234 MiB | **174.2 ms** / 11 MiB | 2,169.6 ms / 46 MiB | 534.2 ms / 44 MiB |
+| 1 Mb | 1% | **3,062.0 ms** / 296 MiB *(strips)* | 3,814.6 ms / 297 MiB | 3,964.7 ms / 50 MiB | 1,230.0 ms / 47 MiB |
+| 1 Mb | 5% | *(not run)* | *(not run)* | **48,091.8 ms** / 96 MiB | 33,522.8 ms / 91 MiB |
 
-With v1.3.0 BiWFA (wavefront trimming, reusable null fronts, and 32-byte AVX2 match extension), `--wfa` aligns **1 Mb at 0.1% divergence in 160.7 ms and 11 MiB** (25.1x faster and 284x smaller than `full`, 19.8x faster than `--linear`, and 6.7x faster than `--scoreonly` while returning the full alignment), and **100 kb at 1% divergence in 136.1 ms and 4 MiB** (3.5x faster and 77x smaller than `full`). At 300 kb 1% and 1 Mb 1%, `--wfa` hits its default work budget (`min(2^28, 256 * (len_a + len_b))`, adjustable via `--wfabudget <N>`) and falls back to the matrix aligner.
+With BiWFA (wavefront trimming, reusable null fronts, and 32-byte AVX2 match extension), `--wfa` aligns **1 Mb at 0.1% divergence in 174.2 ms and 11 MiB** (10.0x faster and 21x smaller than `full`, 12.5x faster than `--linear`), and **100 kb at 1% divergence in 138.4 ms and 4 MiB**. At 300 kb 1% and 1 Mb 1%, `--wfa` hits its default work budget (`min(2^28, 256 * (len_a + len_b))`, adjustable via `--wfabudget <N>`) and falls back to the matrix aligner.
 
-For longer or more divergent pairs, `full` and `--linear` trade the lead (`full` is faster at 100 kb 5% and 300 kb 1%; `--linear` is faster at 50 kb 10%/rand, 300 kb 5%, and 1 Mb 1%), while `--linear` keeps peak RAM at **46–110 MiB** even at 1 Mb and 5% divergence. At 1 Mb and 1%, `full` automatically switches to strip-kept bands, dropping peak RAM to **342 MiB** while keeping fixed tie-breaking.
+For longer or more divergent pairs, `full` and `--linear` trade the lead (`full` leads at 300 kb 1% and 1 Mb 1% — where both `full` at 3.06 s and `--linear` at 3.96 s beat single-threaded `WFA2 BiWFA` at 4.29 s — while `--linear` leads at 5–50 kb 10%/rand, 100 kb 5%, and 300 kb 5% and keeps peak RAM at **46–96 MiB** even at 1 Mb and 5% divergence). At 1 Mb and 1%, `full` automatically switches to strip-kept bands, dropping peak RAM to **296 MiB** while keeping fixed tie-breaking.
 
 ## Other workloads (protein, batching, 1 Mb strips)
 
@@ -115,14 +115,14 @@ Measured on an AMD Ryzen AI Max+ 395 (16 cores / 32 threads, WSL2, gcc 15.2 `-O3
 | Tool | 1% | 10% | Unrelated | Peak memory |
 |---|---|---|---|---|
 | seq-align (original) | 9.55 s | 9.75 s | 10.56 s | 4.6 GB |
-| Nucleics Align, full matrix | 0.01 s | 0.06 s (0.57 s) | 0.06 s (0.58 s) | 11 – 386 MB |
-| Nucleics Align `--linear` | 0.02 s | 0.04 s (0.07 s) | 0.04 s (0.12 s) | 2 MB |
+| Nucleics Align, full matrix | 0.02 s | 0.05 s (0.08 s) | 0.06 s (0.19 s) | 8 – 391 MiB |
+| Nucleics Align `--linear` | 0.03 s | 0.04 s (0.04 s) | 0.05 s (0.09 s) | 3 MiB |
 | parasail 2.6.2 | 1.17 s | 1.28 s | 0.76 s | 1.5 GB |
 | ksw2 | 0.33 s | 0.35 s | 0.34 s | 524 MB |
 | WFA2 2.3.5 | 0.01 s | 0.90 s | 23.3 s | 23 MB – 16.9 GB |
 | WFA2 BiWFA | 0.01 s | 0.54 s | 10.3 s | 8 – 24 MB |
 
-Even restricted to a single thread (`--threads 1`), Nucleics Align takes **0.11 s** on the 20 kb 10% pair and **0.19 s** on the unrelated pair (against ksw2's 0.35 s and 0.34 s).
+Even restricted to a single thread (`--threads 1`), Nucleics Align takes **0.07 s** on the 20 kb 10% pair and **0.10 s** on the unrelated pair (against ksw2's 0.35 s and 0.34 s).
 
 ### Global alignment, 50 kb
 
@@ -130,8 +130,8 @@ Original `seq-align` would need ~30 GB here, so it was not run.
 
 | Tool | 1% | 10% | Unrelated | Peak memory |
 |---|---|---|---|---|
-| Nucleics Align, full matrix | 0.06 s | 0.14 s (0.97 s) | 0.29 s (4.4 s) | 54 MB – 2.4 GB |
-| Nucleics Align `--linear` | 0.07 s (0.09 s) | 0.17 s (0.46 s) | 0.18 s (1.0 s) | 3 – 6 MB |
+| Nucleics Align, full matrix | 0.05 s | 0.15 s (0.58 s) | 0.24 s (1.46 s) | 22 MiB – 2.4 GiB |
+| Nucleics Align `--linear` | 0.08 s | 0.13 s (0.21 s) | 0.19 s (0.71 s) | 5 – 6 MiB |
 | parasail 2.6.2 | 10.1 s | 8.74 s | 5.25 s | 9.5 GB |
 | ksw2 | 1.77 s | 1.78 s | 1.71 s | 2.8 GB |
 | WFA2 2.3.5 | 0.07 s | 5.23 s | OOM (28 GB) | 87 MB – 6.2 GB |
@@ -141,7 +141,7 @@ Original `seq-align` would need ~30 GB here, so it was not run.
 
 | Tool | 20 kb 1% | 20 kb 10% | 20 kb rand | 50 kb 1% | 50 kb 10% | 50 kb rand |
 |---|---|---|---|---|---|---|
-| Nucleics Align `--scoreonly` | <0.01 s | 0.01 s (0.03 s) | 0.01 s (0.07 s) | 0.02 s (0.03 s) | 0.03 s (0.25 s) | 0.06 s (0.67 s) |
+| Nucleics Align `--scoreonly` | <0.01 s | 0.01 s | 0.02 s (0.07 s) | 0.03 s | 0.03 s (0.08 s) | 0.06 s (0.49 s) |
 | parasail | 0.18 s | 0.17 s | 0.07 s | 1.14 s | 1.00 s | 0.45 s |
 | ksw2 | 0.10 s | 0.10 s | 0.10 s | 0.63 s | 0.62 s | 0.61 s |
 | WFA2 | <0.01 s | 0.46 s | 8.47 s | 0.03 s | 2.74 s | 49.5 s |
@@ -151,7 +151,7 @@ Original `seq-align` would need ~30 GB here, so it was not run.
 | Tool | 1% | 10% | Unrelated | Peak memory |
 |---|---|---|---|---|
 | seq-align (original) | 71.1 s | 61.2 s | 34.5 s | 6.3 – 8.5 GB |
-| Nucleics Align | 0.11 s (0.52 s) | 0.12 s (0.56 s) | 0.01 s (0.11 s) | 3 – 21 MB |
+| Nucleics Align | 0.04 s | 0.09 s (0.28 s) | 0.02 s (0.09 s) | 4 – 22 MiB |
 | parasail | 0.90 s | 0.83 s | 0.72 s | 1.5 GB |
 | SSW 1.2.5 | 0.27 s | 0.22 s | 0.03 s | 7 MB |
 

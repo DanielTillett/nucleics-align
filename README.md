@@ -49,8 +49,8 @@ Here is the checklist I use myself:
 | What you have | Command | Why |
 |---|---|---|
 | Everyday global alignment | `./bin/needleman_wunsch --printscores seqA seqB` | Exact, banded, multi-threaded, fixed tie-breaking |
-| Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | $O(s)$-space BiWFA with 32-byte AVX2 match extension (160.7 ms / 11 MiB at 1 Mb 0.1%); raise its diagonal-update cap with `--wfabudget <n>` for longer 1% pairs |
-| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–110 MiB even at 1 Mb and 5% divergence; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
+| Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | $O(s)$-space BiWFA with 32-byte AVX2 match extension (174.2 ms / 11 MiB at 1 Mb 0.1%); raise its diagonal-update cap with `--wfabudget <n>` for longer 1% pairs |
+| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–96 MiB even at 1 Mb and 5% divergence; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
 | Mixed batch of short and long pairs | `./bin/needleman_wunsch --linearabove 100000 --printscores --file pairs.fa` | Exact matrices for short pairs, linear memory for long ones |
 | Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorized/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
 | Best local hit | `./bin/smith_waterman --maxhits 1 --file pairs.fa.gz` | Certified exact banded Smith-Waterman on similar large pairs and $O(n)$-memory rectangle scans otherwise; skips indexing sub-optimal hits (add opt-in `--fastlocal` for ~4 MiB verified BiWFA/linear reconstruction) |
@@ -108,14 +108,14 @@ Compared against other exact aligners on 20 kb simulated DNA (AMD Ryzen AI Max+ 
 | Tool | 1% divergence | 10% divergence | Unrelated | Peak memory |
 |---|---|---|---|---|
 | seq-align (original) | 9.55 s | 9.75 s | 10.56 s | 4.6 GB |
-| **Nucleics Align (default)** | **0.01 s** | 0.06 s | 0.06 s | 11 – 386 MB |
-| **Nucleics Align `--linear`** | 0.02 s | **0.04 s** | **0.04 s** | **2 MB** |
+| **Nucleics Align (default)** | **0.02 s** | 0.05 s | 0.06 s | 8 – 391 MiB |
+| **Nucleics Align `--linear`** | 0.03 s | **0.04 s** | **0.05 s** | **3 MiB** |
 | parasail | 1.17 s | 1.28 s | 0.76 s | 1.5 GB |
 | ksw2 | 0.33 s | 0.35 s | 0.34 s | 524 MB |
 | WFA2 | 0.01 s | 0.90 s | 23.3 s | 23 MB – 16.9 GB |
 | WFA2 BiWFA | 0.01 s | 0.54 s | 10.3 s | 8 – 24 MB |
 
-Nucleics Align used up to 16 threads while the other tools ran on one; even on a single thread (`--threads 1`), Nucleics Align takes 0.11–0.19 s against ksw2's 0.34–0.35 s. See [docs/performance.md](docs/performance.md) for the full tables (up to 1 Mb) and how each optimisation works.
+Nucleics Align used up to 16 threads while the other tools ran on one; even on a single thread (`--threads 1`), Nucleics Align takes 0.07–0.10 s against ksw2's 0.34–0.35 s. See [docs/performance.md](docs/performance.md) for the full tables (up to 1 Mb) and how each optimisation works.
 
 ## Python
 

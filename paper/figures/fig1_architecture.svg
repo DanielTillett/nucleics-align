@@ -55,7 +55,7 @@
   <rect x="352" y="136" width="168" height="72" rx="6" fill="#ffffff"/>
   <rect x="352" y="136" width="168" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.4"/>
   <text x="436.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
-  <text x="436.0" y="170" class="sub" text-anchor="middle">certified band, else full matrix</text>
+  <text x="436.0" y="170" class="sub" text-anchor="middle">peeled-edge 8/16-bit diff</text>
   <text x="436.0" y="182" class="sub" text-anchor="middle">1 byte/cell; strips pruned</text>
   <rect x="352" y="240" width="168" height="72" rx="6" fill="#ffffff"/>
   <rect x="352" y="240" width="168" height="72" rx="6" fill="#f4f4f4" stroke="#1a1a1a" stroke-width="1.0"/>
@@ -73,7 +73,7 @@
   <rect x="160" y="440" width="69.4" height="13" rx="2" fill="#ffffff" stroke="#1a1a1a" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="449.5" class="tag">--scoreonly</text>
   <text x="232.0" y="470" class="name" text-anchor="middle">Score only</text>
-  <text x="232.0" y="484" class="sub" text-anchor="middle">banded Myers bit-vector</text>
+  <text x="232.0" y="484" class="sub" text-anchor="middle">banded Myers or WFA score</text>
   <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff"/>
   <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
   <text x="628.0" y="156" class="name" text-anchor="middle">Optimal result</text>

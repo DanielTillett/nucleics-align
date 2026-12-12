@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate the SVG figures for the Nucleics Align manuscript from the
-archived pop-os v1.3.0 benchmark measurements (no external dependencies).
+archived pop-os (commit 935cb0d) benchmark measurements (no external dependencies).
 
 Journal style: white ground, Helvetica/Arial (no web fonts, so the PDFs embed
 cleanly), the Okabe-Ito colour-blind-safe palette, and a 760-unit width so a
@@ -150,10 +150,10 @@ def make_fig1():
 
     node(152, 32, 160, 72, "Bidirectional WFA", ["O(s) memory, work budget"], tag="--wfa", optional=True)
     node(152, 136, 160, 72, "Band certificate", ["WFA probe or 12-mer estimate", "strict bound S_out(b) < L"], focal=True)
-    node(352, 136, 168, 72, "Striped compact fill", ["certified band, else full matrix", "1 byte/cell; strips pruned"], focal=True)
+    node(352, 136, 168, 72, "Striped compact fill", ["peeled-edge 8/16-bit diff", "1 byte/cell; strips pruned"], focal=True)
     node(352, 240, 168, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
     node(152, 336, 160, 72, "Linear space", ["Hirschberg / Myers-Miller"], tag="--linear")
-    node(152, 432, 160, 72, "Score only", ["banded Myers bit-vector"], tag="--scoreonly")
+    node(152, 432, 160, 72, "Score only", ["banded Myers or WFA score"], tag="--scoreonly")
     node(552, 136, 152, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
 
     write("fig1_architecture.svg", s)
@@ -173,15 +173,15 @@ def make_fig2():
     # ---- Panel a
     s.append('  <text x="8" y="20" class="panel">a</text>')
     rows = [
-        ("1  Scalar 3-matrix (1t)",   (2728.8, 2719.0, 2736.5), (2828.5, 2819.4, 2854.0), "4,580", "4,580", False),
-        ("2  Compact + 32-bit SIMD",  ( 443.4,  440.2,  459.3), ( 453.1,  428.3,  460.0), "386", "386", False),
-        ("3  + 8-bit diff. lanes",    ( 298.8,  295.7,  299.2), ( 296.9,  295.2,  299.1), "385", "385", False),
-        ("4  + Band (12-mer)",        (  22.1,   20.1,   23.1), ( 302.8,  302.4,  304.1), "17", "385", False),
-        ("5  + Band (WFA probe)",     (  24.3,   22.4,   25.3), ( 303.4,  301.5,  305.6), "18", "386", False),
-        ("6  + 8 threads",            (  24.2,   22.1,   24.9), (  78.9,   76.1,   86.2), "18", "387", False),
-        ("7  --linear (1t)",          (  39.6,   38.4,   40.5), ( 160.9,  142.3,  169.2), "2.8", "3.2", False),
-        ("8  --linear (8t)",          (  28.6,   27.9,   29.5), (  65.9,   64.1,   67.9), "3.2", "3.6", False),
-        ("9  --wfa BiWFA (1t)",       (   7.8,    7.1,    8.8), ( 332.6,  330.9,  338.8), "2.9", "386†", True),
+        ("1  Scalar 3-matrix (1t)",   (2901.3, 2893.8, 2906.2), (2990.1, 2982.4, 3009.6), "4,580", "4,580", False),
+        ("2  Compact + 32-bit SIMD",  ( 453.9,  452.6,  460.1), ( 439.1,  437.2,  448.3), "386", "386", False),
+        ("3  + 8-bit diff. lanes",    ( 130.9,  127.7,  139.2), ( 129.3,  126.9,  132.0), "385", "385", False),
+        ("4  + Band (12-mer)",        (  21.6,   20.0,   22.8), (  88.9,   85.6,   92.7), "7.9", "94", False),
+        ("5  + Band (WFA probe)",     (  23.3,   22.2,   23.9), (  88.4,   86.7,   92.7), "8.2", "94", False),
+        ("6  + 8 threads",            (  22.8,   22.3,   23.8), (  50.2,   49.1,   56.6), "8.3", "94", False),
+        ("7  --linear (1t)",          (  36.2,   35.2,   37.6), (  75.0,   73.4,   76.5), "3.1", "3.4", False),
+        ("8  --linear (8t)",          (  28.8,   28.3,   30.1), (  44.2,   42.4,   45.1), "3.6", "3.8", False),
+        ("9  --wfa BiWFA (1t)",       (   8.6,    7.5,    9.6), ( 120.5,  118.1,  128.8), "2.9", "94†", True),
     ]
     ax0, ax1, ay0 = 140, 300, 48
     pitch = 32
@@ -250,17 +250,17 @@ def make_fig2():
 
     # (wall ms, RSS MiB, colour, shape, filled (1 thread), label, anchor, dx, dy)
     pts = [
-        (38.7,   3.4,    BLUE,   "circle", True,  "--wfa 1%",          "start",   7,  4),
-        (158.5,  4.1,    SKY,    "circle", True,  "--linear 1%",       "end",    -7, -6),
-        (835.4,  4.9,    SKY,    "square", True,  "--linear 10%",      "end",    -2, 14),
-        (224.0,  6.4,    SKY,    "square", False, "--linear 10%, 8t",  "start",   7, -5),
-        (18.6,   5.5,    ORANGE, "circle", True,  "BiWFA 1%",          "start",   7, -6),
-        (860.5,  18.6,   ORANGE, "square", True,  "BiWFA 10%",         "end",    -7,  4),
-        (68.6,   121.0,  VERMILLION, "circle", True, "WFA2 high 1%",   "start",   7,  4),
-        (5069.8, 9225.4, VERMILLION, "square", True, "WFA2 high 10%",  "end",    -7,  4),
-        (2370.2, 2762.0, MUTED,  "circle", True,  "",                  "start",   0,  0),
-        (2357.9, 2759.9, MUTED,  "square", True,  "ksw2 1%, 10%",      "end",    -9, -6),
-        (429.8,  2393.3, BLUE,   "square", False, "full 10%, 8t",      "end",    -7,  4),
+        (41.8,   3.2,    BLUE,   "circle", True,  "--wfa 1%",          "start",   7,  4),
+        (116.8,  4.3,    SKY,    "circle", True,  "--linear 1%",       "start",   7, 11),
+        (378.3,  4.7,    SKY,    "square", True,  "--linear 10%",      "start",   7,  4),
+        (143.1,  5.6,    SKY,    "square", False, "--linear 10%, 8t",  "start",   7, -6),
+        (19.6,   5.4,    ORANGE, "circle", True,  "BiWFA 1%",          "start",   7, -6),
+        (894.0,  18.5,   ORANGE, "square", True,  "BiWFA 10%",         "end",    -7,  4),
+        (75.5,   120.9,  VERMILLION, "circle", True, "WFA2 high 1%",   "start",   7,  4),
+        (5573.6, 9224.9, VERMILLION, "square", True, "WFA2 high 10%",  "end",    -7,  4),
+        (2540.0, 2761.9, MUTED,  "circle", True,  "",                  "start",   0,  0),
+        (2537.5, 2759.1, MUTED,  "square", True,  "ksw2 1%, 10%",      "end",    -9, -6),
+        (199.7,  558.7,  BLUE,   "square", False, "full 10%, 8t",      "start",   7,  4),
     ]
     for vm, vr, col, shape, filled, lbl, anchor, dx, dy in pts:
         x, y = px(vm), py(vr)
@@ -332,12 +332,12 @@ def make_fig3():
 
     series = [
         # label, colour, dash, points, label y nudge (px)
-        ("full 1%, 8t",        BLUE,   "",    [(5, 6.3), (20, 25.6), (50, 125.8), (100, 476.7), (300, 969.8), (1000, 9349.3)], -5),
-        ("--linear 1%, 8t",    SKY,    "",    [(5, 7.1), (20, 30.1), (50, 105.4), (100, 304.8), (300, 1170.1), (1000, 7293.5)], 6),
-        ("BiWFA 1%",           ORANGE, "",    [(100, 57.9), (300, 390.8), (1000, 4009.6)], 0),
-        ("--wfa 0.1%",         GREEN,  "5,3", [(100, 9.9), (300, 24.1), (1000, 160.7)], 0),
-        ("BiWFA 0.1%",         ORANGE, "5,3", [(100, 6.9), (300, 12.1), (1000, 76.1)], 0),
-        ("--wfa 1%",           GREEN,  "",    [(5, 2.8), (20, 9.5), (50, 39.4), (100, 136.1)], 0),
+        ("BiWFA 1%",           ORANGE, "",    [(100, 58.4), (300, 411.8), (1000, 4286.5)], -7),
+        ("--linear 1%, 8t",    SKY,    "",    [(5, 7.3), (20, 30.7), (50, 86.9), (100, 206.8), (300, 744.6), (1000, 3964.7)], 4),
+        ("full 1%, 8t",        BLUE,   "",    [(5, 5.1), (20, 25.7), (50, 65.8), (100, 161.5), (300, 648.2), (1000, 3062.0)], 8),
+        ("--wfa 0.1%",         GREEN,  "5,3", [(100, 7.8), (300, 24.7), (1000, 174.2)], 0),
+        ("BiWFA 0.1%",         ORANGE, "5,3", [(100, 5.4), (300, 13.1), (1000, 79.0)], 0),
+        ("--wfa 1%",           GREEN,  "",    [(5, 3.0), (20, 10.0), (50, 42.7), (100, 138.4)], 0),
     ]
     for lbl, col, dash, pts, nudge in series:
         d = " ".join(f"{'M' if i == 0 else 'L'} {px(x):.1f} {py(y):.1f}" for i, (x, y) in enumerate(pts))
@@ -358,19 +358,19 @@ def make_fig3():
     bx0, bx1, by0 = 548, 744, 40
     pitch = 52
     prots = [
-        ("TP53",   "393 / 390 aa",     (2.0, 2.1, 2.0, 2.1)),
-        ("POLR2A", "1,970 / 1,733 aa", (6.2, 6.0, 5.9, 5.9)),
-        ("BRCA1",  "1,863 / 1,812 aa", (6.9, 6.2, 5.8, 5.9)),
-        ("MTOR",   "2,549 / 2,549 aa", (9.9, 9.5, 8.3, 6.5)),
-        ("ATM",    "3,056 / 3,066 aa", (13.1, 12.4, 10.4, 8.1)),
+        ("TP53",   "393 / 390 aa",     (2.5, 2.4, 2.0, 2.1)),
+        ("POLR2A", "1,970 / 1,733 aa", (15.0, 5.9, 6.4, 6.5)),
+        ("BRCA1",  "1,863 / 1,812 aa", (13.5, 5.3, 5.9, 6.2)),
+        ("MTOR",   "2,549 / 2,549 aa", (25.7, 8.5, 8.6, 6.9)),
+        ("ATM",    "3,056 / 3,066 aa", (34.9, 10.1, 11.6, 8.8)),
     ]
     by1 = by0 + pitch * len(prots)
-    vmax = 14.0
+    vmax = 36.0
 
     def qx(v):
         return bx0 + v / vmax * (bx1 - bx0)
 
-    for t in (0, 2, 4, 6, 8, 10, 12, 14):
+    for t in (0, 6, 12, 18, 24, 30, 36):
         x = qx(t)
         s.append(f'  <line x1="{x:.1f}" y1="{by0}" x2="{x:.1f}" y2="{by1}" stroke="{GRID}" stroke-width="0.8"/>')
         s.append(f'  <text x="{x:.1f}" y="{by1+14}" class="tick" text-anchor="middle">{t}</text>')
@@ -378,7 +378,7 @@ def make_fig3():
     s.append(f'  <line x1="{bx0}" y1="{by0}" x2="{bx0}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
     s.append(f'  <text x="{(bx0+bx1)/2:.1f}" y="{by1+32}" class="axis" text-anchor="middle">Median CLI wall time (ms)</text>')
 
-    progs = [("parasail scan, 1t", VERMILLION, "triangle", True),
+    progs = [("parasail striped, 1t", VERMILLION, "triangle", True),
              ("Nucleics full, 1t", BLUE, "circle", True),
              ("Nucleics --linear, 1t", SKY, "circle", True),
              ("Nucleics --linear, 8t", SKY, "circle", False)]
