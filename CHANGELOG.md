@@ -12,12 +12,14 @@ fixes listed under [Changes to output](#changes-to-output).
 - **Certified interior waypoint cuts (`src/lib/alignment_cuts.h`, `src/lib/alignment_cuts.c`):**
   Splits long similar global alignments into independent exact sub-problems at
   provably optimal interior match cut points before matrix, linear-space, or
-  wavefront DP (`alignment_cuts_find()`). Uses an `O(n)` 11-bit LSD radix index
-  of unique non-overlapping `k`-mers with `O(n)` prefix/suffix gap-chain bounds,
-  requiring a strict cut margin (`> 0`) for canonical `AUTO` Gotoh traceback (so
-  every equal-scoring tie-break remains byte-identical to scalar DP) and a
-  non-strict margin (`>= 0`) for `--wfa`, `--linear`, and `--scoreonly`. Small
-  segments (`<= 64 x 64`) use a stack-allocated scalar canonical kernel
+  wavefront DP (`alignment_find_cuts()`). Uses an exact open-addressing `k`-mer
+  hash map, an `O(n log n)` longest-increasing-subsequence anchor chain, a
+  narrow banded Gotoh pilot, and a disjoint-`k`-mer directional residual
+  potential certificate (`sigma = gamma` or `sigma = 0`), requiring a strict
+  cut margin (`> 0`) for canonical `AUTO` Gotoh traceback (so every
+  equal-scoring tie-break remains byte-identical to scalar DP) and a non-strict
+  margin (`>= 0`) for `--wfa`, `--linear`, and `--scoreonly`. Small segments
+  (`<= 64 x 64`) use a stack-allocated scalar canonical kernel
   (`_nw_small_canonical()`), and explicit `--wfabudget` overrides bypass cut
   splitting so caller budgets remain strict.
 - **Unit test suite `tests/test_cuts.c`:**

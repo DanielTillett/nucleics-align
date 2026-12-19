@@ -46,17 +46,18 @@
   <rect x="160" y="40" width="35.9" height="13" rx="2" fill="#ffffff" stroke="#767676" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="49.5" class="tag">--wfa</text>
   <text x="232.0" y="70" class="name" text-anchor="middle">Bidirectional WFA</text>
-  <text x="232.0" y="84" class="sub" text-anchor="middle">O(s) ring state, work budget</text>
+  <text x="232.0" y="84" class="sub" text-anchor="middle">cuts (&gt;=0) + O(s) BiWFA</text>
+  <text x="232.0" y="96" class="sub" text-anchor="middle">AVX2/NEON; work budget</text>
   <rect x="152" y="136" width="160" height="72" rx="6" fill="#ffffff"/>
   <rect x="152" y="136" width="160" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.4"/>
-  <text x="232.0" y="156" class="name" text-anchor="middle">Band probe &amp; certificate</text>
-  <text x="232.0" y="170" class="sub" text-anchor="middle">trial: WFA or 12-mer guess</text>
+  <text x="232.0" y="156" class="name" text-anchor="middle">Cuts &amp; band certificate</text>
+  <text x="232.0" y="170" class="sub" text-anchor="middle">strict cuts (&gt;0) or WFA/12-mer</text>
   <text x="232.0" y="182" class="sub" text-anchor="middle">posterior check S<tspan baseline-shift="sub" font-size="7">out</tspan>(b) &lt; L</text>
   <rect x="352" y="136" width="168" height="72" rx="6" fill="#ffffff"/>
   <rect x="352" y="136" width="168" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.4"/>
   <text x="436.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
   <text x="436.0" y="170" class="sub" text-anchor="middle">peeled-edge 8/16-bit diff</text>
-  <text x="436.0" y="182" class="sub" text-anchor="middle">1 byte/cell; strips pruned</text>
+  <text x="436.0" y="182" class="sub" text-anchor="middle">1 B/cell; 256 MiB strip cap</text>
   <rect x="352" y="240" width="168" height="72" rx="6" fill="#ffffff"/>
   <rect x="352" y="240" width="168" height="72" rx="6" fill="#f4f4f4" stroke="#1a1a1a" stroke-width="1.0"/>
   <text x="436.0" y="260" class="name" text-anchor="middle">Scalar three-matrix fill</text>
@@ -67,13 +68,14 @@
   <rect x="160" y="344" width="52.6" height="13" rx="2" fill="#ffffff" stroke="#1a1a1a" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="353.5" class="tag">--linear</text>
   <text x="232.0" y="374" class="name" text-anchor="middle">Linear space</text>
-  <text x="232.0" y="388" class="sub" text-anchor="middle">Hirschberg / Myers-Miller</text>
+  <text x="232.0" y="388" class="sub" text-anchor="middle">cuts + Hirschberg / Myers</text>
+  <text x="232.0" y="400" class="sub" text-anchor="middle">32-B AVX2/NEON diff8</text>
   <rect x="152" y="432" width="160" height="72" rx="6" fill="#ffffff"/>
   <rect x="152" y="432" width="160" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
   <rect x="160" y="440" width="69.4" height="13" rx="2" fill="#ffffff" stroke="#1a1a1a" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="449.5" class="tag">--scoreonly</text>
   <text x="232.0" y="470" class="name" text-anchor="middle">Score only</text>
-  <text x="232.0" y="484" class="sub" text-anchor="middle">banded Myers or WFA score</text>
+  <text x="232.0" y="484" class="sub" text-anchor="middle">cuts, Myers, or WFA score</text>
   <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff"/>
   <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
   <text x="628.0" y="156" class="name" text-anchor="middle">Optimal result</text>

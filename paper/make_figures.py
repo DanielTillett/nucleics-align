@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the SVG figures for the Nucleics Align v2.1.0 manuscript from the
+"""Generate the SVG figures for the Nucleics Align v2.2.0 manuscript from the
 archived pop-os benchmark measurements (no external dependencies).
 
 Journal style: white ground, Helvetica/Arial (no web fonts, so the PDFs embed
@@ -148,12 +148,12 @@ def make_fig1():
     s.append(f'  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
     s.append(f'  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
 
-    node(152, 32, 160, 72, "Bidirectional WFA", ["O(s) ring state, work budget"], tag="--wfa", optional=True)
-    node(152, 136, 160, 72, "Band probe & certificate", ["trial: WFA or 12-mer guess", "posterior check S_out(b) < L"], focal=True)
-    node(352, 136, 168, 72, "Striped compact fill", ["peeled-edge 8/16-bit diff", "1 byte/cell; strips pruned"], focal=True)
+    node(152, 32, 160, 72, "Bidirectional WFA", ["cuts (>=0) + O(s) BiWFA", "AVX2/NEON; work budget"], tag="--wfa", optional=True)
+    node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], focal=True)
+    node(352, 136, 168, 72, "Striped compact fill", ["peeled-edge 8/16-bit diff", "1 B/cell; 256 MiB strip cap"], focal=True)
     node(352, 240, 168, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
-    node(152, 336, 160, 72, "Linear space", ["Hirschberg / Myers-Miller"], tag="--linear")
-    node(152, 432, 160, 72, "Score only", ["banded Myers or WFA score"], tag="--scoreonly")
+    node(152, 336, 160, 72, "Linear space", ["cuts + Hirschberg / Myers", "32-B AVX2/NEON diff8"], tag="--linear")
+    node(152, 432, 160, 72, "Score only", ["cuts, Myers, or WFA score"], tag="--scoreonly")
     node(552, 136, 152, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
 
     write("fig1_architecture.svg", s)
@@ -173,25 +173,25 @@ def make_fig2():
     # ---- Panel a
     s.append('  <text x="8" y="20" class="panel">a</text>')
     rows = [
-        ("1  Scalar 3-matrix (1t)",   (2901.3, 2893.8, 2906.2), (2990.1, 2982.4, 3009.6), "4,580", "4,580", False),
-        ("2  Compact + 32-bit SIMD",  ( 453.9,  452.6,  460.1), ( 439.1,  437.2,  448.3), "386", "386", False),
-        ("3  + 8-bit diff. lanes",    ( 130.9,  127.7,  139.2), ( 129.3,  126.9,  132.0), "385", "385", False),
-        ("4  + Band (12-mer)",        (  21.6,   20.0,   22.8), (  88.9,   85.6,   92.7), "7.9", "94", False),
-        ("5  + Band (WFA probe)",     (  23.3,   22.2,   23.9), (  88.4,   86.7,   92.7), "8.2", "94", False),
-        ("6  + 8 threads",            (  22.8,   22.3,   23.8), (  50.2,   49.1,   56.6), "8.3", "94", False),
-        ("7  --linear (1t)",          (  36.2,   35.2,   37.6), (  75.0,   73.4,   76.5), "3.1", "3.4", False),
-        ("8  --linear (8t)",          (  28.8,   28.3,   30.1), (  44.2,   42.4,   45.1), "3.6", "3.8", False),
-        ("9  --wfa BiWFA (1t)",       (   8.6,    7.5,    9.6), ( 120.5,  118.1,  128.8), "2.9", "94†", True),
+        ("1  Scalar 3-matrix (1t)",   (2757.3, 2744.1, 4554.7), (2857.0, 2850.0, 2867.3), "4,580", "4,580", False),
+        ("2  Compact + 32-bit SIMD",  (   2.2,    2.2,    2.5), ( 428.3,  423.9,  433.0), "3.1", "386", False),
+        ("3  + 8-bit diff. lanes",    (   2.3,    2.2,    2.6), ( 121.3,  120.4,  122.7), "3.0", "385", False),
+        ("4  + Band (12-mer)",        (   2.3,    2.2,    2.4), (  87.0,   84.1,   89.5), "3.1", "94", False),
+        ("5  + Band (WFA probe)",     (   2.3,    2.1,    2.4), (  87.1,   85.2,   91.6), "3.0", "94", False),
+        ("6  + 8 threads",            (   2.2,    2.1,    2.5), (  46.2,   45.4,   47.2), "3.1", "94", False),
+        ("7  --linear (1t)",          (   2.5,    2.3,    2.8), (  78.2,   73.9,   78.4), "3.0", "3.5", False),
+        ("8  --linear (8t)",          (   2.4,    2.2,    2.8), (  43.1,   42.9,   44.0), "3.1", "3.8", False),
+        ("9  --wfa BiWFA (1t)",       (   2.1,    1.9,    2.3), ( 117.1,  113.3,  118.4), "3.0", "94†", True),
     ]
     ax0, ax1, ay0 = 140, 300, 48
     pitch = 32
     ay1 = ay0 + pitch * len(rows)
-    lmin, lmax = math.log10(5.0), math.log10(5000.0)
+    lmin, lmax = math.log10(1.5), math.log10(6000.0)
 
     def lx(v):
         return ax0 + (math.log10(v) - lmin) / (lmax - lmin) * (ax1 - ax0)
 
-    for t in (10, 100, 1000):
+    for t in (2, 10, 100, 1000):
         x = lx(t)
         s.append(f'  <line x1="{x:.1f}" y1="{ay0}" x2="{x:.1f}" y2="{ay1}" stroke="{GRID}" stroke-width="0.8"/>')
         s.append(f'  <text x="{x:.1f}" y="{ay1+14}" class="tick" text-anchor="middle">{t:,}</text>')
@@ -219,16 +219,16 @@ def make_fig2():
     # Legend a, below the axis title
     ly = ay1 + 52
     marker(s, "circle", 40, ly - 3, BLUE)
-    s.append(f'  <text x="50" y="{ly}" class="key">1% substitution</text>')
-    marker(s, "square", 146, ly - 3, ORANGE)
-    s.append(f'  <text x="156" y="{ly}" class="key">10%</text>')
-    marker(s, "square", 194, ly - 3, ORANGE, filled=False)
-    s.append(f'  <text x="204" y="{ly}" class="key">10%, budget exceeded, fell back (†)</text>')
+    s.append(f'  <text x="50" y="{ly}" class="key">1% (cuts active, 2–9)</text>')
+    marker(s, "square", 156, ly - 3, ORANGE)
+    s.append(f'  <text x="166" y="{ly}" class="key">10%</text>')
+    marker(s, "square", 204, ly - 3, ORANGE, filled=False)
+    s.append(f'  <text x="214" y="{ly}" class="key">10%, fallback (†)</text>')
 
     # ---- Panel b
     s.append('  <text x="420" y="20" class="panel">b</text>')
     bx0, bx1, by0, by1 = 476, 748, 40, 328
-    xmin, xmax = math.log10(10.0), math.log10(8000.0)
+    xmin, xmax = math.log10(4.5), math.log10(8000.0)
     ymin, ymax = math.log10(2.0), math.log10(16000.0)
 
     def px(v):
@@ -253,17 +253,17 @@ def make_fig2():
 
     # (wall ms, RSS MiB, colour, shape, filled (1 thread), label, anchor, dx, dy)
     pts = [
-        (41.8,   3.2,    BLUE,   "circle", True,  "--wfa 1%",          "start",   7,  4),
-        (116.8,  4.3,    SKY,    "circle", True,  "--linear 1%",       "start",   7, 11),
-        (378.3,  4.7,    SKY,    "square", True,  "--linear 10%",      "start",   7,  4),
-        (143.1,  5.6,    SKY,    "square", False, "--linear 10%, 8t",  "start",   7, -6),
-        (19.6,   5.4,    ORANGE, "circle", True,  "BiWFA 1%",          "start",   7, -6),
-        (894.0,  18.5,   ORANGE, "square", True,  "BiWFA 10%",         "end",    -7,  4),
-        (75.5,   120.9,  VERMILLION, "circle", True, "WFA2 high 1%",   "start",   7,  4),
-        (5573.6, 9224.9, VERMILLION, "square", True, "WFA2 high 10%",  "end",    -7,  4),
-        (2540.0, 2761.9, MUTED,  "circle", True,  "",                  "start",   0,  0),
-        (2537.5, 2759.1, MUTED,  "square", True,  "ksw2 1%, 10%",      "end",    -9, -6),
-        (199.7,  558.7,  BLUE,   "square", False, "full 10%, 8t",      "start",   7,  4),
+        (7.25,   4.0,    BLUE,   "circle", True,  "--wfa / full 1%",   "start",  -2, -16),
+        (8.33,   4.1,    SKY,    "circle", True,  "--linear 1%",       "start",   3,  14),
+        (362.8,  5.1,    SKY,    "square", True,  "--linear 10%",      "start",   7,   4),
+        (136.9,  6.2,    SKY,    "square", False, "--linear 10%, 8t",  "start",   7,  -7),
+        (17.78,  5.5,    ORANGE, "circle", True,  "BiWFA 1%",          "start",   7,   3),
+        (853.9,  18.5,   ORANGE, "square", True,  "BiWFA 10%",         "end",    -7,   4),
+        (70.6,   121.0,  VERMILLION, "circle", True, "WFA2 high 1%",   "start",   7,   4),
+        (5054.0, 9225.5, VERMILLION, "square", True, "WFA2 high 10%",  "end",    -7,   4),
+        (2338.4, 2762.0, MUTED,  "circle", True,  "",                  "start",   0,   0),
+        (2321.4, 2759.9, MUTED,  "square", True,  "ksw2 1%, 10%",      "end",    -9,  -6),
+        (166.0,  26.1,   BLUE,   "square", False, "full 10%, 8t",      "start",   7,  -4),
     ]
     for vm, vr, col, shape, filled, lbl, anchor, dx, dy in pts:
         x, y = px(vm), py(vr)
@@ -306,7 +306,7 @@ def make_fig3():
     s.append('  <text x="8" y="20" class="panel">a</text>')
     ax0, ax1, ay0, ay1 = 64, 296, 40, 304
     xmin, xmax = math.log10(4.0), math.log10(1300.0)
-    ymin, ymax = math.log10(2.0), math.log10(15000.0)
+    ymin, ymax = math.log10(1.5), math.log10(12000.0)
 
     def px(v):
         return ax0 + (math.log10(v) - xmin) / (xmax - xmin) * (ax1 - ax0)
@@ -335,12 +335,12 @@ def make_fig3():
 
     series = [
         # label, colour, dash, points, label y nudge (px)
-        ("BiWFA 1%",           ORANGE, "",    [(100, 58.4), (300, 411.8), (1000, 4286.5)], -7),
-        ("--linear 1%, 8t",    SKY,    "",    [(5, 7.3), (20, 30.7), (50, 86.9), (100, 206.8), (300, 744.6), (1000, 3964.7)], 4),
-        ("full 1%, 8t",        BLUE,   "",    [(5, 5.1), (20, 25.7), (50, 65.8), (100, 161.5), (300, 648.2), (1000, 3062.0)], 8),
-        ("--wfa 0.1%",         GREEN,  "5,3", [(100, 7.8), (300, 24.7), (1000, 174.2)], 0),
-        ("BiWFA 0.1%",         ORANGE, "5,3", [(100, 5.4), (300, 13.1), (1000, 79.0)], 0),
-        ("--wfa 1%",           GREEN,  "",    [(5, 3.0), (20, 10.0), (50, 42.7), (100, 138.4)], 0),
+        ("BiWFA 1%",           ORANGE, "",    [(100, 74.7), (300, 375.5), (1000, 3959.9)], 0),
+        ("--linear 1%, 8t",    SKY,    "",    [(5, 2.2), (20, 4.3), (50, 8.9), (100, 21.7), (300, 49.5), (1000, 165.9)], -14),
+        ("full 1%, 8t",        BLUE,   "",    [(5, 2.6), (20, 4.3), (50, 8.4), (100, 19.7), (300, 45.8), (1000, 149.0)], -4),
+        ("--wfa 1%",           GREEN,  "",    [(5, 2.2), (20, 4.1), (50, 8.0), (100, 17.3), (300, 41.6), (1000, 127.8)], 5),
+        ("--wfa 0.1%",         GREEN,  "5,3", [(100, 11.4), (300, 28.0), (1000, 97.0)], 11),
+        ("BiWFA 0.1%",         ORANGE, "5,3", [(100, 6.1), (300, 11.8), (1000, 79.9)], 19),
     ]
     for lbl, col, dash, pts, nudge in series:
         d = " ".join(f"{'M' if i == 0 else 'L'} {px(x):.1f} {py(y):.1f}" for i, (x, y) in enumerate(pts))
@@ -349,11 +349,7 @@ def make_fig3():
         for x, y in pts:
             marker(s, "circle", px(x), py(y), col, r=3.0)
         lx_, ly_ = pts[-1]
-        if lbl == "--wfa 1%":
-            # its run ends at 100 kb (budget fallback above); label below the 20 kb point
-            s.append(f'  <text x="{px(20)+6:.1f}" y="{py(9.5)+16:.1f}" class="lbl">--wfa 1%†</text>')
-        else:
-            s.append(f'  <text x="{px(lx_)+7:.1f}" y="{py(ly_)+3.5+nudge:.1f}" class="lbl">{esc(lbl)}</text>')
+        s.append(f'  <text x="{px(lx_)+7:.1f}" y="{py(ly_)+3.5+nudge:.1f}" class="lbl">{esc(lbl)}</text>')
     s.append(f'  <text x="{ax0}" y="{ay1+52}" class="key">Nucleics Align: full, --linear, --wfa; WFA2: BiWFA. Solid 1%, dashed 0.1%.</text>')
 
     # ---- Panel b: horizontal dot plot, linear time axis
@@ -361,11 +357,11 @@ def make_fig3():
     bx0, bx1, by0 = 548, 744, 40
     pitch = 52
     prots = [
-        ("TP53",   "393 / 390 aa",     (2.1, 2.0, 2.4, 2.0, 2.1)),
-        ("POLR2A", "1,970 / 1,733 aa", (13.9, 6.1, 5.9, 6.4, 6.5)),
-        ("BRCA1",  "1,863 / 1,812 aa", (13.0, 5.9, 5.3, 5.9, 6.2)),
-        ("MTOR",   "2,549 / 2,549 aa", (25.1, 9.9, 8.5, 8.6, 6.9)),
-        ("ATM",    "3,056 / 3,066 aa", (34.0, 13.2, 10.1, 11.6, 8.8)),
+        ("TP53",   "393 / 390 aa",     (2.36, 1.81, 2.56, 2.14, 2.27)),
+        ("POLR2A", "1,970 / 1,733 aa", (13.43, 6.26, 5.38, 6.15, 6.12)),
+        ("BRCA1",  "1,863 / 1,812 aa", (13.96, 5.96, 5.40, 5.84, 6.13)),
+        ("MTOR",   "2,549 / 2,549 aa", (23.95, 9.88, 7.89, 7.97, 6.56)),
+        ("ATM",    "3,056 / 3,066 aa", (32.54, 13.21, 10.20, 10.54, 8.50)),
     ]
     by1 = by0 + pitch * len(prots)
     vmax = 36.0
