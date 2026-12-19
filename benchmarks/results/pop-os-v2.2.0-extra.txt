@@ -1,0 +1,134 @@
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# cpu:  AMD Ryzen 7 5700G with Radeon Graphics
+# governor: powersave
+# smt:  1
+# gcc:  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# python: Python 3.12.3
+# nucleics-align: cc9f22b
+# nw_sha256: 67220e0f052a16371250a92944345edecb877f67836914f56a5310104c94167a
+# sw_sha256: 0a1c4ac546a4fce1995ccff8e8ebef054a3ff03db28b30de2755de6f51afb1c1
+
+=== A. IN-PROCESS PROTEIN BENCHMARK (BLOSUM62 -10/-1, ZERO STARTUP OVERHEAD) ===
+-- Human/Mouse TP53 (393 / 390 aa, 15 in-process reps) --
+  parasail_scan_1t       med=  0.063 ms [ 0.061- 0.226]  score=1540
+  parasail_striped_1t    med=  0.410 ms [ 0.385- 0.416]  score=1540
+  na_full_1t             med=  0.278 ms [ 0.276- 0.282]  score=1540
+  na_linear_1t           med=  0.235 ms [ 0.234- 0.244]  score=1540
+  na_linear_8t           med=  0.234 ms [ 0.233- 0.238]  score=1540
+-- Human POLR2A/Yeast Rpo21 (1970 / 1733 aa, 15 in-process reps) --
+  parasail_scan_1t       med=  1.010 ms [ 0.991- 3.515]  score=4630
+  parasail_striped_1t    med=  8.408 ms [ 8.328- 8.534]  score=4630
+  na_full_1t             med=  2.724 ms [ 2.716- 2.761]  score=4630
+  na_linear_1t           med=  3.651 ms [ 3.644- 3.672]  score=4630
+  na_linear_8t           med=  3.009 ms [ 2.908- 3.079]  score=4630
+-- Human/Mouse BRCA1 (1863 / 1812 aa, 15 in-process reps) --
+  parasail_scan_1t       med=  1.110 ms [ 0.946- 3.476]  score=4827
+  parasail_striped_1t    med=  7.829 ms [ 7.669- 7.963]  score=4827
+  na_full_1t             med=  2.604 ms [ 2.596- 2.622]  score=4827
+  na_linear_1t           med=  3.466 ms [ 3.463- 3.507]  score=4827
+  na_linear_8t           med=  2.878 ms [ 2.759- 2.943]  score=4827
+-- Human/Mouse MTOR (2549 / 2549 aa, 15 in-process reps) --
+  parasail_scan_1t       med=  1.477 ms [ 1.461- 6.322]  score=13042
+  parasail_striped_1t    med= 15.086 ms [14.973-15.212]  score=13042
+  na_full_1t             med=  4.668 ms [ 4.655- 4.741]  score=13042
+  na_linear_1t           med=  5.611 ms [ 5.606- 5.637]  score=13042
+  na_linear_8t           med=  4.447 ms [ 4.330- 4.652]  score=13042
+-- Human/Mouse ATM (3056 / 3066 aa, 15 in-process reps) --
+  parasail_scan_1t       med=  2.645 ms [ 2.585- 9.203]  score=13333
+  parasail_striped_1t    med= 22.008 ms [21.941-22.101]  score=13333
+  na_full_1t             med=  6.561 ms [ 6.520- 6.605]  score=13333
+  na_linear_1t           med=  7.811 ms [ 7.776- 7.834]  score=13333
+  na_linear_8t           med=  6.027 ms [ 5.984- 6.513]  score=13333
+
+=== B. PARASAIL AVX2 32-BIT GLOBAL DNA (20 kb & 50 kb, 5 SEEDS, +1/-2/-4/-1) ===
+-- Global 20 kb 1 --
+  parasail_scan32_1t   wall=  907.43 ms [ 893.55- 909.52]  cpu=  890.0 ms  rss= 1527.4 MiB  scores=[18934, 18888, 18933, 18885, 18994]
+-- Global 20 kb 10 --
+  parasail_scan32_1t   wall=  916.05 ms [ 905.97- 917.22]  cpu=  900.0 ms  rss= 1528.1 MiB  scores=[10215, 10362, 10078, 9703, 10292]
+-- Global 20 kb rand --
+  parasail_scan32_1t   wall=  929.01 ms [ 919.57- 934.41]  cpu=  920.0 ms  rss= 1528.2 MiB  scores=[-13508, -13434, -13459, -13375, -13482]
+-- Global 50 kb 1 --
+  parasail_scan32_1t   wall= 5531.87 ms [5514.07-5629.05]  cpu= 5520.0 ms  rss= 9541.5 MiB  scores=[47508, 47357, 47211, 47340, 47450]
+-- Global 50 kb 10 --
+  parasail_scan32_1t   wall= 5584.09 ms [5505.72-5805.97]  cpu= 5570.0 ms  rss= 9534.5 MiB  scores=[25476, 25374, 24875, 25693, 25462]
+-- Global 50 kb rand --
+  parasail_scan32_1t   wall= 5698.08 ms [5634.19-5931.42]  cpu= 5690.0 ms  rss= 9540.2 MiB  scores=[-33535, -33414, -33427, -33548, -33440]
+
+=== C. BANDED KSW2 AT ENCLOSING CERTIFIED BAND WIDTH w = b + |m-n| (20 kb & 50 kb 1%, 5 SEEDS) ===
+-- Banded ksw2 20 kb 1% --
+  certified_bands=[346, 364, 353, 363, 334]
+  enclosing_ksw2_w=[359, 374, 361, 375, 338]
+  ksw2_banded_1t       wall=   15.75 ms [  15.21-  17.09]  cpu=    0.0 ms  rss=   16.6 MiB  scores=[18934, 18888, 18933, 18885, 18994]
+-- Banded ksw2 50 kb 1% --
+  certified_bands=[829, 879, 926, 876, 843]
+  enclosing_ksw2_w=[834, 884, 935, 891, 864]
+  ksw2_banded_1t       wall=   81.55 ms [  79.49-  83.87]  cpu=   70.0 ms  rss=   89.6 MiB  scores=[47508, 47357, 47211, 47340, 47450]
+
+=== D. PARASAIL 32-BIT LOCAL & NUCLEICS --fastlocal (20 kb, 5 SEEDS, +2/-2/-2/-1) ===
+-- Local 20 kb 1 --
+  parasail_sw32_1t     wall= 1397.71 ms [1394.56-1404.23]  cpu= 1390.0 ms  rss= 1527.5 MiB  scores=[38845, 38804, 38872, 38776, 38940]
+  sw_fastlocal_1t      wall=   44.38 ms [  40.76-  46.40]  cpu=   40.0 ms  rss=    2.8 MiB  scores=[38845, 38804, 38872, 38776, 38940]
+  sw_fastlocal_8t      wall=   19.59 ms [  18.79-  19.97]  cpu=   40.0 ms  rss=    2.8 MiB  scores=[38845, 38804, 38872, 38776, 38940]
+-- Local 20 kb 10 --
+  parasail_sw32_1t     wall= 1047.46 ms [1023.17-1091.66]  cpu= 1030.0 ms  rss= 1528.3 MiB  scores=[29304, 29521, 29069, 28686, 29293]
+  sw_fastlocal_1t      wall=  449.29 ms [ 443.23- 452.45]  cpu=  440.0 ms  rss=    3.9 MiB  scores=[29304, 29521, 29069, 28686, 29293]
+  sw_fastlocal_8t      wall=  141.74 ms [ 141.15- 149.65]  cpu=  530.0 ms  rss=    4.8 MiB  scores=[29304, 29521, 29069, 28686, 29293]
+-- Local 20 kb rand --
+  parasail_sw32_1t     wall= 1011.17 ms [1006.13-1027.15]  cpu= 1000.0 ms  rss= 1528.3 MiB  scores=[3241, 3332, 3321, 3307, 3300]
+  sw_fastlocal_1t      wall=  438.16 ms [ 434.73- 443.00]  cpu=  430.0 ms  rss=    4.1 MiB  scores=[3241, 3332, 3321, 3307, 3300]
+  sw_fastlocal_8t      wall=  134.62 ms [ 128.43- 139.83]  cpu=  520.0 ms  rss=    5.4 MiB  scores=[3241, 3332, 3321, 3307, 3300]
+
+=== E. PREVIOUSLY SKIPPED 50 kb CELLS (5 SEEDS, +1/-2/-4/-1) ===
+-- 50 kb 10 --
+  nw_wfa_1t            wall=  397.89 ms [ 396.58- 404.33]  cpu=  380.0 ms  rss=   26.4 MiB  scores=[25476, 25374, 24875, 25693, 25462]
+-- 50 kb rand --
+  nw_wfa_1t            wall=  672.59 ms [ 659.79- 744.83]  cpu=  660.0 ms  rss= 2391.8 MiB  scores=[-33535, -33414, -33427, -33548, -33440]
+  wfa2_biwfa_1t        wall=10008.44 ms [9901.20-10248.68]  cpu= 9990.0 ms  rss=   44.4 MiB  scores=[-33535, -33414, -33427, -33548, -33440]
+
+=== F. THREAD SCALING CURVE (1, 2, 4, 8, 16 THREADS, SEED 1, MEDIAN OF 3) ===
+-- Thread scaling 20 kb 10 --
+  full    1t  wall=   90.86 ms [  90.84-  91.05]  cpu=   80.0 ms  rss=   94.0 MiB  speedup= 1.00x  score=10215
+  full    2t  wall=   64.31 ms [  62.78-  65.07]  cpu=   80.0 ms  rss=   94.3 MiB  speedup= 1.41x  score=10215
+  full    4t  wall=   49.76 ms [  48.59-  50.55]  cpu=   90.0 ms  rss=   94.1 MiB  speedup= 1.83x  score=10215
+  full    8t  wall=   48.90 ms [  47.62-  49.79]  cpu=  110.0 ms  rss=   94.1 MiB  speedup= 1.86x  score=10215
+  full   16t  wall=   47.61 ms [  46.81-  48.04]  cpu=  100.0 ms  rss=   94.1 MiB  speedup= 1.91x  score=10215
+  linear  1t  wall=   80.17 ms [  78.90-  80.73]  cpu=   70.0 ms  rss=    3.4 MiB  speedup= 1.00x  score=10215
+  linear  2t  wall=   53.11 ms [  52.74-  53.55]  cpu=   70.0 ms  rss=    3.8 MiB  speedup= 1.51x  score=10215
+  linear  4t  wall=   48.04 ms [  47.65-  48.21]  cpu=   70.0 ms  rss=    3.8 MiB  speedup= 1.67x  score=10215
+  linear  8t  wall=   44.73 ms [  43.95-  45.18]  cpu=   70.0 ms  rss=    3.8 MiB  speedup= 1.79x  score=10215
+  linear 16t  wall=   45.17 ms [  44.85-  46.14]  cpu=   90.0 ms  rss=    4.2 MiB  speedup= 1.77x  score=10215
+-- Thread scaling 50 kb 10 --
+  full    1t  wall=  329.06 ms [ 328.83- 329.15]  cpu=  320.0 ms  rss=   26.2 MiB  speedup= 1.00x  score=25476
+  full    2t  wall=  222.43 ms [ 222.19- 222.68]  cpu=  330.0 ms  rss=   26.4 MiB  speedup= 1.48x  score=25476
+  full    4t  wall=  171.96 ms [ 171.67- 183.53]  cpu=  360.0 ms  rss=   26.2 MiB  speedup= 1.91x  score=25476
+  full    8t  wall=  168.81 ms [ 156.09- 169.24]  cpu=  450.0 ms  rss=   26.1 MiB  speedup= 1.95x  score=25476
+  full   16t  wall=  162.94 ms [ 161.54- 164.44]  cpu=  480.0 ms  rss=   26.4 MiB  speedup= 2.02x  score=25476
+  linear  1t  wall=  361.40 ms [ 361.08- 381.03]  cpu=  350.0 ms  rss=    5.1 MiB  speedup= 1.00x  score=25476
+  linear  2t  wall=  219.76 ms [ 218.61- 220.41]  cpu=  370.0 ms  rss=    5.9 MiB  speedup= 1.64x  score=25476
+  linear  4t  wall=  168.85 ms [ 166.74- 169.87]  cpu=  360.0 ms  rss=    6.2 MiB  speedup= 2.14x  score=25476
+  linear  8t  wall=  136.59 ms [ 135.30- 136.68]  cpu=  380.0 ms  rss=    6.5 MiB  speedup= 2.65x  score=25476
+  linear 16t  wall=  136.61 ms [ 136.22- 137.93]  cpu=  510.0 ms  rss=    7.0 MiB  speedup= 2.65x  score=25476
+-- Thread scaling 50 kb rand --
+  full    1t  wall=  608.69 ms [ 599.69- 612.31]  cpu=  600.0 ms  rss= 2391.7 MiB  speedup= 1.00x  score=-33535
+  full    2t  wall=  443.60 ms [ 443.36- 449.57]  cpu=  790.0 ms  rss= 2394.3 MiB  speedup= 1.37x  score=-33535
+  full    4t  wall=  366.16 ms [ 366.02- 366.76]  cpu= 1080.0 ms  rss= 2394.8 MiB  speedup= 1.66x  score=-33535
+  full    8t  wall=  348.99 ms [ 348.55- 350.72]  cpu= 1680.0 ms  rss= 2403.0 MiB  speedup= 1.74x  score=-33535
+  full   16t  wall=  358.17 ms [ 357.63- 358.77]  cpu= 2640.0 ms  rss= 2409.7 MiB  speedup= 1.70x  score=-33535
+  linear  1t  wall=  568.26 ms [ 567.46- 622.61]  cpu=  560.0 ms  rss=    6.4 MiB  speedup= 1.00x  score=-33535
+  linear  2t  wall=  348.55 ms [ 344.61- 350.66]  cpu=  590.0 ms  rss=    6.8 MiB  speedup= 1.63x  score=-33535
+  linear  4t  wall=  240.72 ms [ 240.09- 241.12]  cpu=  650.0 ms  rss=    6.8 MiB  speedup= 2.36x  score=-33535
+  linear  8t  wall=  193.86 ms [ 183.09- 195.57]  cpu=  760.0 ms  rss=    7.3 MiB  speedup= 2.93x  score=-33535
+  linear 16t  wall=  187.29 ms [ 184.24- 188.44]  cpu= 1090.0 ms  rss=    9.0 MiB  speedup= 3.03x  score=-33535
+
+=== G. LONG-INDEL & UNEQUAL-LENGTH WORKLOAD (20 kb vs ~18.5 kb, 50-200 bp BLOCK INDELS, 3 SEEDS) ===
+  seed 1: len_a=20000, len_b=19306
+  seed 2: len_a=20000, len_b=18934
+  seed 3: len_a=20000, len_b=18983
+  nw_full_1t           wall=   18.60 ms [  15.60-  20.98]  cpu=   10.0 ms  rss=    7.2 MiB  scores=[16763, 15923, 16075]
+  nw_full_8t           wall=   17.90 ms [  15.56-  22.26]  cpu=   10.0 ms  rss=    7.3 MiB  scores=[16763, 15923, 16075]
+  nw_linear_1t         wall=   17.08 ms [  15.44-  19.98]  cpu=   10.0 ms  rss=    3.1 MiB  scores=[16763, 15923, 16075]
+  nw_linear_8t         wall=   15.59 ms [  14.61-  17.42]  cpu=   10.0 ms  rss=    3.0 MiB  scores=[16763, 15923, 16075]
+  nw_wfa_1t            wall=   13.79 ms [   9.05-  14.48]  cpu=   10.0 ms  rss=    3.4 MiB  scores=[16763, 15923, 16075]
+  ksw2_1t              wall=  406.53 ms [ 402.86- 419.45]  cpu=  390.0 ms  rss=  496.0 MiB  scores=[16763, 15923, 16075]
+  wfa2_biwfa_1t        wall=   33.93 ms [  26.14-  35.69]  cpu=   20.0 ms  rss=    6.7 MiB  scores=[16763, 15923, 16075]
+  parasail_scan32_1t   wall=  848.42 ms [ 847.83- 876.68]  cpu=  840.0 ms  rss= 1450.5 MiB  scores=[16763, 15923, 16075]

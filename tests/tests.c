@@ -43,6 +43,7 @@ int main(int argc, char **argv)
   test_options();
   test_errors();
   test_wfa();
+  test_cuts();
   test_regressions();
 
   printf("\n");

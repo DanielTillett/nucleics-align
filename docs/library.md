@@ -70,10 +70,10 @@ Flags for global alignment: `NA_FREE_START_GAP` and `NA_FREE_END_GAP` make a gap
 
 | Method | What runs | Settings it honours |
 |---|---|---|
-| `NA_METHOD_AUTO` (default) | exact DP with one traceback byte per cell, banded and SIMD where it applies; the documented tie-breaking | `linear_above`, `linear_fallback`, `threads` |
+| `NA_METHOD_AUTO` (default) | exact DP with one traceback byte per cell, certified interior cuts, banded and SIMD where it applies; the documented tie-breaking | `linear_above`, `linear_fallback`, `threads` |
 | `NA_METHOD_FULL` | the three full score matrices (12 bytes per cell); needed for `na_debug_fprint_matrices()` | `threads` |
-| `NA_METHOD_LINEAR` | Hirschberg / Myers-Miller in linear memory; refuses the free-gap, no-gap and no-mismatch flags and a positive gap open (`NA_ERR_UNSUPPORTED`) | `threads` |
-| `NA_METHOD_WFA` | bidirectional wavefront alignment within `wfa_budget` diagonal updates, otherwise as AUTO | `wfa_budget`, then as AUTO |
+| `NA_METHOD_LINEAR` | certified interior cuts + Hirschberg / Myers-Miller in linear memory; refuses the free-gap, no-gap and no-mismatch flags and a positive gap open (`NA_ERR_UNSUPPORTED`) | `threads` |
+| `NA_METHOD_WFA` | certified interior cuts + bidirectional wavefront alignment within `wfa_budget` diagonal updates (explicit budgets run unsplit so the cap stays strict), otherwise as AUTO | `wfa_budget`, then as AUTO |
 
 Every method returns the same optimal score. AUTO and FULL return the same alignment, chosen by the tie-breaking rules below; LINEAR and WFA, and AUTO once `na_aligner_set_linear_above()` or `na_aligner_set_linear_fallback()` has sent a pair to linear memory, may return another alignment with that score.
 
@@ -129,7 +129,7 @@ Every fallible call returns an `na_status_t`; the aligner's calls also store it,
 
 ## Equal-scoring alignments
 
-When two alignments share the best score, the choice under `NA_METHOD_AUTO` and `NA_METHOD_FULL` (and the command line tools) is deterministic and identical across every full-matrix path (score matrices, traceback bytes, exact bands, strip-kept bands and difference-encoded lanes):
+When two alignments share the best score, the choice under `NA_METHOD_AUTO` and `NA_METHOD_FULL` (and the command line tools) is deterministic and identical across every full-matrix path (score matrices, traceback bytes, certified interior cuts, exact bands, strip-kept bands and difference-encoded lanes):
 
 <p align="center">
   <img src="figures/tie-breaking.svg" width="760" alt="Gotoh traceback tie-breaking: current state fixes the spatial step; GAP_A before GAP_B before MATCH picks the predecessor state, shifting gaps right">

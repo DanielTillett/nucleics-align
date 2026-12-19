@@ -6,6 +6,7 @@
  */
 
 #include "test_common.h"
+#include "alignment_cuts.h"
 
 //
 // Suites and assertions
@@ -81,6 +82,8 @@ void SUITE_END(void)
   X(size_t, alignment_seed_length) \
   X(size_t, alignment_band_keep_max_cells) \
   X(size_t, alignment_band_wfa_budget) \
+  X(bool,   alignment_cuts_enabled) \
+  X(size_t, alignment_cuts_min_len) \
   X(size_t, alignment_linear_above) \
   X(size_t, alignment_wfa_budget) \
   X(size_t, hirschberg_block_min_cells) \

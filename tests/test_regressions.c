@@ -375,8 +375,8 @@ static void test_perf_audit_regressions(void)
     ASSERT(smith_waterman_fetch(swf, h1) == 1 && h1->score > 0);
     ASSERT(smith_waterman_fetch(swc, hc) == 1 && hc->score == h1->score);
     // Confirm the fixture actually triggers a non-canonical --fastlocal path
-    ASSERT(strcmp(h1->result_a, hc->result_a) != 0 ||
-           strcmp(h1->result_b, hc->result_b) != 0);
+    ASSERT_STRIPED(strcmp(h1->result_a, hc->result_a) != 0 ||
+                   strcmp(h1->result_b, hc->result_b) != 0);
 
     // Record all cells (x, y) visited by the actually returned first hit h1
     const size_t w = na + 1;

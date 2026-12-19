@@ -1,6 +1,6 @@
 <p align="center">
   <img src="docs/figures/nucleics-align-hero.png" width="760"
-       alt="Nucleics Align v2.1: fast, exact pairwise DNA and protein alignment in C11, Python and Perl — mirrored four-channel chromatogram traces locked together by vertical alignment tie-lines and an indel gap bridge.">
+       alt="Nucleics Align v2.2: fast, exact pairwise DNA and protein alignment in C11, Python and Perl — mirrored four-channel chromatogram traces locked together by vertical alignment tie-lines and an indel gap bridge.">
 </p>
 
 # Nucleics Align
@@ -25,11 +25,11 @@ Heuristic mappers like `minimap2` and `BLAST+` are built for searching huge data
 | **`edlib`** | Ultra-fast unit-cost edit distance | Unit-cost Levenshtein only—no affine gap penalties or substitution matrices |
 | **`SSW`** | Fast 16-bit local alignment at moderate divergence | Local only; saturates at `INT16_MAX` (`32,767`) on long closely related sequences |
 
-**Nucleics Align (v2.1.0)** extends Isaac Turner's [seq-align](https://github.com/noporpoise/seq-align) to unify all four modern exact acceleration families in one portable C11 library and CLI suite: certified global and local banding with affine gap-chaining seed pruning, peeled-edge 8/16-bit difference-encoded striped SIMD, linear-space Hirschberg/Myers-Miller (`--linear`), budgeted bidirectional wavefront alignment (`--wfa`), and Ukkonen-banded Myers bit-vector edit distance (`--scoreonly`).
+**Nucleics Align (v2.2.0)** extends Isaac Turner's [seq-align](https://github.com/noporpoise/seq-align) to unify all modern exact acceleration families in one portable C11 library and CLI suite: **certified interior waypoint cuts** (`alignment_cuts.c`), certified global and local banding with affine gap-chaining seed pruning and a 256 MiB band checkpoint cap, peeled-edge 8/16-bit difference-encoded striped SIMD, linear-space Hirschberg/Myers-Miller (`--linear`, with 32-byte lanes on both AVX2 and ARM64 NEON), budgeted bidirectional wavefront alignment (`--wfa`, with AVX2 and ARM64 NEON match extension), and Ukkonen-banded Myers bit-vector edit distance (`--scoreonly`).
 
-- **Strict determinism by default:** every default matrix optimisation produces the **exact same score and byte-identical Gotoh traceback** as plain scalar dynamic programming (verified by ~11 million randomised differential tests across 12 suites).
+- **Strict determinism by default:** every default matrix optimisation — including certified interior cuts — produces the **exact same score and byte-identical Gotoh traceback** as plain scalar dynamic programming (verified by ~11.3 million randomised differential tests across 13 suites).
 - **Explicit speed/memory modes:** opt-in `--linear`, `--wfa`, `--scoreonly`, and `--fastlocal` guarantee the exact same optimal score when you want megabyte-scale RAM or maximum speed on close or megabase sequences.
-- **When to use something else:** for mapping millions of reads to a gigabase reference, use `minimap2`. If you exclusively align $\le 1\%$ divergent DNA up to ~100 kb, `WFA2 BiWFA` is 1.7–2.1× faster than `--wfa`; for warm in-process short protein loops, `parasail scan` is 2.3–3.7× faster; for unrelated unit-cost edit distance, `edlib` remains faster.
+- **When to use something else:** for mapping millions of reads to a gigabase reference, use `minimap2`. For very ultra-low-divergence ($\le 0.1\%$) 100–300 kb DNA or 35–100 kb 8–10% ONT reads where unbudgeted wavefronts stay compact, `WFA2 BiWFA` can still lead; for warm in-process short protein loops, `parasail scan` is 2.3–4.4× faster; for divergent or unrelated unit-cost edit distance, `edlib` remains faster.
 
 <p align="center">
   <img src="docs/figures/alignment-modes.svg" width="760" alt="Global vs overlap vs local alignment of the same two DNA sequences">
@@ -56,9 +56,9 @@ Here is the checklist I use myself:
 
 | What you have | Command | Why |
 |---|---|---|
-| Everyday global alignment | `./bin/needleman_wunsch --printscores seqA seqB` | Exact, banded, multi-threaded, fixed tie-breaking |
-| Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | $O(s)$-space BiWFA with 32-byte AVX2 match extension (174.2 ms / 11 MiB at 1 Mb 0.1%); raise its diagonal-update cap with `--wfabudget <n>` for longer 1% pairs |
-| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 46–96 MiB even at 1 Mb and 5% divergence; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
+| Everyday global alignment | `./bin/needleman_wunsch --printscores seqA seqB` | Exact, cut-decomposed & banded (256 MiB checkpoint cap), multi-threaded, fixed tie-breaking |
+| Near-identical & HiFi pairs (~0.1%–5% divergence up to 1 Mb) | `./bin/needleman_wunsch --wfa --printscores --file pairs.fa` | Certified interior cuts + $O(s)$-space BiWFA with AVX2/NEON match extension (**97 ms** at 1 Mb 0.1%, **128 ms** at 1 Mb 1% in 37–38 MiB); raise the diagonal-update cap with `--wfabudget <n>` if needed |
+| Long or divergent pairs (50 kb – 1 Mb+) | `./bin/needleman_wunsch --linear --printscores --file pairs.fa` | Keeps RAM at most 38–97 MiB even at 1 Mb and 5% divergence; combines certified interior cuts with 8/16-bit peeled-edge banded passes and banded Myers bit-vector split rows on unit-cost pairs |
 | Mixed batch of short and long pairs | `./bin/needleman_wunsch --linearabove 100000 --printscores --file pairs.fa` | Exact matrices for short pairs, linear memory for long ones |
 | Just the score | `./bin/needleman_wunsch --scoreonly --file pairs.fa` | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
 | Best local hit | `./bin/smith_waterman --maxhits 1 --file pairs.fa.gz` | Certified exact banded Smith-Waterman on similar large pairs and $O(n)$-memory rectangle scans otherwise; skips indexing sub-optimal hits (add opt-in `--fastlocal` for ~4 MiB verified BiWFA/linear reconstruction) |
@@ -106,25 +106,27 @@ The library depends on nothing but pthreads; the command line tools also need zl
 
 ## How it compares to other exact aligners
 
-Five-seed median wall time and peak RSS on a standard 8-core Linux desktop (AMD Ryzen 7 5700G, GCC 13.3.0 `-O3`, default DNA global `+1 / -2 / -4 / -1`; every tool programmatically asserted to return the identical optimal score):
+Five-seed median wall time and peak RSS on a standard 8-core Linux desktop (AMD Ryzen 7 5700G, GCC 13.3.0 `-O3`, default DNA global `+1 / -2 / -4 / -1`, v2.2.0; every tool programmatically asserted to return the identical optimal score):
 
 | Global 50 kb DNA (`+1/-2/-4/-1`) | 1% sub. | 10% sub. | Unrelated | Peak RSS (1% / 10% / unrel.) |
 |---|---:|---:|---:|---:|
-| **Nucleics Align `--wfa` (1T)** | 41.8 ms | *(falls back)* | *(falls back)* | 3.2 MiB |
-| **Nucleics Align default (1T)** | 67.4 ms | 498.3 ms | 665.9 ms | 22.7 / 558.8 / 2,392 MiB |
-| **Nucleics Align `--linear` (1T)** | 116.8 ms | 378.3 ms | 581.8 ms | **4.3 / 4.7 / 6.3 MiB** |
-| **Nucleics Align `--linear` (8T)** | 86.5 ms | **143.1 ms** | **203.3 ms** | **4.8 / 5.6 / 6.8 MiB** |
-| `WFA2 BiWFA` (1T) | **19.6 ms** | 894.0 ms | 11,096.9 ms | 5.4 / 18.5 / 44.2 MiB |
-| `ksw2` (unbanded SSE4.1, 1T) | 2,540.0 ms | 2,537.5 ms | 2,502.7 ms | 2,762 / 2,759 / 2,762 MiB |
-| `ksw2` (enclosing band $w=b+\|D\|$, 1T) | 84.6 ms | — | — | 89.7 MiB |
-| `parasail` (scan32 AVX2, 1T) | 6,086.1 ms | 6,066.8 ms | 6,210.4 ms | 9,541 / 9,534 / 9,540 MiB |
+| **Nucleics Align `--wfa` (1T)** | **7.25 ms** | *(falls back: 397.9 ms)* | *(falls back: 672.6 ms)* | **4.0** / 26.4 / 2,392 MiB |
+| **Nucleics Align default (1T)** | 8.00 ms | 329.7 ms | 601.6 ms | **4.1 / 26.3** / 2,392 MiB |
+| **Nucleics Align `--linear` (1T)** | 8.33 ms | 362.8 ms | 566.7 ms | **4.1 / 5.1 / 6.4 MiB** |
+| **Nucleics Align `--linear` (8T)** | 8.13 ms | **136.9 ms** | **191.0 ms** | **4.0 / 6.2 / 7.4 MiB** |
+| `WFA2 BiWFA` (1T) | 17.78 ms | 853.9 ms | 10,008.4 ms | 5.5 / 18.5 / 44.4 MiB |
+| `ksw2` (unbanded SSE4.1, 1T) | 2,338.4 ms | 2,321.4 ms | 2,337.4 ms | 2,762 / 2,760 / 2,762 MiB |
+| `ksw2` (enclosing band $w=b+\|D\|$, 1T) | 81.55 ms | — | — | 89.6 MiB |
+| `parasail` (scan32 AVX2, 1T) | 5,531.9 ms | 5,584.1 ms | 5,698.1 ms | 9,542 / 9,535 / 9,540 MiB |
 
-Key crossovers across all benchmarks (20 kb–1 Mb DNA, real genomes, and BLOSUM62 proteins):
-- **Divergent & unrelated DNA (20–50 kb):** single-threaded `--linear` uses **3.1–6.3 MiB** and leads every single-threaded comparator—**3.9–6.7×** faster than unbanded `ksw2` (134–587× less RAM), **8.5–16.0×** faster than 32-bit `parasail` (392–2,029× less RAM), **2.1–2.4×** faster than `WFA2 BiWFA` at 10%, and **14.8–19.1×** faster on unrelated pairs (up to **54.6× faster** on 8 threads). Across all six 20–50 kb workloads, single-threaded `--linear` is **3.9–21.7×** faster than unbanded `ksw2` and **8.5–52.1×** faster than `parasail`.
-- **Megabase & real genomes (8T):** aligns 29.9 kb SARS-CoV-2 in **4.9 ms** (2.7 MiB, `--wfa`), 197 kb Mpox in **7.4 ms** global / **180.5 ms** exact best-hit local, 580 kb *M. genitalium* in **1.47 s** (28.2 MiB, `--linear`), and **1 Mb at 1%** in **3.06 s** (296 MiB, `full`) or **3.96 s** (50 MiB, `--linear`)—both faster than single-threaded `WFA2 BiWFA` (**4.29 s**). At 1 Mb 0.1%, `--wfa` takes **174.2 ms** (11 MiB).
-- **Local, edit distance, & proteins:** certified banded local avoids `SSW`'s 16-bit saturation (`32,767`) at 20 kb 1% (**31.6 ms** 8T, 4.4 MiB; **21.3 ms** `--fastlocal`), while `SSW` stays faster 1T at 10%; `--scoreonly` edges out `edlib` at 1% unit-cost edit distance (**3.1 vs 3.5 ms** at 20 kb; **6.2 vs 6.5 ms** at 50 kb); on BLOSUM62 proteins up to 3,066 aa (ATM in **8.8 ms**, 2.5 MiB on 8T), `parasail scan` is faster in-process (2.3–3.7×) while `--linear` cuts peak CLI RAM **3.4–7.8×** on the four larger proteins.
+Key crossovers across all benchmarks (20 kb–1 Mb DNA, real genomes, Waypoint-protocol long reads, and BLOSUM62 proteins):
+- **Similar DNA (20–50 kb at 1%, 1T):** certified interior cuts make every single-threaded mode beat `WFA2 BiWFA` — at 50 kb 1%, `--wfa` (**7.25 ms**), `default` (**8.00 ms**, canonical Gotoh), and `--linear` (**8.33 ms**) are **2.1–2.5× faster** than `WFA2 BiWFA` (**17.78 ms**) and **9.8–11.2× faster** than enclosing-band `ksw2` (**81.55 ms**) in **4.0–4.1 MiB** RAM.
+- **Divergent & unrelated DNA (20–50 kb):** single-threaded `--linear` uses **3.5–6.4 MiB** and leads every single-threaded comparator—**3.4–6.4×** faster than unbanded `ksw2` (128–541× less RAM), **7.7–15.4×** faster than 32-bit `parasail` (373–1,870× less RAM), **1.9–2.4×** faster than `WFA2 BiWFA` at 10%, and **13.5–17.7×** faster on unrelated pairs (**52.4× faster** on 8 threads). Under the 256 MiB band checkpoint cap, `default` at 50 kb 10% drops from 559 to **26.3 MiB** RSS. Across all six 20–50 kb workloads, single-threaded `--linear` is **3.4–281×** faster than unbanded `ksw2` and **7.7–664×** faster than `parasail`.
+- **Megabase & real genomes (8T):** aligns 29.9 kb SARS-CoV-2 in **3.66 ms** (3.3 MiB, `full`), 197 kb Mpox in **17.4–18.9 ms** global / **182.5 ms** exact best-hit local, 580 kb *M. genitalium* in **213.0 ms** (`--wfa`) / **226.2 ms** (`full`, 59.8 MiB — **7.4× faster and 54× less RAM** than v2.1.0), and **1 Mb at 1%** in **127.8 ms** (`--wfa`, 37 MiB), **149.0 ms** (`full`, 38 MiB), or **165.9 ms** (`--linear`, 38 MiB) — **23.9–31.0× faster** than single-threaded `WFA2 BiWFA` (**3,959.9 ms**). At 1 Mb 0.1%, `--linear` takes **93.1 ms** and `--wfa` takes **97.0 ms** (38 MiB).
+- **Waypoint-protocol long reads & tandem repeats (`0/-4/-6/-2`, 1T):** on a 34-pair long-read suite (15–500 kb HiFi/Revio, 30–100 kb 3–5%, 20–100 kb 6–10% ONT with SVs, and 60–100 kb tandem repeats), v2.2.0 achieves a **1.11×** (`pop-os` AVX2) to **1.61×** (Ryzen AI Max+ 395 AVX-512) pooled 30-pair median speedup over `-O3 -march=native` `WFA2 BiWFA` (up to **3.1×** faster on 500 kb Composite HiFi and **4.2×** faster on 80 kb 3% synthetic reads, and **2.0–2.7×** faster on 100 kb tandem repeats across x86-64 and Apple M5 Pro ARM64; see [docs/performance.md](docs/performance.md)).
+- **Local, edit distance, & proteins:** certified banded local avoids `SSW`'s 16-bit saturation (`32,767`) at 20 kb 1% (**27.8 ms** 8T, 4.3 MiB; **19.6 ms** `--fastlocal`), while `SSW` stays faster 1T at 10%; `--scoreonly` beats `edlib` at 1% unit-cost edit distance (**3.35 vs 3.54 ms** at 20 kb; **4.97 vs 6.04 ms** at 50 kb); on BLOSUM62 proteins up to 3,066 aa (ATM in **8.5 ms**, 2.4 MiB on 8T), `parasail scan` is faster in-process (2.3–4.4×) while `--linear` cuts peak CLI RAM **3.2–8.2×** on the four larger proteins.
 
-Global alignment scaling on `pop-os` (AMD Ryzen 7 5700G, 8 default threads, default `make` build):
+Global alignment scaling on `pop-os` (AMD Ryzen 7 5700G, 8 default threads, default `make` build, v2.2.0):
 
 <p align="center">
   <img src="docs/figures/perf-pop-os.svg" width="760" alt="Global alignment wall time on pop-os (Ryzen 7 5700G) across 5 kb to 1 Mb">

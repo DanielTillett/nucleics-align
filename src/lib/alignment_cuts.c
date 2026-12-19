@@ -1,0 +1,720 @@
+/*
+ alignment_cuts.c
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
+ date: Dec 2026
+ */
+
+// Certified interior waypoint cuts for exact global single-affine alignment.
+//
+// Generalizes the disjoint-K-mer directional residual potential certificate
+// (Waypoint Theorem 1) to arbitrary single-affine substitution tables whose
+// matching pairs form equivalence classes scoring smax > mm, with gap_open <= 0
+// and gap_extend < 0:
+//
+//   P(pi) = smax * (|a| + |b|) - 2 * S(pi)       (doubled edit penalty >= 0)
+//   Q(pi) = P(pi) - sigma * (Delta_j - Delta_i)  (tilted penalty, 0 <= sigma <= gamma)
+//
+// With X = 2*(smax - mm), O = -2*gap_open, gamma = smax - 2*gap_extend, any
+// edit breaking d >= 1 disjoint K-mer witnesses along the shorter sequence A
+// pays tilted penalty at least c * d, where
+//   c = min(X, O + gamma - sigma, O + gamma + sigma,
+//           (O + 2*(gamma + sigma)) / 2, K * (gamma + sigma)) > 0.
+//
+// Partitioning A into disjoint K-mers yields absent witnesses (0 occurrences
+// in B) and a strictly monotone chain of unique anchors (1 occurrence in B,
+// counting all overlapping occurrences) with mid-word vertices
+// (i_z, j_z) = (a_z + K/2, b_z + K/2). For any feasible segment upper bounds
+// U_z >= P*(seg_z), prefix sums Pi_z = sum_{t=1}^z U_t, cumulative witness
+// credits C_0 = 0, C_z = c*(W_abs(z) + z) for 1 <= z < r, C_r = c*(W_abs(r)+r),
+// and potential P_z = Pi_z - C_z - sigma*(j_z - i_z):
+//   - Non-strict: min_{a<h} P_a >= max_{b>h} P_b + c guarantees an optimal
+//     global alignment exists through every certified cut (i_h, j_h) without
+//     an open gap straddling it.
+//   - Strict:     min_{a<h} P_a >  max_{b>h} P_b + c guarantees EVERY optimal
+//     global alignment visits (i_h, j_h) via the intact anchor, preserving
+//     canonical DP traceback tie-breaking across independent segments.
+
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <limits.h>
+#include <stdatomic.h>
+
+#include "alignment_cuts.h"
+#include "alignment_alloc.h"
+#include "alignment_macros.h"
+
+bool alignment_cuts_enabled = true;
+size_t alignment_cuts_min_len = 2048;
+
+static atomic_size_t aln_stat_cuts_calls = 0;
+static atomic_size_t aln_stat_cuts_hits = 0;
+static atomic_size_t aln_stat_cuts_total = 0;
+
+void alignment_cuts_counts(size_t *calls, size_t *hits, size_t *total_cuts)
+{
+  if(calls) *calls = atomic_load_explicit(&aln_stat_cuts_calls, memory_order_relaxed);
+  if(hits) *hits = atomic_load_explicit(&aln_stat_cuts_hits, memory_order_relaxed);
+  if(total_cuts) *total_cuts = atomic_load_explicit(&aln_stat_cuts_total, memory_order_relaxed);
+}
+
+// Overflow-safe int64 addition/subtraction/multiplication helpers
+static inline bool i64_add_ok(int64_t a, int64_t b, int64_t *out)
+{
+  if((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) return false;
+  *out = a + b;
+  return true;
+}
+
+static inline bool i64_sub_ok(int64_t a, int64_t b, int64_t *out)
+{
+  if((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) return false;
+  *out = a - b;
+  return true;
+}
+
+static inline bool i64_mul_ok(int64_t a, int64_t b, int64_t *out)
+{
+  if(a == 0 || b == 0) { *out = 0; return true; }
+  if(a == -1 && b == INT64_MIN) return false;
+  if(b == -1 && a == INT64_MIN) return false;
+  if(a > 0) {
+    if(b > 0 && a > INT64_MAX / b) return false;
+    if(b < 0 && b < INT64_MIN / a) return false;
+  } else {
+    if(b > 0 && a < INT64_MIN / b) return false;
+    if(b < 0 && a < INT64_MAX / b) return false;
+  }
+  *out = a * b;
+  return true;
+}
+
+// Group letters of seq_a and seq_b into compact equivalence classes 0..ncls-1
+// where a letter of a and a letter of b match iff they share a class and score
+// exact observed *smax_out, and every cross-class observed pair scores <= *mm_out
+// < *smax_out. Computes actual observed smax (handles negative smax safely).
+static bool cuts_classes(const sub_table_t *t,
+                         const char *a, size_t len_a,
+                         const char *b, size_t len_b,
+                         int cls_a[64], int cls_b[64],
+                         size_t *ncls_out, size_t *b_classes_out,
+                         int *smax_out, int *mm_out)
+{
+  const size_t n = t->n;
+  if(n == 0 || n > 64) return false;
+  bool in_a[64] = {false}, in_b[64] = {false};
+  for(size_t i = 0; i < len_a; i++) in_a[t->code[(unsigned char)a[i]]] = true;
+  for(size_t j = 0; j < len_b; j++) in_b[t->code[(unsigned char)b[j]]] = true;
+
+  // Compute actual observed smax over all matching observed pairs
+  int smax = INT_MIN, mm = INT_MIN;
+  bool have_match = false;
+  for(size_t x = 0; x < n; x++) {
+    if(!in_a[x]) continue;
+    for(size_t y = 0; y < n; y++) {
+      if(!in_b[y]) continue;
+      const int sc = t->scores[y * n + x];
+      if(t->is_match[y * n + x]) {
+        if(!have_match) { smax = sc; have_match = true; }
+        else if(sc != smax) return false; // non-uniform match score
+      } else {
+        if(sc > mm) mm = sc;
+      }
+    }
+  }
+  if(!have_match || mm == INT_MIN || mm >= smax) return false;
+
+  uint64_t set[64] = {0};
+  for(size_t x = 0; x < n; x++) {
+    if(!in_a[x]) continue;
+    for(size_t y = 0; y < n; y++) {
+      if(!in_b[y]) continue;
+      if(t->is_match[y * n + x]) set[x] |= (uint64_t)1 << y;
+    }
+  }
+
+  for(size_t x = 0; x < n; x++) { cls_a[x] = -1; cls_b[x] = -1; }
+  int next_id = 0;
+  // Shared equivalence classes (letters of a matching a non-empty subset of b)
+  for(size_t x = 0; x < n; x++) {
+    if(!in_a[x] || set[x] == 0) continue;
+    int id = -1;
+    for(size_t x2 = 0; x2 < x; x2++) {
+      if(!in_a[x2] || set[x2] == 0) continue;
+      if((set[x] & set[x2]) != 0) {
+        if(set[x] != set[x2]) return false; // overlapping non-identical match sets
+        id = cls_a[x2];
+        break;
+      }
+    }
+    if(id < 0) {
+      id = next_id++;
+      for(size_t y = 0; y < n; y++) {
+        if(!((set[x] >> y) & 1)) continue;
+        if(cls_b[y] >= 0 && cls_b[y] != id) return false;
+        cls_b[y] = id;
+      }
+    }
+    cls_a[x] = id;
+  }
+  // Distinct classes for letters of b matching nothing in a
+  for(size_t y = 0; y < n; y++) {
+    if(in_b[y] && cls_b[y] < 0) cls_b[y] = next_id++;
+  }
+  size_t b_classes = (size_t)next_id;
+  // Distinct classes for letters of a matching nothing in b
+  for(size_t x = 0; x < n; x++) {
+    if(in_a[x] && cls_a[x] < 0) cls_a[x] = next_id++;
+  }
+  if(next_id <= 0) return false;
+  *ncls_out = (size_t)next_id;
+  *b_classes_out = b_classes >= 2 ? b_classes : 2;
+  *smax_out = smax;
+  *mm_out = mm;
+  return true;
+}
+
+static size_t cuts_pick_k(size_t lb, size_t b_classes, int bits, size_t k_override)
+{
+  if(k_override > 0) {
+    if(k_override < 2 || k_override > 15 || k_override * (size_t)bits > 62)
+      return 0;
+    return k_override;
+  }
+  size_t k = 8;
+  double expected = (double)lb;
+  for(size_t i = 0; i < k; i++) expected /= (double)b_classes;
+  while(expected > 0.05 && k < 14 && (k + 1) * (size_t)bits <= 62) {
+    expected /= (double)b_classes;
+    k++;
+  }
+  if(k * (size_t)bits > 62) {
+    k = 62 / (size_t)bits;
+    if(k < 2) return 0;
+  }
+  return k;
+}
+
+static int64_t cuts_credit(int64_t X, int64_t O, int64_t gamma, int64_t sigma,
+                           size_t K)
+{
+  if(sigma < 0 || sigma > gamma) return 0;
+  int64_t gs = gamma + sigma;
+  int64_t c = X;
+  int64_t ins = O + (gamma - sigma);
+  int64_t del1 = O + gs;
+  int64_t del2 = (O + 2 * gs) / 2;
+  int64_t delk;
+  if(ins < c) c = ins;
+  if(del1 < c) c = del1;
+  if(del2 < c) c = del2;
+  if(i64_mul_ok((int64_t)K, gs, &delk) && delk < c) c = delk;
+  return c;
+}
+
+// Open-addressing exact K-mer hash map for B (stores exact key+1, 0 = empty)
+typedef struct {
+  uint64_t key1; // key + 1 (0 = empty)
+  uint32_t pos;  // 0-based position in B, or UINT32_MAX if >= 2 occurrences
+} kmer_slot_t;
+
+static inline uint64_t mix64(uint64_t x)
+{
+  x ^= x >> 30;
+  x *= 0xbf58476d1ce4e5b9ULL;
+  x ^= x >> 27;
+  x *= 0x94d049bb133111ebULL;
+  x ^= x >> 31;
+  return x;
+}
+
+static inline int sub_pair(const sub_table_t *t, bool swapped,
+                           unsigned char ca, unsigned char cb)
+{
+  // ca is from shorter sequence sa, cb is from longer sequence sb.
+  // t->scores is indexed as [orig_b_code * n + orig_a_code].
+  const size_t code_sa = t->code[ca], code_sb = t->code[cb];
+  return swapped ? t->scores[code_sa * t->n + code_sb]
+                 : t->scores[code_sb * t->n + code_sa];
+}
+
+// Score-only narrow banded Gotoh pilot for a segment middle (ra x rb),
+// returning a valid feasible alignment score (charging full gap opens).
+// Uses reusable scratch buffer (resized on demand).
+typedef struct {
+  int64_t *buf;
+  size_t cap;
+} pilot_scratch_t;
+
+static bool pilot_banded_score(const sub_table_t *t, const scoring_t *sc,
+                               bool swapped,
+                               const char *sa, size_t ra,
+                               const char *sb, size_t rb,
+                               size_t bw, pilot_scratch_t *scr,
+                               int64_t *score_out)
+{
+  const int64_t NEG = INT64_MIN / 4;
+  const int64_t g = sc->gap_open, h = sc->gap_extend;
+  const size_t row_len = rb + 1;
+  if(row_len > SIZE_MAX / 4) return false;
+  if(4 * row_len > scr->cap) {
+    size_t ncap = MAX2(4 * row_len, scr->cap * 2);
+    int64_t *nb = aln_realloc(scr->buf, ncap * sizeof(int64_t));
+    if(nb == NULL) return false;
+    scr->buf = nb;
+    scr->cap = ncap;
+  }
+  int64_t *pH = scr->buf;
+  int64_t *pD = pH + row_len;
+  int64_t *cH = pD + row_len;
+  int64_t *cD = cH + row_len;
+
+  // Band diagonals d = j - i around [min(0, D) - bw .. max(0, D) + bw]
+  // where D = rb - ra, or proportional center j_mid = i * rb / ra +/- bw
+  // Using proportional center + bw ensures the band always spans (0,0)->(ra,rb)
+  // even when ra != rb, with half-width bw >= 1.
+  size_t prev_lo = 0, prev_hi = MIN2(rb, bw);
+  pH[0] = 0;
+  pD[0] = NEG;
+  for(size_t j = 1; j <= prev_hi; j++) {
+    pH[j] = g + (int64_t)j * h;
+    pD[j] = NEG;
+  }
+
+  for(size_t i = 1; i <= ra; i++) {
+    const size_t center = (size_t)(((uint64_t)i * (uint64_t)rb) / (uint64_t)ra);
+    const size_t lo = center > bw ? center - bw : 0;
+    const size_t hi = center + bw < rb ? center + bw : rb;
+    // Mark columns in [prev_hi+1 .. hi] as NEG in previous row
+    for(size_t j = prev_hi + 1; j <= hi; j++) {
+      pH[j] = NEG;
+      pD[j] = NEG;
+    }
+    int64_t e_val = NEG;
+    if(lo == 0) {
+      cH[0] = g + (int64_t)i * h;
+      cD[0] = cH[0];
+      e_val = NEG;
+    }
+    const size_t j0 = lo == 0 ? 1 : lo;
+    const unsigned char ca = (unsigned char)sa[i - 1];
+    for(size_t j = j0; j <= hi; j++) {
+      // Deletion (vertical, from i-1, j)
+      int64_t upH = (j >= prev_lo && j <= prev_hi) ? pH[j] : NEG;
+      int64_t upD = (j >= prev_lo && j <= prev_hi) ? pD[j] : NEG;
+      int64_t d_val = MAX2(upD + h, upH + g + h);
+      // Insertion (horizontal, from i, j-1)
+      int64_t leftH = (j > lo) ? cH[j - 1] : NEG;
+      e_val = (j > lo) ? MAX2(e_val + h, leftH + g + h) : NEG;
+      // Match/mismatch (diagonal, from i-1, j-1)
+      int64_t diagH = (j - 1 >= prev_lo && j - 1 <= prev_hi) ? pH[j - 1] : NEG;
+      int64_t m_val = diagH > NEG / 2 ? diagH + sub_pair(t, swapped, ca, (unsigned char)sb[j - 1]) : NEG;
+      int64_t best = MAX3(m_val, d_val, e_val);
+      cH[j] = best;
+      cD[j] = d_val;
+    }
+    int64_t *tmp = pH; pH = cH; cH = tmp;
+    tmp = pD; pD = cD; cD = tmp;
+    prev_lo = lo;
+    prev_hi = hi;
+  }
+  if(rb < prev_lo || rb > prev_hi || pH[rb] <= NEG / 2) return false;
+  *score_out = pH[rb];
+  return true;
+}
+
+// Compute a valid feasible doubled-penalty upper bound U >= P*(sa[0..da), sb[0..db))
+static bool segment_upper_bound(const sub_table_t *t, const scoring_t *sc,
+                                bool swapped, int64_t smax, int64_t X,
+                                const char *sa, size_t da,
+                                const char *sb, size_t db,
+                                pilot_scratch_t *scr, int64_t *u_out,
+                                bool *exact_match_out)
+{
+  const size_t min_d = MIN2(da, db);
+  // Strip exact smax-matching prefix (LCP) and suffix (LCS)
+  size_t lcp = 0;
+  while(lcp < min_d && sub_pair(t, swapped, (unsigned char)sa[lcp],
+                                (unsigned char)sb[lcp]) == smax)
+    lcp++;
+  size_t lcs = 0;
+  while(lcp + lcs < min_d &&
+        sub_pair(t, swapped, (unsigned char)sa[da - 1 - lcs],
+                 (unsigned char)sb[db - 1 - lcs]) == smax)
+    lcs++;
+
+  const size_t ra = da - lcp - lcs;
+  const size_t rb = db - lcp - lcs;
+  if(ra == 0 && rb == 0) {
+    *u_out = 0;
+    *exact_match_out = true;
+    return true;
+  }
+  *exact_match_out = false;
+
+  const char *ma = sa + lcp, *mb = sb + lcp;
+  const size_t mr = MIN2(ra, rb);
+  const size_t gap = ra > rb ? ra - rb : rb - ra;
+  const int64_t gap_sc = gap > 0 ? (int64_t)sc->gap_open + (int64_t)gap * (int64_t)sc->gap_extend : 0;
+
+  // Tier 1: best of [diagonal prefix + trailing gap] vs [leading gap + diagonal suffix]
+  int64_t s1 = gap_sc, s2 = gap_sc;
+  for(size_t i = 0; i < mr; i++)
+    s1 += sub_pair(t, swapped, (unsigned char)ma[i], (unsigned char)mb[i]);
+  if(gap > 0 && mr > 0) {
+    const size_t oa = ra > rb ? gap : 0;
+    const size_t ob = rb > ra ? gap : 0;
+    for(size_t i = 0; i < mr; i++)
+      s2 += sub_pair(t, swapped, (unsigned char)ma[oa + i], (unsigned char)mb[ob + i]);
+  } else {
+    s2 = s1;
+  }
+  int64_t best_mid = MAX2(s1, s2);
+
+  // Convert middle score to doubled penalty: smax*(ra+rb) - 2*best_mid
+  int64_t sum_len, base_term, dbl_sc, pen;
+  if(!i64_add_ok((int64_t)ra, (int64_t)rb, &sum_len) ||
+     !i64_mul_ok(smax, sum_len, &base_term) ||
+     !i64_mul_ok(2, best_mid, &dbl_sc) ||
+     !i64_sub_ok(base_term, dbl_sc, &pen))
+    return false;
+
+  // Tier 2: narrow banded Gotoh pilot when middle has multiple edits and is moderate size
+  if(pen > X && ra > 0 && rb > 0 && ra + rb <= 4096) {
+    const size_t bw = MIN2((size_t)24, MAX2((size_t)8, (ra + rb) / 24));
+    int64_t band_sc;
+    if(pilot_banded_score(t, sc, swapped, ma, ra, mb, rb, bw, scr, &band_sc) &&
+       band_sc > best_mid) {
+      int64_t dbl_b, pen_b;
+      if(i64_mul_ok(2, band_sc, &dbl_b) && i64_sub_ok(base_term, dbl_b, &pen_b) &&
+         pen_b < pen)
+        pen = pen_b;
+    }
+  }
+  if(pen < 0) return false; // impossible under valid smax >= all pair scores
+  *u_out = pen;
+  return true;
+}
+
+typedef struct {
+  uint32_t a_pos;
+  uint32_t b_pos;
+  uint32_t abs_before;
+} cand_t;
+
+// Evaluate certification condition for a given slope sigma and credit c.
+// Writes certified anchor indices (1..r-1) into cert_idx and returns count.
+static size_t certify_with_slope(size_t r,
+                                 const size_t *ia, const size_t *ib,
+                                 const uint32_t *wabs, const int64_t *Pi,
+                                 int64_t sigma, int64_t c, bool strict,
+                                 int64_t *P, int64_t *pref_min,
+                                 size_t *cert_idx)
+{
+  if(c <= 0) return 0;
+  for(size_t z = 0; z <= r; z++) {
+    int64_t witnesses = (int64_t)wabs[z] + (int64_t)z; // C_0=0, C_z=c*(W_abs(z)+z), C_r=c*(W_abs(r)+r)
+    int64_t C_z, diff_ji, tilt, t1, pz;
+    if(!i64_mul_ok(c, witnesses, &C_z)) return 0;
+    if(!i64_sub_ok((int64_t)ib[z], (int64_t)ia[z], &diff_ji)) return 0;
+    if(!i64_mul_ok(sigma, diff_ji, &tilt)) return 0;
+    if(!i64_sub_ok(Pi[z], C_z, &t1)) return 0;
+    if(!i64_sub_ok(t1, tilt, &pz)) return 0;
+    P[z] = pz;
+  }
+
+  pref_min[0] = P[0];
+  for(size_t z = 1; z < r; z++)
+    pref_min[z] = MIN2(pref_min[z - 1], P[z]);
+
+  size_t ncert = 0;
+  int64_t suff_max = P[r];
+  for(size_t h = r - 1; h >= 1; h--) {
+    int64_t rhs;
+    if(!i64_add_ok(suff_max, c, &rhs)) return 0;
+    const bool ok = strict ? (pref_min[h - 1] > rhs) : (pref_min[h - 1] >= rhs);
+    if(ok) cert_idx[ncert++] = h;
+    suff_max = MAX2(suff_max, P[h]);
+  }
+  // Reverse cert_idx into ascending order
+  for(size_t i = 0; i < ncert / 2; i++) {
+    size_t tmp = cert_idx[i];
+    cert_idx[i] = cert_idx[ncert - 1 - i];
+    cert_idx[ncert - 1 - i] = tmp;
+  }
+  return ncert;
+}
+
+bool alignment_find_cuts(const sub_table_t *table, const scoring_t *scoring,
+                         const char *a, size_t len_a,
+                         const char *b, size_t len_b,
+                         bool strict, size_t k_override,
+                         aln_cut_t **cuts_out, size_t *ncuts_out)
+{
+  *cuts_out = NULL;
+  *ncuts_out = 0;
+  if(table == NULL || scoring == NULL) return false;
+  const size_t min_len = k_override > 0 ? k_override : alignment_cuts_min_len;
+  if(len_a < min_len || len_b < min_len) return false;
+  if(len_a >= (size_t)UINT32_MAX || len_b >= (size_t)UINT32_MAX) return false;
+  if(scoring->no_start_gap_penalty || scoring->no_end_gap_penalty ||
+     scoring->no_gaps_in_a || scoring->no_gaps_in_b ||
+     scoring->no_gaps_in_longest || scoring->no_mismatches)
+    return false;
+  if(scoring->gap_open > 0 || scoring->gap_extend >= 0) return false;
+
+  int cls_orig_a[64], cls_orig_b[64];
+  size_t ncls = 0, b_classes = 2;
+  int smax_i = 0, mm_i = 0;
+  if(!cuts_classes(table, a, len_a, b, len_b, cls_orig_a, cls_orig_b,
+                   &ncls, &b_classes, &smax_i, &mm_i))
+    return false;
+
+  const int64_t smax = smax_i, mm = mm_i;
+  int64_t X, O, gamma, diff_sm;
+  if(!i64_sub_ok(smax, mm, &diff_sm) || !i64_mul_ok(2, diff_sm, &X) || X <= 0)
+    return false;
+  if(!i64_mul_ok(-2, (int64_t)scoring->gap_open, &O) || O < 0) return false;
+  int64_t two_e;
+  if(!i64_mul_ok(2, (int64_t)scoring->gap_extend, &two_e) ||
+     !i64_sub_ok(smax, two_e, &gamma) || gamma <= 0)
+    return false;
+
+  int bits = 1;
+  while(((size_t)1 << bits) < ncls) bits++;
+
+  // Put disjoint K-mers on the shorter sequence (sa, la <= lb)
+  const bool swapped = (len_a > len_b);
+  const char *sa = swapped ? b : a;
+  const char *sb = swapped ? a : b;
+  const size_t la = swapped ? len_b : len_a;
+  const size_t lb = swapped ? len_a : len_b;
+  const int *cls_sa = swapped ? cls_orig_b : cls_orig_a;
+  const int *cls_sb = swapped ? cls_orig_a : cls_orig_b;
+
+  const size_t K = cuts_pick_k(lb, b_classes, bits, k_override);
+  if(K < 2 || la < K || lb < K) return false;
+
+  const int64_t c_dir = cuts_credit(X, O, gamma, gamma, K);
+  const int64_t c_sym = cuts_credit(X, O, gamma, 0, K);
+  if(c_dir <= 0 && c_sym <= 0) return false;
+
+  atomic_fetch_add_explicit(&aln_stat_cuts_calls, 1, memory_order_relaxed);
+
+  // Build exact open-addressing K-mer hash table of B (counting ALL overlapping copies)
+  const size_t nb = lb - K + 1;
+  size_t hcap = 64;
+  while(hcap < nb * 2 && hcap < ((size_t)1 << 30)) hcap <<= 1;
+  if(hcap < nb + 1) return false;
+  kmer_slot_t *htab = aln_calloc(hcap, sizeof(kmer_slot_t));
+  if(htab == NULL) return false;
+  const size_t hmask = hcap - 1;
+  const uint64_t kmask = (((uint64_t)1 << (bits * K - 1)) << 1) - 1;
+
+  uint64_t key = 0;
+  for(size_t j = 0; j < lb; j++) {
+    key = ((key << bits) | (uint64_t)cls_sb[table->code[(unsigned char)sb[j]]]) & kmask;
+    if(j + 1 >= K) {
+      const uint64_t key1 = key + 1;
+      const uint32_t pos = (uint32_t)(j + 1 - K);
+      size_t idx = (size_t)mix64(key) & hmask;
+      for(;;) {
+        if(htab[idx].key1 == 0) {
+          htab[idx].key1 = key1;
+          htab[idx].pos = pos;
+          break;
+        }
+        if(htab[idx].key1 == key1) {
+          htab[idx].pos = UINT32_MAX; // multiple occurrences in B
+          break;
+        }
+        idx = (idx + 1) & hmask;
+      }
+    }
+  }
+
+  // Scan disjoint non-overlapping K-mers of A
+  const size_t nblocks = la / K;
+  cand_t *cands = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(cand_t));
+  if(cands == NULL) { free(htab); return false; }
+
+  size_t ncands = 0;
+  uint32_t abs_count = 0;
+  for(size_t blk = 0; blk < nblocks; blk++) {
+    const size_t s = blk * K;
+    uint64_t akey = 0;
+    for(size_t t = 0; t < K; t++)
+      akey = (akey << bits) | (uint64_t)cls_sa[table->code[(unsigned char)sa[s + t]]];
+    const uint64_t key1 = akey + 1;
+    size_t idx = (size_t)mix64(akey) & hmask;
+    bool found = false;
+    uint32_t bpos = UINT32_MAX;
+    for(;;) {
+      if(htab[idx].key1 == 0) break;
+      if(htab[idx].key1 == key1) { found = true; bpos = htab[idx].pos; break; }
+      idx = (idx + 1) & hmask;
+    }
+    if(!found) {
+      abs_count++;
+    } else if(bpos != UINT32_MAX) {
+      cands[ncands].a_pos = (uint32_t)s;
+      cands[ncands].b_pos = bpos;
+      cands[ncands].abs_before = abs_count;
+      ncands++;
+    }
+  }
+  free(htab);
+
+  if(ncands == 0) { free(cands); return false; }
+
+  // Longest strictly increasing subsequence (LIS) on b_pos in O(ncands log ncands)
+  size_t *tail_idx = aln_malloc(ncands * sizeof(size_t));
+  size_t *prev_idx = aln_malloc(ncands * sizeof(size_t));
+  if(tail_idx == NULL || prev_idx == NULL) {
+    free(tail_idx); free(prev_idx); free(cands);
+    return false;
+  }
+  size_t lis_len = 0;
+  for(size_t i = 0; i < ncands; i++) {
+    const uint32_t bp = cands[i].b_pos;
+    size_t lo = 0, hi = lis_len;
+    while(lo < hi) {
+      const size_t mid = lo + (hi - lo) / 2;
+      if(cands[tail_idx[mid]].b_pos < bp) lo = mid + 1;
+      else hi = mid;
+    }
+    prev_idx[i] = lo > 0 ? tail_idx[lo - 1] : SIZE_MAX;
+    tail_idx[lo] = i;
+    if(lo == lis_len) lis_len++;
+  }
+
+  const size_t r = lis_len + 1;
+  size_t *ia = aln_malloc((r + 1) * sizeof(size_t));
+  size_t *ib = aln_malloc((r + 1) * sizeof(size_t));
+  uint32_t *wabs = aln_malloc((r + 1) * sizeof(uint32_t));
+  int64_t *Pi = aln_malloc((r + 1) * sizeof(int64_t));
+  int64_t *P = aln_malloc((r + 1) * sizeof(int64_t));
+  int64_t *pref_min = aln_malloc((r + 1) * sizeof(int64_t));
+  size_t *cert_idx = aln_malloc((r + 1) * sizeof(size_t));
+  bool *seg_exact = aln_malloc((r + 1) * sizeof(bool));
+  if(ia == NULL || ib == NULL || wabs == NULL || Pi == NULL ||
+     P == NULL || pref_min == NULL || cert_idx == NULL || seg_exact == NULL) {
+    free(tail_idx); free(prev_idx); free(cands);
+    free(ia); free(ib); free(wabs); free(Pi); free(P);
+    free(pref_min); free(cert_idx); free(seg_exact);
+    return false;
+  }
+
+  ia[0] = 0; ib[0] = 0; wabs[0] = 0;
+  ia[r] = la; ib[r] = lb; wabs[r] = abs_count;
+  const size_t half_k = K / 2;
+  for(size_t pos = lis_len, cur = tail_idx[lis_len - 1]; pos > 0; pos--) {
+    ia[pos] = (size_t)cands[cur].a_pos + half_k;
+    ib[pos] = (size_t)cands[cur].b_pos + half_k;
+    wabs[pos] = cands[cur].abs_before;
+    cur = prev_idx[cur];
+  }
+  free(tail_idx);
+  free(prev_idx);
+  free(cands);
+
+  // Compute feasible segment upper bounds U_z and prefix sums Pi_z
+  pilot_scratch_t scr = {NULL, 0};
+  Pi[0] = 0;
+  seg_exact[0] = false;
+  bool u_ok = true;
+  for(size_t z = 1; z <= r; z++) {
+    int64_t u = 0;
+    if(!segment_upper_bound(table, scoring, swapped, smax, X,
+                            sa + ia[z - 1], ia[z] - ia[z - 1],
+                            sb + ib[z - 1], ib[z] - ib[z - 1],
+                            &scr, &u, &seg_exact[z]) ||
+       !i64_add_ok(Pi[z - 1], u, &Pi[z])) {
+      u_ok = false;
+      break;
+    }
+  }
+  free(scr.buf);
+
+  size_t ncert = 0;
+  if(u_ok) {
+    // Prefer directional pricing (sigma = gamma) when its credit >= symmetric,
+    // else symmetric (sigma = 0); fall back to the other slope if 0 cuts found
+    int64_t s1 = (c_dir >= c_sym && c_dir > 0) ? gamma : 0;
+    int64_t c1 = (s1 == gamma) ? c_dir : c_sym;
+    int64_t s2 = (s1 == gamma) ? 0 : gamma;
+    int64_t c2 = (s2 == gamma) ? c_dir : c_sym;
+    ncert = certify_with_slope(r, ia, ib, wabs, Pi, s1, c1, strict,
+                               P, pref_min, cert_idx);
+    if(ncert == 0 && c2 > 0) {
+      ncert = certify_with_slope(r, ia, ib, wabs, Pi, s2, c2, strict,
+                                 P, pref_min, cert_idx);
+    }
+  }
+
+  bool ok = false;
+  if(ncert > 0) {
+    // Collapse consecutive all-exact certified spans while retaining every
+    // cut that bounds a non-exact segment (any subset of certified cuts is
+    // also a valid certified cut set)
+    aln_cut_t *out = aln_malloc((ncert + 2) * sizeof(aln_cut_t));
+    if(out != NULL) {
+      size_t m = 0;
+      out[m].a = 0; out[m].b = 0; m++;
+      size_t prev_z = 0;
+      // Precompute prefix count of non-exact segments so we can test in O(1)
+      // whether all segments in (z1..z2] are exact matches
+      size_t *non_exact = aln_malloc((r + 1) * sizeof(size_t));
+      if(non_exact != NULL) {
+        non_exact[0] = 0;
+        for(size_t z = 1; z <= r; z++)
+          non_exact[z] = non_exact[z - 1] + (seg_exact[z] ? 0 : 1);
+        for(size_t ci = 0; ci < ncert; ci++) {
+          const size_t h = cert_idx[ci];
+          const size_t next_z = (ci + 1 < ncert) ? cert_idx[ci + 1] : r;
+          const bool left_exact = (non_exact[h] == non_exact[prev_z]);
+          const bool right_exact = (non_exact[next_z] == non_exact[h]);
+          // Drop interior cut only if both sides are pure exact-match runs
+          if(left_exact && right_exact) continue;
+          out[m].a = swapped ? ib[h] : ia[h];
+          out[m].b = swapped ? ia[h] : ib[h];
+          m++;
+          prev_z = h;
+        }
+        if(m == 1 && ncert > 0) {
+          // Entire alignment is an exact match between certified cuts: keep
+          // one interior cut so callers hit their O(n) exact-match fast path
+          const size_t h = cert_idx[0];
+          out[m].a = swapped ? ib[h] : ia[h];
+          out[m].b = swapped ? ia[h] : ib[h];
+          m++;
+        }
+        free(non_exact);
+      } else {
+        for(size_t ci = 0; ci < ncert; ci++) {
+          const size_t h = cert_idx[ci];
+          out[m].a = swapped ? ib[h] : ia[h];
+          out[m].b = swapped ? ia[h] : ib[h];
+          m++;
+        }
+      }
+      if(m >= 2) {
+        out[m].a = len_a;
+        out[m].b = len_b;
+        m++;
+        *cuts_out = out;
+        *ncuts_out = m;
+        ok = true;
+        atomic_fetch_add_explicit(&aln_stat_cuts_hits, 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&aln_stat_cuts_total, m - 2, memory_order_relaxed);
+      } else {
+        free(out);
+      }
+    }
+  }
+
+  free(ia); free(ib); free(wabs); free(Pi); free(P);
+  free(pref_min); free(cert_idx); free(seg_exact);
+  return ok;
+}

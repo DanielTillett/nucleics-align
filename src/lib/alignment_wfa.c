@@ -36,6 +36,11 @@
     !defined(ALN_TSAN) && !defined(ALN_NO_SIMD)
 #  include <immintrin.h>
 #  define WFA_HAS_X86_AVX2 1
+#elif (defined(__aarch64__) || defined(__ARM_NEON)) && \
+      defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ && \
+      !defined(ALN_NO_SIMD)
+#  include <arm_neon.h>
+#  define WFA_HAS_ARM64_NEON 1
 #endif
 
 // Diagonal k = h - v of text b (h) and pattern a (v); offsets are h
@@ -570,6 +575,88 @@ static int32_t wf_extend_lim_loop_avx2(const uint8_t *a, const uint8_t *b,
   }
   return mh;
 }
+#elif defined(WFA_HAS_ARM64_NEON)
+static int32_t wf_extend_loop_neon(const uint8_t *a, const uint8_t *b,
+                                   int32_t lo, int32_t hi, int32_t *moff,
+                                   int32_t mh)
+{
+  for(int32_t k = lo; k <= hi; k++) {
+    int32_t best = moff[k - lo];
+    if(best >= 0) {
+      int32_t v = best - k, h = best;
+      // Fast 8-byte GPR check avoids NEON-to-GPR transfer latency on short runs
+      uint64_t x, y;
+      memcpy(&x, a + v, 8);
+      memcpy(&y, b + h, 8);
+      uint64_t d = x ^ y;
+      if(d != 0) {
+        h += __builtin_ctzll(d) >> 3;
+      } else {
+        v += 8;
+        h += 8;
+        for(;;) {
+          uint8x16_t va = vld1q_u8(a + v);
+          uint8x16_t vb = vld1q_u8(b + h);
+          uint8x16_t neq = vmvnq_u8(vceqq_u8(va, vb));
+          uint8x8_t nib = vshrn_n_u16(vreinterpretq_u16_u8(neq), 4);
+          uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(nib), 0);
+          if(mask != 0) {
+            h += __builtin_ctzll(mask) >> 2;
+            break;
+          }
+          v += 16;
+          h += 16;
+        }
+      }
+      moff[k - lo] = h;
+      if(h > mh) mh = h;
+    }
+  }
+  return mh;
+}
+
+static int32_t wf_extend_lim_loop_neon(const uint8_t *a, const uint8_t *b,
+                                       int32_t m, int32_t nb,
+                                       int32_t lo, int32_t hi, int32_t *moff,
+                                       int32_t mh)
+{
+  for(int32_t k = lo; k <= hi; k++) {
+    int32_t best = moff[k - lo];
+    if(best >= 0) {
+      int32_t v = best - k, h = best;
+      if(v + 8 <= m && h + 8 <= nb) {
+        uint64_t x, y;
+        memcpy(&x, a + v, 8);
+        memcpy(&y, b + h, 8);
+        uint64_t d = x ^ y;
+        if(d != 0) {
+          h += __builtin_ctzll(d) >> 3;
+          goto done_k;
+        }
+        v += 8;
+        h += 8;
+      }
+      while(v + 16 <= m && h + 16 <= nb) {
+        uint8x16_t va = vld1q_u8(a + v);
+        uint8x16_t vb = vld1q_u8(b + h);
+        uint8x16_t neq = vmvnq_u8(vceqq_u8(va, vb));
+        uint8x8_t nib = vshrn_n_u16(vreinterpretq_u16_u8(neq), 4);
+        uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(nib), 0);
+        if(mask != 0) {
+          h += __builtin_ctzll(mask) >> 2;
+          goto done_k;
+        }
+        v += 16;
+        h += 16;
+      }
+      h += wf_extend_lim(a, b, v, h, m, nb);
+    done_k:
+      moff[k - lo] = h;
+      if(h > mh) mh = h;
+    }
+  }
+  return mh;
+}
 #endif
 
 typedef enum { WFA_M = 0, WFA_I = 1, WFA_D = 2 } wfa_state_t;
@@ -591,13 +678,26 @@ typedef struct {
 } wf_dir_t;
 
 // What every sub-problem of the bidirectional alignment shares: the
-// penalties, the null wavefront buffer (and the out-of-memory flag) and the
+// penalties, the null wavefront buffer (and the out-of-memory flag), the
+// reusable forward/reverse ring buffers (left and right children run
+// sequentially after the parent finishes its meeting search), and the
 // diagonal updates left in the budget
 typedef struct {
   long long px, po, pe;
   wf_null_t *null_wf;
+  wf_slot_t *fwd, *rev;
+  size_t ring;
   size_t *budget_left;
 } biwfa_ctx_t;
+
+static inline void wf_ring_reset(wf_slot_t *slots, size_t ring)
+{
+  for(size_t i = 0; i < ring; i++) {
+    slots[i].m.lo = 1; slots[i].m.hi = 0; slots[i].m.off = slots[i].m.buf;
+    slots[i].i.lo = 1; slots[i].i.hi = 0; slots[i].i.off = slots[i].i.buf;
+    slots[i].d.lo = 1; slots[i].d.hi = 0; slots[i].d.off = slots[i].d.buf;
+  }
+}
 
 // A sub-problem: a[0..m) against b[0..nb) as class strings forward (a, b)
 // and reversed (ra, rb: the reversed whole strings' suffixes) and as letters
@@ -797,34 +897,41 @@ static size_t wf_step(const wf_dir_t *d, long long s, int32_t *max_h)
       moff[k - lo] = (best >= 0 && best - k >= 0) ? best : WFA_NONE;
     }
   }
-  // Loop 2: match extension (32-byte AVX2 where supported, else 8-byte scalar)
+  // Loop 2: match extension (32-byte AVX2 / 16-byte NEON where supported, else 8-byte scalar)
   int32_t mh = max_h ? *max_h : 0;
 #ifdef WFA_HAS_X86_AVX2
   if(wfa_cpu_avx2()) {
     mh = padded ? wf_extend_loop_avx2(a, b, lo, hi, moff, mh)
                 : wf_extend_lim_loop_avx2(a, b, m, nb, lo, hi, moff, mh);
   } else
+#elif defined(WFA_HAS_ARM64_NEON)
+  mh = padded ? wf_extend_loop_neon(a, b, lo, hi, moff, mh)
+              : wf_extend_lim_loop_neon(a, b, m, nb, lo, hi, moff, mh);
 #endif
-  if(padded) {
-    for(k = lo; k <= hi; k++) {
-      int32_t best = moff[k - lo];
-      if(best >= 0) {
-        best += wf_extend(a, b, best - k, best);
-        moff[k - lo] = best;
-        if(best > mh) mh = best;
+#ifndef WFA_HAS_ARM64_NEON
+  {
+    if(padded) {
+      for(k = lo; k <= hi; k++) {
+        int32_t best = moff[k - lo];
+        if(best >= 0) {
+          best += wf_extend(a, b, best - k, best);
+          moff[k - lo] = best;
+          if(best > mh) mh = best;
+        }
+      }
+    }
+    else {
+      for(k = lo; k <= hi; k++) {
+        int32_t best = moff[k - lo];
+        if(best >= 0) {
+          best += wf_extend_lim(a, b, best - k, best, m, nb);
+          moff[k - lo] = best;
+          if(best > mh) mh = best;
+        }
       }
     }
   }
-  else {
-    for(k = lo; k <= hi; k++) {
-      int32_t best = moff[k - lo];
-      if(best >= 0) {
-        best += wf_extend_lim(a, b, best - k, best, m, nb);
-        moff[k - lo] = best;
-        if(best > mh) mh = best;
-      }
-    }
-  }
+#endif
   if(max_h) *max_h = mh;
   wf_trim(&cur->m);
   wf_trim(&cur->i);
@@ -1021,21 +1128,11 @@ static size_t biwfa_rec(const biwfa_ctx_t *c, const biwfa_sub_t *q,
   }
   if((size_t)m + (size_t)nb <= 2048) return biwfa_base(c, q, out_a, out_b);
 
-  const size_t ring = (size_t)(px > po + pe ? px : po + pe) + 1;
-  wf_slot_t *fwd = aln_calloc(ring, sizeof(wf_slot_t));
-  wf_slot_t *rev = aln_calloc(ring, sizeof(wf_slot_t));
-  if(fwd == NULL || rev == NULL) {
-    free(fwd);
-    free(rev);
-    null_wf->nomem = true;
-    return 0;
-  }
-  const wavefront_t none = {1, 0, 0, NULL, NULL};
-  size_t i;
-  for(i = 0; i < ring; i++) {
-    fwd[i].m = fwd[i].i = fwd[i].d = none;
-    rev[i].m = rev[i].i = rev[i].d = none;
-  }
+  const size_t ring = c->ring;
+  wf_slot_t *fwd = c->fwd;
+  wf_slot_t *rev = c->rev;
+  wf_ring_reset(fwd, ring);
+  wf_ring_reset(rev, ring);
 
   biwfa_meet_t meet = {LLONG_MAX, 0, 0, WFA_M};
   const wf_dir_t df = {a, b, m, nb, px, po, pe, q->fwd_pad, s0, fwd, ring,
@@ -1058,11 +1155,13 @@ static size_t biwfa_rec(const biwfa_ctx_t *c, const biwfa_sub_t *q,
     if(sr >= 0 && w > 0 && max_hf + max_hr >= nb) {
       long long t0 = sr - (long long)ring + 1;
       if(t0 < 0) t0 = 0;
-      for(long long t = t0; t <= sr; t++)
+      for(long long t = t0; t <= sr; t++) {
+        if(meet.s < LLONG_MAX && sf + t - po >= meet.s) break;
         biwfa_check(&fwd[(size_t)sf % ring], sf, &rev[(size_t)t % ring], t,
                     m, nb, po, &meet);
+      }
     }
-    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+    if(meet.s < LLONG_MAX && sf + sr + 2 - (long long)ring - po >= meet.s) break;
 
     sr++;
     w = wf_step(&dr, sr, &max_hr);
@@ -1074,16 +1173,16 @@ static size_t biwfa_rec(const biwfa_ctx_t *c, const biwfa_sub_t *q,
     if(w > 0 && max_hf + max_hr >= nb) {
       long long t0 = sf - (long long)ring + 1;
       if(t0 < 0) t0 = 0;
-      for(long long t = t0; t <= sf; t++)
+      for(long long t = t0; t <= sf; t++) {
+        if(meet.s < LLONG_MAX && t + sr - po >= meet.s) break;
         biwfa_check(&fwd[(size_t)t % ring], t, &rev[(size_t)sr % ring], sr,
                     m, nb, po, &meet);
+      }
     }
-    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+    if(meet.s < LLONG_MAX && sf + sr + 2 - (long long)ring - po >= meet.s) break;
     if(sf > (long long)INT32_MAX / 2) { ok = false; break; }
   }
 
-  wfa_free(fwd, ring);
-  wfa_free(rev, ring);
   if(!ok || meet.s == LLONG_MAX) return 0;
   if(penalty_out) *penalty_out = meet.s;
 
@@ -1201,11 +1300,13 @@ static long long wfa_score_bidir(const wfa_pair_t *pair, size_t budget,
     if(sr >= 0 && w > 0 && max_hf + max_hr >= nb) {
       long long t0 = sr - (long long)ring + 1;
       if(t0 < 0) t0 = 0;
-      for(long long t = t0; t <= sr; t++)
+      for(long long t = t0; t <= sr; t++) {
+        if(meet.s < LLONG_MAX && sf + t - po >= meet.s) break;
         biwfa_check(&fwd[(size_t)sf % ring], sf, &rev[(size_t)t % ring], t,
                     m, nb, po, &meet);
+      }
     }
-    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+    if(meet.s < LLONG_MAX && sf + sr + 2 - (long long)ring - po >= meet.s) break;
 
     sr++;
     w = wf_step(&dr, sr, &max_hr);
@@ -1221,11 +1322,13 @@ static long long wfa_score_bidir(const wfa_pair_t *pair, size_t budget,
     if(w > 0 && max_hf + max_hr >= nb) {
       long long t0 = sf - (long long)ring + 1;
       if(t0 < 0) t0 = 0;
-      for(long long t = t0; t <= sf; t++)
+      for(long long t = t0; t <= sf; t++) {
+        if(meet.s < LLONG_MAX && t + sr - po >= meet.s) break;
         biwfa_check(&fwd[(size_t)t % ring], t, &rev[(size_t)sr % ring], sr,
                     m, nb, po, &meet);
+      }
     }
-    if(meet.s < LLONG_MAX && sf + sr >= meet.s + po + (long long)ring) break;
+    if(meet.s < LLONG_MAX && sf + sr + 2 - (long long)ring - po >= meet.s) break;
     if(sf > (long long)INT32_MAX / 2) { ok = false; break; }
   }
 
@@ -1314,14 +1417,28 @@ aln_status_t alignment_wfa_align(const sub_table_t *table,
   memset(ra + len_a, 0xFE, 32);
   memset(rb + len_b, 0xFF, 32);
 
+  const size_t ring = (size_t)(pair.px > pair.po + pair.pe
+                               ? pair.px : pair.po + pair.pe) + 1;
+  wf_slot_t *fwd = aln_calloc(ring, sizeof(wf_slot_t));
+  wf_slot_t *rev = aln_calloc(ring, sizeof(wf_slot_t));
+  if(fwd == NULL || rev == NULL) {
+    free(fwd); free(rev); free(ra); free(pair.a);
+    return ALN_ERR_NOMEM;
+  }
+  wf_ring_reset(fwd, ring);
+  wf_ring_reset(rev, ring);
+
   wf_null_t null_wf = {NULL, 0, false};
   size_t budget_left = budget;
   long long penalty = -1;
-  const biwfa_ctx_t ctx = {pair.px, pair.po, pair.pe, &null_wf, &budget_left};
+  const biwfa_ctx_t ctx = {pair.px, pair.po, pair.pe, &null_wf,
+                           fwd, rev, ring, &budget_left};
   const biwfa_sub_t whole = {pair.a, ra, seq_a, pair.m, pair.b, rb, seq_b,
                              pair.nb, WFA_M, WFA_M, true, true};
   size_t n = biwfa_rec(&ctx, &whole, result->result_a, result->result_b,
                        &penalty);
+  wfa_free(fwd, ring);
+  wfa_free(rev, ring);
   free(null_wf.buf);
   free(ra);
   aln_status_t status = null_wf.nomem ? ALN_ERR_NOMEM : ALN_ERR_UNSUPPORTED;

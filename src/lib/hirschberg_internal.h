@@ -32,7 +32,11 @@
 #  define HB_NEG (SCORE_MIN / 4)
 #  define HB_THREAD_CELLS 1e6
 #  define HB_VL16 (2 * ALN_VL)
-#  define HB_VL8  (4 * ALN_VL)
+#  if (defined(__aarch64__) || defined(__ARM_NEON)) && ALN_VL == 4
+#    define HB_VL8 32
+#  else
+#    define HB_VL8  (4 * ALN_VL)
+#  endif
 #  define HB16_NEG (-16000)
 #  define HB16_RANGE 12000
 #  define HB8_NEG (-100)

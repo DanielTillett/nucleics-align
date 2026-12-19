@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "hirschberg_internal.h"
+#include "alignment_cuts.h"
 
 static void hb_emit_del(hb_state_t *st, const char *a, size_t n)
 {
@@ -429,6 +430,21 @@ static bool hb_unsupported(const scoring_t *scoring)
          scoring->no_gaps_in_longest || scoring->no_mismatches;
 }
 
+#define HB_DABS(x) ((x) < 0 ? -(double)(x) : (double)(x))
+
+// Every value the passes compute, and the sum of two at the split, must
+// fit in an int. Penalties large enough to break this are refused
+static bool hb_scores_in_range(const scoring_t *scoring,
+                               const sub_table_t *table,
+                               size_t len_a, size_t len_b)
+{
+  double go = HB_DABS(scoring->gap_open), ge = HB_DABS(scoring->gap_extend);
+  double sub = MAX2((double)table->smax, -(double)table->smin);
+  double len = (double)len_a + (double)len_b + 2;
+  double lo = 3*go + len*ge + sub, hi = len*sub;
+  return 2*lo + go < (double)INT_MAX && 2*hi < (double)INT_MAX;
+}
+
 static void hb_state_free(hb_state_t *st);
 
 // Returns false if out of memory, with nothing to free
@@ -453,21 +469,7 @@ static bool hb_state_init(hb_state_t *st, const char *a, const char *b,
   for(j = 0; j < len_b; j++)
     st->row_b[j] = st->table.code[(unsigned char)b[j]] * st->table.n;
 
-  // Every value the passes compute, and the sum of two at the split, must
-  // fit in an int. Each is a best score, so at least that of deleting and
-  // inserting everything (two gaps), less one more gap open and a gap
-  // extension or substitution; and at most the best substitution score per
-  // step. Penalties large enough to break this are refused
-  #define HB_DABS(x) ((x) < 0 ? -(double)(x) : (double)(x))
-  {
-    double go = HB_DABS(scoring->gap_open), ge = HB_DABS(scoring->gap_extend);
-    // The largest substitution score in magnitude (the table's unread
-    // cells are 0, which neither bound passes)
-    double sub = MAX2((double)st->table.smax, -(double)st->table.smin);
-    double len = (double)len_a + (double)len_b + 2;
-    double lo = 3*go + len*ge + sub, hi = len*sub;
-    st->in_range = 2*lo + go < (double)INT_MAX && 2*hi < (double)INT_MAX;
-  }
+  st->in_range = hb_scores_in_range(scoring, &st->table, len_a, len_b);
 
 #ifdef HB_STRIPED
   // Three striped rows plus a profile row per character code
@@ -538,9 +540,24 @@ static bool hb_state_init(hb_state_t *st, const char *a, const char *b,
   st->vbuf = NULL;
   st->vbuf2 = NULL;
   size_t seg8 = (len_b + HB_VL8 - 1) / HB_VL8 + 1;
-  size_t nvec32 = (3 + st->table.n) * seg;
-  size_t nvec8 = (6 + st->table.n) * seg8;
-  st->vbuf_bytes = MAX2(nvec32, nvec8) * sizeof(vscore_t);
+  size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
+  if(seg > SIZE_MAX / sizeof(vscore_t) / (3 + st->table.n) ||
+     seg8 > SIZE_MAX / (size_t)HB_VL8 / (6 + st->table.n)) {
+    sub_table_free(&st->table);
+    free(st->row_b);
+    free(rows);
+    return false;
+  }
+  size_t bytes32 = (3 + st->table.n) * seg * sizeof(vscore_t);
+  size_t bytes8 = (6 + st->table.n) * seg8 * (size_t)HB_VL8;
+  size_t vbytes = MAX2(bytes32, bytes8);
+  if(vbytes > SIZE_MAX - valign) {
+    sub_table_free(&st->table);
+    free(st->row_b);
+    free(rows);
+    return false;
+  }
+  st->vbuf_bytes = (vbytes + valign - 1) / valign * valign;
 #endif
 
   st->dd = rows + (len_b+1);
@@ -587,6 +604,108 @@ static aln_status_t hb_align(const char *a, const char *b,
                              alignment_t *result)
 {
   if(hb_unsupported(scoring)) return ALN_ERR_UNSUPPORTED;
+
+  alignment_options_t eff;
+  if(opts != NULL) eff = *opts; else alignment_options_default(&eff);
+
+  // Certified interior waypoint cuts (non-strict: optimal score & alignment
+  // in strictly linear space, solving each independent segment with Hirschberg)
+  if(eff.cuts) {
+    sub_table_t ctable;
+    if(!sub_table_build(&ctable, scoring, a, len_a, b, len_b))
+      return ALN_ERR_NOMEM;
+    if(!hb_scores_in_range(scoring, &ctable, len_a, len_b)) {
+      sub_table_free(&ctable);
+      return ALN_ERR_UNSUPPORTED;
+    }
+    aln_cut_t *cuts = NULL;
+    size_t ncuts = 0;
+    if(alignment_find_cuts(&ctable, scoring, a, len_a, b, len_b,
+                           false, 0, &cuts, &ncuts)) {
+      if(len_a > SIZE_MAX - len_b || len_a + len_b > SIZE_MAX - 1) {
+        free(cuts);
+        sub_table_free(&ctable);
+        return ALN_ERR_NOMEM;
+      }
+      const size_t max_out = len_a + len_b;
+      // Stage into temporary buffers so result stays untouched on failure
+      char *tmp_a = aln_malloc(max_out + 1);
+      char *tmp_b = aln_malloc(max_out + 1);
+      alignment_t *seg_res = alignment_try_create(256);
+      if(tmp_a == NULL || tmp_b == NULL || seg_res == NULL) {
+        free(tmp_a); free(tmp_b); alignment_free(seg_res);
+        free(cuts); sub_table_free(&ctable);
+        return ALN_ERR_NOMEM;
+      }
+      alignment_options_t seg_opts = eff;
+      seg_opts.cuts = false;
+      size_t out_pos = 0;
+      long long total_score = 0;
+      aln_status_t status = ALN_OK;
+      const size_t tn = ctable.n;
+      for(size_t t = 0; t + 1 < ncuts; t++) {
+        const size_t a0 = cuts[t].a, a1 = cuts[t + 1].a;
+        const size_t b0 = cuts[t].b, b1 = cuts[t + 1].b;
+        const size_t da = a1 - a0, db = b1 - b0;
+        if(da == db) {
+          bool all_match = true;
+          long long seg_sc = 0;
+          for(size_t k = 0; k < da; k++) {
+            const size_t ca = ctable.code[(unsigned char)a[a0 + k]];
+            const size_t cb = ctable.code[(unsigned char)b[b0 + k]];
+            if(!ctable.is_match[cb * tn + ca]) { all_match = false; break; }
+            seg_sc += ctable.scores[cb * tn + ca];
+          }
+          if(all_match) {
+            memcpy(tmp_a + out_pos, a + a0, da);
+            memcpy(tmp_b + out_pos, b + b0, da);
+            out_pos += da;
+            total_score += seg_sc;
+            continue;
+          }
+        }
+        status = hb_align(a + a0, b + b0, da, db, scoring, &seg_opts, seg_res);
+        if(status != ALN_OK) break;
+        if(out_pos + seg_res->length > max_out) {
+          status = ALN_ERR_UNSUPPORTED;
+          break;
+        }
+        memcpy(tmp_a + out_pos, seg_res->result_a, seg_res->length);
+        memcpy(tmp_b + out_pos, seg_res->result_b, seg_res->length);
+        out_pos += seg_res->length;
+        total_score += seg_res->score;
+      }
+      alignment_free(seg_res);
+      free(cuts);
+      sub_table_free(&ctable);
+      if(status == ALN_OK) {
+        if(total_score < INT_MIN || total_score > INT_MAX) {
+          free(tmp_a); free(tmp_b);
+          return ALN_ERR_UNSUPPORTED;
+        }
+        if(!alignment_reserve(result, out_pos)) {
+          free(tmp_a); free(tmp_b);
+          return ALN_ERR_NOMEM;
+        }
+        memcpy(result->result_a, tmp_a, out_pos);
+        memcpy(result->result_b, tmp_b, out_pos);
+        result->result_a[out_pos] = '\0';
+        result->result_b[out_pos] = '\0';
+        result->length = out_pos;
+        result->score = (score_t)total_score;
+        result->pos_a = result->pos_b = 0;
+        result->len_a = len_a;
+        result->len_b = len_b;
+        free(tmp_a); free(tmp_b);
+        return ALN_OK;
+      }
+      free(tmp_a); free(tmp_b);
+      if(status == ALN_ERR_NOMEM) return status;
+      // Otherwise fall through to whole-pair Hirschberg
+    } else {
+      sub_table_free(&ctable);
+    }
+  }
 
   hb_state_t st;
   if(!hb_state_init(&st, a, b, len_a, len_b, scoring, opts))
@@ -730,6 +849,59 @@ static aln_status_t hb_score(const char *a, const char *b,
                              const alignment_options_t *opts, score_t *score)
 {
   if(hb_unsupported(scoring)) return ALN_ERR_UNSUPPORTED;
+
+  alignment_options_t eff;
+  if(opts != NULL) eff = *opts; else alignment_options_default(&eff);
+  if(eff.cuts) {
+    sub_table_t ctable;
+    if(!sub_table_build(&ctable, scoring, a, len_a, b, len_b))
+      return ALN_ERR_NOMEM;
+    if(!hb_scores_in_range(scoring, &ctable, len_a, len_b)) {
+      sub_table_free(&ctable);
+      return ALN_ERR_UNSUPPORTED;
+    }
+    aln_cut_t *cuts = NULL;
+    size_t ncuts = 0;
+    if(alignment_find_cuts(&ctable, scoring, a, len_a, b, len_b,
+                           false, 0, &cuts, &ncuts)) {
+      alignment_options_t seg_opts = eff;
+      seg_opts.cuts = false;
+      long long total_score = 0;
+      aln_status_t status = ALN_OK;
+      const size_t tn = ctable.n;
+      for(size_t t = 0; t + 1 < ncuts; t++) {
+        const size_t a0 = cuts[t].a, a1 = cuts[t + 1].a;
+        const size_t b0 = cuts[t].b, b1 = cuts[t + 1].b;
+        const size_t da = a1 - a0, db = b1 - b0;
+        if(da == db) {
+          bool all_match = true;
+          long long seg_sc = 0;
+          for(size_t k = 0; k < da; k++) {
+            const size_t ca = ctable.code[(unsigned char)a[a0 + k]];
+            const size_t cb = ctable.code[(unsigned char)b[b0 + k]];
+            if(!ctable.is_match[cb * tn + ca]) { all_match = false; break; }
+            seg_sc += ctable.scores[cb * tn + ca];
+          }
+          if(all_match) { total_score += seg_sc; continue; }
+        }
+        score_t seg_s = 0;
+        status = hb_score(a + a0, b + b0, da, db, scoring, &seg_opts, &seg_s);
+        if(status != ALN_OK) break;
+        total_score += seg_s;
+      }
+      free(cuts);
+      sub_table_free(&ctable);
+      if(status == ALN_OK) {
+        if(total_score < INT_MIN || total_score > INT_MAX)
+          return ALN_ERR_UNSUPPORTED;
+        *score = (score_t)total_score;
+        return ALN_OK;
+      }
+      if(status == ALN_ERR_NOMEM) return status;
+    } else {
+      sub_table_free(&ctable);
+    }
+  }
 
   hb_state_t st;
   if(!hb_state_init(&st, a, b, len_a, len_b, scoring, opts))

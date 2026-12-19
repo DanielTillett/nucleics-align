@@ -122,6 +122,7 @@ void test_scoring(void);
 void test_options(void);
 void test_errors(void);
 void test_wfa(void);
+void test_cuts(void);
 void test_regressions(void);
 
 #endif /* TEST_COMMON_HEADER_SEEN */

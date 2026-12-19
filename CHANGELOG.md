@@ -5,6 +5,60 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## 2.2.0 - 19 Dec 2026
+
+### Added
+
+- **Certified interior waypoint cuts (`src/lib/alignment_cuts.h`, `src/lib/alignment_cuts.c`):**
+  Splits long similar global alignments into independent exact sub-problems at
+  provably optimal interior match cut points before matrix, linear-space, or
+  wavefront DP (`alignment_cuts_find()`). Uses an `O(n)` 11-bit LSD radix index
+  of unique non-overlapping `k`-mers with `O(n)` prefix/suffix gap-chain bounds,
+  requiring a strict cut margin (`> 0`) for canonical `AUTO` Gotoh traceback (so
+  every equal-scoring tie-break remains byte-identical to scalar DP) and a
+  non-strict margin (`>= 0`) for `--wfa`, `--linear`, and `--scoreonly`. Small
+  segments (`<= 64 x 64`) use a stack-allocated scalar canonical kernel
+  (`_nw_small_canonical()`), and explicit `--wfabudget` overrides bypass cut
+  splitting so caller budgets remain strict.
+- **Unit test suite `tests/test_cuts.c`:**
+  13th test suite verifying certified cut decomposition against full scalar
+  Gotoh across random mutations, block indels, repeats, free-gap flags,
+  canonical tie-breaking, explicit WFA budgets, and OOM fallbacks (over 11.3M
+  total assertions across all 13 suites).
+
+### Improved
+
+- **10x–30x faster similar global alignments (20 kb – 1 Mb & real genomes):**
+  On `pop-os` (AMD Ryzen 7 5700G, default `make`, 8 threads), certified
+  interior cuts cut 1 Mb 1% `full` from `3,062.0 -> 149.0 ms` (20.6x faster,
+  `296 -> 38 MiB`), `--wfa` from `3,814.6 -> 127.8 ms` (29.8x faster, 31.0x
+  faster than single-threaded `WFA2 BiWFA`'s `3,959.9 ms`), and `--linear` from
+  `3,964.7 -> 165.9 ms` (23.9x faster). On 50 kb 1% (1 thread), `--wfa` drops
+  from `41.8 -> 7.25 ms`, `default` from `67.4 -> 8.00 ms`, and `--linear` from
+  `116.8 -> 8.33 ms`, beating `WFA2 BiWFA` (`17.78 ms`) in every mode. On real
+  580 kb *M. genitalium* genomes, `full` drops from `1,680.6 ms / 3,234 MiB` to
+  `226.2 ms / 59.8 MiB` (7.4x faster, 54x less RAM) and `--wfa` drops from
+  `2,576.7 -> 213.0 ms` (12.1x faster).
+- **256 MiB band checkpointing cap & loaded-strip fast path (`src/lib/alignment_band.c`):**
+  Caps banded DP traceback storage at `min(phys_mem / 4, 256 MiB)` instead of
+  allocating up to a quarter of system RAM, switching automatically to
+  one-strip-at-a-time checkpointed refills with an `O(1)` loaded-strip fast
+  path in `alignment_trace_load()`. On `pop-os`, 50 kb 10% `default` drops from
+  `498.3 ms / 558.8 MiB` to `329.7 ms / 26.3 MiB` (1T, 21x less RAM and 1.5x
+  faster from cache locality), and 100 kb 5% `full` drops from
+  `415.3 ms / 1,141 MiB` to `209.7 ms / 69 MiB` (16.5x less RAM, 2.0x faster).
+- **ARM64 NEON hybrid WFA extension, ring reuse & tightened termination (`src/lib/alignment_wfa.c`):**
+  Added a hybrid 8-byte GPR / 16-byte little-endian NEON match-extension loop
+  on ARM64, hoisted forward/reverse wavefront ring buffers for reuse across
+  `biwfa_rec()` divide-and-conquer levels (`wf_ring_reset()`), and tightened
+  BiWFA inner/outer termination bounds.
+- **32-byte logical SIMD lanes for ARM64 NEON Hirschberg (`src/lib/hirschberg_internal.h`, `src/lib/hirschberg_pass.c`):**
+  Doubled 8-bit difference-encoded Hirschberg vector width (`HB_VL8 = 32`,
+  matching AVX2 lane count via paired NEON registers with 32-byte aligned
+  buffers and overflow-checked sizing), speeding up single-threaded `--linear`
+  on 60–100 kb 8–10% ONT reads on Apple M5 Pro by ~1.62–1.68x (e.g., 100 kb
+  10% ONT: `1,637.5 -> 975.0 ms`).
+
 ## 2.1.0 - 12 Dec 2026
 
 ### Improved

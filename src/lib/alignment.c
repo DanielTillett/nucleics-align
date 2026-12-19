@@ -28,6 +28,7 @@
 #include "smith_waterman.h"
 #include "alignment_testing.h"
 #include "alignment_alloc.h"
+#include "alignment_cuts.h"
 
 #include "alignment_fill_internal.h"
 
@@ -187,6 +188,7 @@ void alignment_options_default(alignment_options_t *opts)
   opts->narrow = alignment_narrow_enabled;
   opts->byte = alignment_byte_enabled;
   opts->diff = alignment_diff_enabled;
+  opts->cuts = alignment_cuts_enabled;
   opts->linear_fallback = alignment_linear_fallback;
   opts->linear_above = alignment_linear_above;
   opts->wfa_align = alignment_wfa_alignment;

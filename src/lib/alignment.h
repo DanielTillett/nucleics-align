@@ -43,7 +43,7 @@ typedef struct
 {
   int max_threads; // full-matrix fills (0: half the CPUs; at most
                    // ALN_MAX_THREADS)
-  bool striped, band, narrow, byte, diff;
+  bool striped, band, narrow, byte, diff, cuts;
   // Needleman-Wunsch too big for the matrices (too long, or out of memory):
   // align in linear space instead (see alignment_linear_fallback); and
   // pairs whose longer sequence has at least linear_above letters (0:

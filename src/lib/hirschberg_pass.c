@@ -700,15 +700,31 @@ void hb_pass_striped(const hb_block_args_t *pass, int threads)
   size_t width = (n / nblocks) / unit * unit;
   size_t seg = (n - width * (nblocks-1) + ALN_VL - 1) / ALN_VL; // widest
   size_t seg8 = (n - width * (nblocks-1) + HB_VL8 - 1) / HB_VL8;
-  size_t bufsize = MAX2((3 + st->table.n) * seg, (6 + st->table.n) * seg8) *
-                   sizeof(vscore_t);
+  size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
+  if(seg > SIZE_MAX / sizeof(vscore_t) / (3 + st->table.n) ||
+     seg8 > SIZE_MAX / (size_t)HB_VL8 / (6 + st->table.n)) {
+    hb_nomem(st);
+    return;
+  }
+  size_t bufsize = MAX2((3 + st->table.n) * seg * sizeof(vscore_t),
+                        (6 + st->table.n) * seg8 * (size_t)HB_VL8);
+  if(bufsize > SIZE_MAX - valign) {
+    hb_nomem(st);
+    return;
+  }
+  bufsize = (bufsize + valign - 1) / valign * valign;
+  if(bufsize > SIZE_MAX / nblocks ||
+     rows + 1 > SIZE_MAX / (2 * sizeof(score_t)) / (nblocks - 1)) {
+    hb_nomem(st);
+    return;
+  }
   // Per-block state on the heap: this runs on a pass thread, whose stack
   // (512 KB on macOS) thousands of blocks would not fit
   hb_block_args_t *args = aln_malloc(nblocks * sizeof(*args));
   hb_boundary_t *bounds = aln_aligned_alloc(64, (nblocks-1) * sizeof(*bounds));
   pthread_t *thread_ids = aln_malloc(nblocks * sizeof(*thread_ids));
   bool *started = aln_malloc(nblocks * sizeof(*started));
-  void *bufs = aln_aligned_alloc(sizeof(vscore_t), bufsize * nblocks);
+  void *bufs = aln_aligned_alloc(valign, bufsize * nblocks);
   score_t *edges = aln_malloc(2 * (nblocks-1) * (rows+1) * sizeof(score_t));
   if(args == NULL || bounds == NULL || thread_ids == NULL || started == NULL ||
      bufs == NULL || edges == NULL) {
@@ -1203,12 +1219,13 @@ void hb_check_striped(hb_state_t *st, const char *a, const char *b,
 
 bool hb_ensure_vbuf(hb_state_t *st, bool need_second)
 {
+  const size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
   if(st->vbuf == NULL) {
-    st->vbuf = aln_aligned_alloc(sizeof(vscore_t), st->vbuf_bytes);
+    st->vbuf = aln_aligned_alloc(valign, st->vbuf_bytes);
     if(st->vbuf == NULL) { hb_nomem(st); return false; }
   }
   if(need_second && st->vbuf2 == NULL) {
-    st->vbuf2 = aln_aligned_alloc(sizeof(vscore_t), st->vbuf_bytes);
+    st->vbuf2 = aln_aligned_alloc(valign, st->vbuf_bytes);
     if(st->vbuf2 == NULL) { hb_nomem(st); return false; }
   }
   return true;

@@ -348,7 +348,9 @@ static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
   const size_t w = aligner->score_width, h = aligner->score_height;
   const size_t len_i = w - 1, len_j = h - 1;
   const size_t y0 = ts->y0s[s], span = ts->off[s+1] - ts->off[s];
-  const size_t c0 = ts->c0[s], c1 = MIN2(c0 + span / 3 - 1, x);
+  const size_t c0 = ts->c0[s];
+  if(x <= c0) return false;
+  const size_t c1 = MIN2(c0 + span / 3 - 1, x);
   const size_t width = c1 - c0;
   size_t r, m;
   // Its top row, by column (the kept columns run to the strip's own c1)
@@ -400,6 +402,9 @@ bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
 {
   trace_strips_t *ts = aligner->trace_strips;
   if(ts == NULL || y == 0) return true;
+  if(ts->loaded < ts->nstrips && y >= ts->y0s[ts->loaded] &&
+     y <= ts->loaded_y && x <= ts->loaded_x)
+    return true;
   // The strip holding row y: the last starting at or above it
   size_t lo = 0, hi = ts->nstrips - 1;
   while(lo < hi) {
@@ -593,8 +598,10 @@ typedef struct {
   bool keep;
 } band_plan_t;
 
-// Cells a band may keep every byte of: the setting, or a quarter of the
-// physical memory (found once)
+// Cells a band may keep every byte of: the setting, or at most 256 MiB
+// (capped further to a quarter of physical memory on small-RAM hosts, found
+// once) so large bands switch to strip checkpointing instead of faulting
+// gigabytes of traceback bytes
 static double band_keep_max(const aligner_t *aligner)
 {
   if(aligner->opts.band_keep_max_cells != 0)
@@ -602,11 +609,12 @@ static double band_keep_max(const aligner_t *aligner)
   static atomic_size_t cached_keep_max = 0;
   size_t km = atomic_load_explicit(&cached_keep_max, memory_order_relaxed);
   if(km == 0) {
+    const size_t cap = (size_t)256 << 20;
     long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
     km = pages > 0 && page > 0 && (size_t)pages <= SIZE_MAX / (size_t)page
          ? ((size_t)pages * (size_t)page) / 4
-         : ((size_t)1 << 30);
-    if(km == 0) km = (size_t)1 << 30;
+         : cap;
+    if(km == 0 || km > cap) km = cap;
     atomic_store_explicit(&cached_keep_max, km, memory_order_relaxed);
   }
   return (double)km;
