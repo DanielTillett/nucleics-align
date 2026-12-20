@@ -12,8 +12,8 @@ authors:
     affiliation: "Nucleics Pty Ltd"
     email: "daniel@nucleics.com"
     orcid: "https://orcid.org/0000-0003-1061-0489"
-version: 2.2.0
-date-released: "2026-12-19"
+version: 2.2.1
+date-released: "2026-12-20"
 license: BSD-3-Clause
 repository-code: "https://github.com/DanielTillett/nucleics-align"
 url: "https://github.com/DanielTillett/nucleics-align"

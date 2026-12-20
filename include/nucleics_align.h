@@ -17,8 +17,8 @@
 
 #define NA_VERSION_MAJOR 2
 #define NA_VERSION_MINOR 2
-#define NA_VERSION_PATCH 0
-/* "2.2.0", from the three above */
+#define NA_VERSION_PATCH 1
+/* "2.2.1", from the three above */
 #define NA_VERSION_QUOTE_(x) #x
 #define NA_VERSION_JOIN_(a, b, c) NA_VERSION_QUOTE_(a.b.c)
 #define NA_VERSION_STR NA_VERSION_JOIN_(NA_VERSION_MAJOR, NA_VERSION_MINOR, \

@@ -5,6 +5,44 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## 2.2.1 - 20 Dec 2026
+
+### Fixed
+
+- **Result buffer cleared on every global alignment error path (`src/lib/needleman_wunsch.c`, `src/lib/alignment_wfa.c`, `src/lib/na_api.c`):**
+  `_nw_cuts()`, `alignment_wfa_align()`, and `needleman_wunsch_align_checked()`
+  (plus defensive clearing in `na_global_align()`) now always reset `result` to
+  `length = 0`, `score = 0`, and NUL-terminated empty strings on any non-`ALN_OK`
+  status, eliminating partial unterminated output after `NA_ERR_NOMEM`.
+- **Reject embedded NUL bytes on final line without trailing newline (`src/cli/cli_seqio.c`):**
+  Pre-fills each `<= 4 KB` `fgets()`/`gzgets()` chunk with a non-NUL sentinel so
+  an embedded NUL byte on the final line at EOF (with or without a trailing
+  newline) is reported as `"input contains a NUL byte"` instead of silently
+  truncating the sequence.
+- **Guard `--fastlocal` against literal `'-'` characters (`src/lib/smith_waterman_rect.c`):**
+  Declines `sw_align_fast_rect()` when either hit slice contains a literal `'-'`
+  so `_sw_verify_local_hit()` and fast-hit cell masking never confuse input
+  `'-'` bytes with gap symbols, falling back to exact canonical DP masking.
+- **Static-analysis and lint fixes (`src/lib/`, `src/cli/`, `tests/`, `benchmarks/`):**
+  Guarded `alignment_try_create()` against `ROUNDUP2POW()` wraparound, fixed
+  widening casts in `alignment_myers.c` and `alignment_wfa.c`, explicit
+  `memcmp() != 0` in `hirschberg_pass.c`, const-correctness / overflow-checked
+  `realloc()` / `NULL` guard / `format(printf)` attributes in CLI modules,
+  removed `-Wcast-qual` in `alignment_scoring_parse.c`, converted 63 test
+  helpers to `static`, added `NULL` guards in test fixtures, and removed unused
+  benchmark imports.
+
+### Added
+
+- **Copyright and SPDX headers across the codebase:**
+  Added `Copyright (c) 2026, Daniel Tillett` and
+  `SPDX-License-Identifier: BSD-3-Clause` headers across 90 source, header,
+  test, example, wrapper, and script files while preserving existing
+  `original author: Isaac Turner` attributions.
+- **Regression tests (`tests/test_regressions.c`):**
+  Added OOM-clearing sweeps for certified cuts and recursive BiWFA plus a
+  literal-`'-'` `fast_local` decline test.
+
 ## 2.2.0 - 19 Dec 2026
 
 ### Added
