@@ -341,14 +341,25 @@ static aln_status_t _nw_cuts(const char *a, const char *b,
   sub_table_free(&table);
 
   if(status == ALN_OK) {
-    if(total_score < INT_MIN || total_score > INT_MAX) return ALN_ERR_OVERFLOW;
-    result->result_a[out_pos] = '\0';
-    result->result_b[out_pos] = '\0';
-    result->length = out_pos;
-    result->score = (score_t)total_score;
+    if(total_score < INT_MIN || total_score > INT_MAX) {
+      status = ALN_ERR_OVERFLOW;
+    } else {
+      result->result_a[out_pos] = '\0';
+      result->result_b[out_pos] = '\0';
+      result->length = out_pos;
+      result->score = (score_t)total_score;
+      result->pos_a = result->pos_b = 0;
+      result->len_a = len_a;
+      result->len_b = len_b;
+    }
+  }
+  if(status != ALN_OK) {
+    if(result->result_a != NULL) result->result_a[0] = '\0';
+    if(result->result_b != NULL) result->result_b[0] = '\0';
+    result->length = 0;
+    result->score = 0;
     result->pos_a = result->pos_b = 0;
-    result->len_a = len_a;
-    result->len_b = len_b;
+    result->len_a = result->len_b = 0;
   }
   return status;
 }
@@ -476,12 +487,21 @@ aln_status_t needleman_wunsch_align_checked(const char *a, const char *b,
 {
   aln_status_t status = alignment_check(scoring, a, len_a, b, len_b, false,
                                         err);
-  if(status != ALN_OK) return status;
-  status = _nw_fast_paths(a, b, len_a, len_b, scoring, nw, result);
-  if(status == ALN_ERR_UNSUPPORTED) {
-    status = _nw_align(a, b, len_a, len_b, scoring, nw, result);
-    if(_nw_linear(a, b, len_a, len_b, scoring, nw, result, status))
-      status = ALN_OK;
+  if(status == ALN_OK) {
+    status = _nw_fast_paths(a, b, len_a, len_b, scoring, nw, result);
+    if(status == ALN_ERR_UNSUPPORTED) {
+      status = _nw_align(a, b, len_a, len_b, scoring, nw, result);
+      if(_nw_linear(a, b, len_a, len_b, scoring, nw, result, status))
+        status = ALN_OK;
+    }
+  }
+  if(status != ALN_OK && result != NULL) {
+    if(result->result_a != NULL) result->result_a[0] = '\0';
+    if(result->result_b != NULL) result->result_b[0] = '\0';
+    result->length = 0;
+    result->score = 0;
+    result->pos_a = result->pos_b = 0;
+    result->len_a = result->len_b = 0;
   }
   if(err != NULL) err->status = status;
   return status;

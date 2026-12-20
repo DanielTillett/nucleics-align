@@ -1454,6 +1454,13 @@ aln_status_t alignment_wfa_align(const sub_table_t *table,
     result->len_a = len_a;
     result->len_b = len_b;
     status = ALN_OK;
+  } else {
+    if(result->result_a != NULL) result->result_a[0] = '\0';
+    if(result->result_b != NULL) result->result_b[0] = '\0';
+    result->length = 0;
+    result->score = 0;
+    result->pos_a = result->pos_b = 0;
+    result->len_a = result->len_b = 0;
   }
   free(pair.a);
   return status;

@@ -148,11 +148,17 @@ static bool read_raw_line(seq_file_t *sf)
   for(;;) {
     str_ensure(&sf->line, sf->line.end + 256);
     size_t space = sf->line.size - sf->line.end;
-    int avail = space > (size_t)INT_MAX ? INT_MAX : (int)space;
+    int avail = space > 4096 ? 4096 : (int)space;
+    char *dst = sf->line.b + sf->line.end;
+    // Fill chunk with a non-NUL sentinel so an embedded NUL byte on the
+    // final line without a trailing newline (or before '\n' at EOF) is
+    // distinguishable from a clean line termination.
+    memset(dst, 1, (size_t)avail);
     char *res = sf->gz != NULL
-                ? gzgets(sf->gz, sf->line.b + sf->line.end, avail)
-                : fgets(sf->line.b + sf->line.end, avail, sf->fp);
+                ? gzgets(sf->gz, dst, avail)
+                : fgets(dst, avail, sf->fp);
     if(res == NULL) {
+      dst[0] = '\0';
       if(sf->gz != NULL) {
         int errnum = 0;
         const char *msg = gzerror(sf->gz, &errnum);
@@ -170,10 +176,11 @@ static bool read_raw_line(seq_file_t *sf)
     // A line read in full ends with '\n', or fills the space given; one
     // that does neither stopped early at the end of the input, or at a
     // NUL byte, which the sequences (C strings) could not carry
-    size_t got = strlen(sf->line.b + sf->line.end);
+    size_t got = strlen(dst);
     sf->line.end += got;
-    const bool newline = got > 0 && sf->line.b[sf->line.end - 1] == '\n';
-    if(!newline && got + 1 < (size_t)avail && !at_eof(sf)) {
+    const bool newline = got > 0 && dst[got - 1] == '\n';
+    if(!newline && got + 1 < (size_t)avail &&
+       (!at_eof(sf) || dst[got + 1] != 1)) {
       seq_fail(sf, "input contains a NUL byte%s", "");
       return false;
     }

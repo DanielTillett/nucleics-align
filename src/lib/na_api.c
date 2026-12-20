@@ -490,6 +490,7 @@ na_status_t na_global_align(na_aligner_t *al,
   if(al->method == NA_METHOD_LINEAR) {
     aln_status_t st = hirschberg_align_checked(sa, sb, len_a, len_b,
                                                &sc->s, &al->opts, out->a, &ae);
+    if(st != ALN_OK) clear_alignment(out->a);
     return sync_err(al, st, &ae);
   }
 
@@ -504,9 +505,12 @@ na_status_t na_global_align(na_aligner_t *al,
   aln_status_t st = needleman_wunsch_align_checked(sa, sb, len_a, len_b,
                                                    &sc->s, al->nw, out->a, &ae);
   al->nw->options = &al->opts;
-  if(st == ALN_OK && al->method == NA_METHOD_FULL &&
-     al->nw->match_scores != NULL && !al->nw->traced)
+  if(st != ALN_OK) {
+    clear_alignment(out->a);
+  } else if(al->method == NA_METHOD_FULL &&
+            al->nw->match_scores != NULL && !al->nw->traced) {
     al->has_full_matrices = true;
+  }
   return sync_err(al, st, &ae);
 }
 

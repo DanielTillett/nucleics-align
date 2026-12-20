@@ -303,6 +303,10 @@ bool sw_align_fast_rect(sw_aligner_t *sw, const char *a, const char *b,
   if(!ok || best2 != best || rx == 0 || ry == 0) return false;
 
   const size_t x0 = bx - rx, y0 = by - ry;
+  // _sw_verify_local_hit() and fast-hit cell masking treat '-' as a gap, so
+  // decline fast reconstruction when either hit slice contains a literal '-'
+  if(memchr(a + x0, '-', rx) != NULL || memchr(b + y0, '-', ry) != NULL)
+    return false;
   const size_t wfa_budget = aligner->opts.wfa_budget != 0
                             ? aligner->opts.wfa_budget
                             : alignment_wfa_default_budget(rx, ry);

@@ -8,6 +8,8 @@
  */
 
 #include "test_common.h"
+#include "alignment_cuts.h"
+#include "smith_waterman_internal.h"
 
 
 /* Regression tests for overflow bounds, Myers flags, and case-insensitive
@@ -408,6 +410,98 @@ static void test_perf_audit_regressions(void)
     free(used);
     alignment_free(h1); alignment_free(hn); alignment_free(hc);
     smith_waterman_free(swf); smith_waterman_free(swc);
+  }
+
+  // 6. OOM during certified cuts or recursive BiWFA must leave result cleared
+  //    (length 0, score 0, NUL-terminated empty strings), matching na_global_align contract
+  {
+    const size_t saved_min = alignment_cuts_min_len;
+    alignment_cuts_min_len = 16;
+
+    // 6a. Certified cuts path (via NA_METHOD_AUTO / needleman_wunsch_align_checked)
+    const size_t n = 220;
+    char a[221], b[221];
+    for(size_t i = 0; i < n; i++) a[i] = "ACGT"[(i * 7 + (i / 5)) & 3];
+    a[n] = '\0';
+    memcpy(b, a, n + 1);
+    b[40] = (b[40] == 'A') ? 'C' : 'A';
+    b[180] = (b[180] == 'G') ? 'T' : 'G';
+    scoring_t sc;
+    scoring_init(&sc, 2, -2, -4, -1, false, false, false, false, false, true);
+    nw_aligner_t *nw = needleman_wunsch_new();
+    nw->compact = true;
+    alignment_t *res = alignment_create(64);
+    aln_error_t err;
+    size_t nomem = 0;
+    for(size_t fp = 1; fp <= 40; fp++) {
+      alignment_alloc_fail(fp);
+      aln_status_t st = needleman_wunsch_align_checked(a, b, n, n, &sc, nw, res, &err);
+      alignment_alloc_fail(0);
+      if(st == ALN_ERR_NOMEM) {
+        nomem++;
+        ASSERT(res->length == 0 && res->score == 0);
+        ASSERT(res->result_a[0] == '\0' && res->result_b[0] == '\0');
+      }
+    }
+    ASSERT(nomem > 0);
+
+    // 6b. Recursive BiWFA path (len_a + len_b > 2048)
+    const size_t wlen = 1100;
+    char *wa = malloc(wlen + 1), *wb = malloc(wlen + 1);
+    ASSERT(wa != NULL && wb != NULL);
+    for(size_t i = 0; i < wlen; i++) wa[i] = "ACGT"[(i * 13 + (i / 7)) & 3];
+    wa[wlen] = '\0';
+    memcpy(wb, wa, wlen + 1);
+    wb[300] = (wb[300] == 'A') ? 'T' : 'A';
+    wb[750] = (wb[750] == 'C') ? 'G' : 'C';
+    alignment_options_t wo;
+    alignment_options_default(&wo);
+    wo.cuts = false;
+    wo.wfa_align = true;
+    wo.wfa_budget = 0;
+    wo.linear_fallback = false;
+    nw->options = &wo;
+    size_t wnomem = 0;
+    for(size_t fp = 1; fp <= 40; fp++) {
+      alignment_alloc_fail(fp);
+      aln_status_t st = needleman_wunsch_align_checked(wa, wb, wlen, wlen, &sc, nw, res, &err);
+      alignment_alloc_fail(0);
+      if(st == ALN_ERR_NOMEM) {
+        wnomem++;
+        ASSERT(res->length == 0 && res->score == 0);
+        ASSERT(res->result_a[0] == '\0' && res->result_b[0] == '\0');
+      }
+    }
+    ASSERT(wnomem > 0);
+
+    free(wa); free(wb);
+    alignment_free(res);
+    needleman_wunsch_free(nw);
+    alignment_cuts_min_len = saved_min;
+  }
+
+  // 7. fast_local must decline hits containing literal '-' so cell masking stays exact
+  {
+    const char *a = "ACGTACGT-TGCAACGTACGTACGT";
+    const char *b = "ACGTACGT-TGCAACGTACGTACGT";
+    const size_t n = strlen(a);
+    scoring_t sc;
+    scoring_init(&sc, 2, -2, -3, -1, false, false, false, false, false, true);
+    scoring_add_mutation(&sc, '-', '-', 2);
+    alignment_options_t o_fast;
+    alignment_options_default(&o_fast);
+    o_fast.sw_rect_min_cells = 1;
+    o_fast.sw_fast_rect = true;
+    sw_aligner_t *swf = smith_waterman_new();
+    smith_waterman_set_compact(swf, true);
+    smith_waterman_set_min_score(swf, 1);
+    smith_waterman_set_options(swf, &o_fast);
+    alignment_t *h1 = alignment_create(64);
+    smith_waterman_align2(a, b, n, n, &sc, swf);
+    ASSERT(smith_waterman_fetch(swf, h1) == 1 && h1->score == (score_t)(2 * n));
+    ASSERT(swf->fast_hit == false);
+    alignment_free(h1);
+    smith_waterman_free(swf);
   }
 }
 
