@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Global alignments with nucleics_align (as perl/nw_example.pl).
 
 python/nw_example.py

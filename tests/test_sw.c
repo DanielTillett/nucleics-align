@@ -1,6 +1,8 @@
 /*
  tests/test_sw.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Smith-Waterman: hits, reuse and the index of later hits
  */
@@ -9,7 +11,7 @@
 #include "smith_waterman_internal.h" // sw_history_t, for the index-size test
 
 
-void sw_test_no_gaps_smith_waterman()
+static void sw_test_no_gaps_smith_waterman(void)
 {
   sw_aligner_t *sw = smith_waterman_new();
   alignment_t *result = alignment_create(256);
@@ -57,7 +59,7 @@ static size_t sw_fetch_all(sw_aligner_t *sw, alignment_t *result, long *score_su
 }
 
 /* Re-using an aligner must give the same hits as a fresh one */
-void sw_test_reuse_aligner()
+static void sw_test_reuse_aligner(void)
 {
   sw_aligner_t *reused = smith_waterman_new(), *fresh = smith_waterman_new();
   alignment_t *r1 = alignment_create(256), *r2 = alignment_create(256);
@@ -95,7 +97,7 @@ void sw_test_reuse_aligner()
 
 // The index of later hits holds the cells scoring at least min_score, not
 // every cell of the matrix (a 50 kb pair would need 34 GB for that)
-void sw_test_index_size()
+static void sw_test_index_size(void)
 {
   sw_aligner_t *sw = smith_waterman_new();
   alignment_t *aln = alignment_create(256);
@@ -118,7 +120,7 @@ void sw_test_index_size()
 
 // A strips fill of a region with no rows is nothing to do, not a division
 // by zero (the strip height is clamped to the rows)
-void sw_test_strips_empty()
+static void sw_test_strips_empty(void)
 {
   sw_aligner_t *sw = smith_waterman_new();
   alignment_t *aln = alignment_create(16);

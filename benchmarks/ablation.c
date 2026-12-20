@@ -9,6 +9,10 @@
  *      -lalign -lpthread -o /tmp/ablation
  * Usage:
  *   /tmp/ablation <pair.fa> <mode|all> [threads]
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>

@@ -1,6 +1,8 @@
 /*
  tests/test_simd_hirschberg.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  The SIMD linear-space passes give the scalar passes' alignment
  */
@@ -8,7 +10,7 @@
 #include "test_common.h"
 
 
-void simd_test_hirschberg()
+static void simd_test_hirschberg(void)
 {
   alignment_t *scalar = alignment_create(256), *striped = alignment_create(256);
   static char seqa[801], seqb[801];
@@ -66,7 +68,7 @@ void simd_test_hirschberg()
 
 /* Column-block threading of the linear-space passes: force small blocks so
  * short sequences are split across several threads */
-void simd_test_hirschberg_blocks()
+static void simd_test_hirschberg_blocks(void)
 {
   size_t min_cells = hirschberg_block_min_cells;
   size_t min_cols = hirschberg_block_min_cols;
@@ -122,7 +124,7 @@ void simd_test_hirschberg_blocks()
 /* Banded linear-space passes: similar sequences, where the band pays, with
  * small strips and narrow first bands so that bands are often too narrow
  * and must be widened. Output must match the scalar code exactly */
-void simd_test_hirschberg_band()
+static void simd_test_hirschberg_band(void)
 {
   size_t strip_rows = hirschberg_band_strip_rows;
   size_t min_width = hirschberg_band_min_width;
@@ -200,7 +202,7 @@ static void hb_reuse_check(const char *a, const char *b,
   ASSERT(strcmp(aln->result_b, ref->result_b) == 0);
 }
 
-void simd_test_hirschberg_reuse()
+static void simd_test_hirschberg_reuse(void)
 {
   size_t depth = hirschberg_reuse_depth, min_rows = hirschberg_reuse_min_rows;
   size_t min_cells = hirschberg_block_min_cells;
@@ -302,7 +304,7 @@ static void hb_narrow_check(const char *a, const char *b,
   ASSERT(s16 == s32 && s16 == ref->score);
 }
 
-void simd_test_hirschberg_narrow()
+static void simd_test_hirschberg_narrow(void)
 {
   size_t min_cells = hirschberg_block_min_cells;
   size_t min_cols = hirschberg_block_min_cols;
@@ -384,7 +386,7 @@ void simd_test_hirschberg_narrow()
  * linear-space passes and the full matrices, across word boundaries (63,
  * 64, 65 ... letters), with a wildcard, case-insensitive letters and
  * one-way substitution pairs; and not used for other scorings */
-void simd_test_myers()
+static void simd_test_myers(void)
 {
   int max_threads = hirschberg_max_threads;
   bool myers = hirschberg_myers_enabled;
@@ -441,7 +443,7 @@ void simd_test_myers()
 
 /* Whether the SIMD passes run follows the options asked about (NULL: the
  * process-wide default), not the default alone */
-void simd_test_hirschberg_available()
+static void simd_test_hirschberg_available(void)
 {
   alignment_options_t opts;
   alignment_options_default(&opts);

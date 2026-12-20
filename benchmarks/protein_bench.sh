@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Reproducible multi-pair protein benchmark (BLOSUM62, -10 / -1) across five
 # real NCBI RefSeq orthologue pairs spanning ~50% to ~99% sequence identity
 # and ~390 to ~3,060 amino acids. Compares original seq-align (dc41988) against

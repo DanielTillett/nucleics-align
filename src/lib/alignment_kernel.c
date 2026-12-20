@@ -1,6 +1,10 @@
 /*
  alignment_kernel.c
  Striped SIMD fill kernels, column-block threading, and Smith-Waterman scans.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #define _DEFAULT_SOURCE

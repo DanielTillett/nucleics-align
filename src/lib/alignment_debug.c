@@ -1,6 +1,10 @@
 /*
  alignment_debug.c
  Matrix debug printing and coloured alignment output helpers.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #include <stdlib.h>

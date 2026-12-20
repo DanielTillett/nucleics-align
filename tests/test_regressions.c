@@ -1,6 +1,8 @@
 /*
  tests/test_regressions.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Regression tests for bugs fixed in earlier versions
  */
@@ -11,7 +13,7 @@
 /* Regression tests for overflow bounds, Myers flags, and case-insensitive
    scoring_add_mutation() (the command line parsers' ranges are pinned by
    the fixtures in tests/cli/cases) */
-void test_bug_regressions()
+static void test_bug_regressions(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(256);
@@ -87,7 +89,7 @@ void test_bug_regressions()
   alignment_free(aln);
 }
 
-void test_myers_boundaries(void)
+static void test_myers_boundaries(void)
 {
   scoring_t sc;
   scoring_init(&sc, 0, -1, 0, -1, false, false, false, false, false, true);
@@ -155,7 +157,7 @@ void test_myers_boundaries(void)
   alignment_free(aln);
 }
 
-void test_strip_col0_and_striped_trace(void)
+static void test_strip_col0_and_striped_trace(void)
 {
   // 1. Codex counterexample: TAA+32*C vs ATA+32*C (+5/-4/-2/-1) with strip_rows=1.
   // The 32-C tail makes width-1 banding eligible (asserting trace_banded == true)

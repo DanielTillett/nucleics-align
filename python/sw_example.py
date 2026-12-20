@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Local alignments with nucleics_align (as perl/sw_example.pl).
 
 python/sw_example.py

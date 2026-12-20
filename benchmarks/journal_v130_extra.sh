@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Supplementary journal-grade benchmarks for Nucleics Align v1.3.0:
 #   A. In-process C protein benchmark (Nucleics vs parasail scan & striped, zero startup overhead)
 #   B. parasail AVX2 DNA global traceback (20 kb & 50 kb, 5 seeds)

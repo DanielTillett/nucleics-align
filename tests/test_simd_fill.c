@@ -1,6 +1,8 @@
 /*
  tests/test_simd_fill.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  The striped SIMD fill gives the scalar matrices, traceback bytes and bands
  */
@@ -9,7 +11,7 @@
 #include "alignment_seeds.h" // seeds_build(), for the bound test
 
 
-void simd_test_matches_scalar()
+static void simd_test_matches_scalar(void)
 {
   aligner_t scalar, striped;
   aligner_init(&scalar);
@@ -73,7 +75,7 @@ void simd_test_matches_scalar()
 }
 
 /* Positive or zero gap penalties are unusual but accepted */
-void simd_test_odd_penalties()
+static void simd_test_odd_penalties(void)
 {
   aligner_t scalar, striped;
   aligner_init(&scalar);
@@ -100,7 +102,7 @@ void simd_test_odd_penalties()
 /* A substitution table that only defines pairs of a character from seq_a
  * with one from seq_b (no match/mismatch) must not ask for any other pair:
  * scoring_lookup() exits on an undefined pair */
-void simd_test_directional_pairs()
+static void simd_test_directional_pairs(void)
 {
   scoring_t scoring;
   scoring_init(&scoring, 0, 0, -4, -1, false, false, false, false,
@@ -129,7 +131,7 @@ void simd_test_directional_pairs()
 
 /* Column-block threading of the full-matrix fill: force small blocks so
  * short sequences are split across several threads */
-void simd_test_fill_blocks()
+static void simd_test_fill_blocks(void)
 {
   size_t min_cells = alignment_block_min_cells;
   size_t min_cols = alignment_block_min_cols;
@@ -189,7 +191,7 @@ void simd_test_fill_blocks()
 
 /* Block settings below one vector of columns (or zero) must not make empty
  * blocks: these used to corrupt the heap or give 37 for a score of 40 */
-void simd_test_tiny_blocks()
+static void simd_test_tiny_blocks(void)
 {
   size_t a_cells = alignment_block_min_cells, a_cols = alignment_block_min_cols;
   int a_threads = alignment_max_threads;
@@ -238,7 +240,7 @@ void simd_test_tiny_blocks()
 /* Compact mode (traceback bytes instead of score matrices) gives the same
  * Needleman-Wunsch alignment and the same Smith-Waterman hits, in order:
  * first from the bytes, the rest after the matrices are filled */
-void simd_test_compact()
+static void simd_test_compact(void)
 {
   size_t min_cells = alignment_block_min_cells;
   size_t min_cols = alignment_block_min_cols;
@@ -337,7 +339,7 @@ void simd_test_compact()
  * of the absolute 32-bit fill, cell for cell, with the same final scores:
  * scorings within the 8-bit range, at its edge, in the 16-bit range and
  * beyond it (absolute lanes then), on one thread and on column blocks */
-void simd_test_diff()
+static void simd_test_diff(void)
 {
   alignment_options_t on, off;
   alignment_options_default(&on);
@@ -422,7 +424,7 @@ void simd_test_diff()
  * it), strips of a few rows, threaded strips, DNA and protein. With keep
  * false, every band keeps one strip's bytes at a time, filled again as the
  * traceback reaches it */
-void simd_test_compact_band(bool keep)
+static void simd_test_compact_band(bool keep)
 {
   size_t keep_cells = alignment_band_keep_max_cells;
   size_t wfa_budget = alignment_band_wfa_budget;
@@ -588,7 +590,7 @@ void simd_test_compact_band(bool keep)
 // there: checked at every cell of small pairs against a reverse fill that
 // keeps the type of the step into the cell (a gap of the same type goes
 // on without opening), with short seeds of various scorings
-void simd_test_seeds()
+static void simd_test_seeds(void)
 {
   char seqa[401], seqb[601];
   scoring_t scoring;
@@ -630,6 +632,7 @@ void simd_test_seeds()
     const size_t W = n + 1;
     int64_t *F = malloc(3 * (m + 1) * W * sizeof(int64_t));
     ASSERT(F != NULL);
+    if(F == NULL) { sub_table_free(&t); continue; }
     #define FS(s, i, j) F[((s) * (m + 1) + (i)) * W + (j)]
     for(i = m + 1; i-- > 0; ) for(j = n + 1; j-- > 0; ) {
       int64_t pair = NEG, ga = NEG, gb = NEG, s;

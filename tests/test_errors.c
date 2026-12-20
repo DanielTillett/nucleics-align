@@ -1,6 +1,8 @@
 /*
  tests/test_errors.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  The checked aligners report errors in the input and running out of memory
  */
@@ -10,7 +12,7 @@
 
 /* The checked aligners return errors in the input, naming the pair
  * scoring_lookup() would stop at, rather than ending the program */
-void test_checked()
+static void test_checked(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   sw_aligner_t *sw = smith_waterman_new();
@@ -198,7 +200,7 @@ static aln_status_t oom_run(oom_case_t *c, int kind, char *sig, size_t cap)
   return status;
 }
 
-void test_out_of_memory()
+static void test_out_of_memory(void)
 {
   enum { CAP = 1 << 14 };
   static char a[161], b[321], ref[CAP], sig[CAP];

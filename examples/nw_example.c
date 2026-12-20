@@ -1,6 +1,10 @@
 /*
  examples/nw_example.c
  Nucleics Align v2.0 C global alignment example
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #include <stdlib.h>

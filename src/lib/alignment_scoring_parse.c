@@ -1,6 +1,8 @@
 /*
  alignment_scoring_parse.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Nov 2026
 
@@ -100,7 +102,7 @@ static char fold_ch(char c, bool cs)
 static scoring_parse_t prefix_score(const char *s, const char **after,
                                     int *score)
 {
-  char *e = (char *)s;
+  char *e = NULL;
   long v = strtol(s, &e, 10);
   *after = e;
   if(e == s) return SCORING_PARSE_NUMBER;
@@ -114,7 +116,7 @@ static scoring_parse_t prefix_score(const char *s, const char **after,
 static scoring_parse_t entire_score(const char *s, int *score)
 {
   if(*s == '\0') return SCORING_PARSE_INVALID_NUMBER;
-  char *e = (char *)s;
+  char *e = NULL;
   errno = 0;
   long v = strtol(s, &e, 10);
   if(errno == ERANGE || v > INT_MAX || v < INT_MIN || *e != '\0')

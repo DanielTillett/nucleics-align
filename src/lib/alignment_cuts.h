@@ -1,6 +1,8 @@
 /*
  alignment_cuts.h
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Dec 2026
  */

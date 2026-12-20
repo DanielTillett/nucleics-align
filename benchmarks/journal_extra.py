@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Benchmark parasail scan (nw_trace_scan_avx2_256_16) and deep BiWFA CIGAR re-scoring."""
-import re, statistics, subprocess, sys, time
+import re, subprocess, sys
 
 from bench_common import (read_seqs, rescore_aligned, rescore_cigar,
                           median_summary, timed_reps)

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Time the command line tools on the benchmark pairs (see README.md here).
 #   benchmarks/run.sh [lengths]        e.g. benchmarks/run.sh "5000 20000"
 # Run from the repository root after `make`. Needs GNU time (/usr/bin/time

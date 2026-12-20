@@ -1,6 +1,8 @@
 /*
  tests/test_nw.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Needleman-Wunsch: the options that change the recurrence
  */
@@ -9,7 +11,7 @@
 
 
 /* No gap is expected in the longer sequence */
-void nw_test_no_gaps_in_longer()
+static void nw_test_no_gaps_in_longer(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(256);
@@ -45,7 +47,7 @@ void nw_test_no_gaps_in_longer()
 }
 
 /* --nogapsinlongest: the longer sequence gets no gaps, whichever input it is */
-void nw_test_no_gaps_in_longest()
+static void nw_test_no_gaps_in_longest(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(256);
@@ -72,7 +74,7 @@ void nw_test_no_gaps_in_longest()
 
 /* First sequence is aligned to the corresponding (equal) substring of the second
  * sequence because both gaps at start and at end are free */
-void nw_test_free_gaps_at_ends()
+static void nw_test_free_gaps_at_ends(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *result = alignment_create(256);
@@ -106,7 +108,7 @@ void nw_test_free_gaps_at_ends()
 /* Against an empty sequence the whole of the other is one gap, at the start
  * and at the end at once: free with either free start or free end gaps
  * (free end gaps used to charge for it) */
-void nw_test_free_gaps_empty()
+static void nw_test_free_gaps_empty(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *result = alignment_create(256);
@@ -138,7 +140,7 @@ void nw_test_free_gaps_empty()
   needleman_wunsch_free(nw);
 }
 
-void nw_test_no_mismatches()
+static void nw_test_no_mismatches(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *result = alignment_create(256);
@@ -170,7 +172,7 @@ void nw_test_no_mismatches()
   needleman_wunsch_free(nw);
 }
 
-void nw_test_no_mismatches_rand()
+static void nw_test_no_mismatches_rand(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(256);
@@ -216,7 +218,7 @@ void nw_test_no_mismatches_rand()
 
 
 /* Bytes >= 0x80 (e.g. UTF-8) must not index outside the scoring tables */
-void nw_test_high_bit_chars()
+static void nw_test_high_bit_chars(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *result = alignment_create(256);
@@ -240,7 +242,7 @@ void nw_test_high_bit_chars()
 
 /* Changing penalties after scoring_init() (as the command line parser does)
  * must not let the matrix floor overflow */
-void nw_test_penalties_changed_after_init()
+static void nw_test_penalties_changed_after_init(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *result = alignment_create(256);

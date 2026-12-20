@@ -1,6 +1,10 @@
 /*
  hirschberg_internal.h
  Internal cross-module seam for hirschberg.c and hirschberg_pass.c.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #ifndef HIRSCHBERG_INTERNAL_HEADER_SEEN

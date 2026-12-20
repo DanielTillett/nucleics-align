@@ -2,6 +2,8 @@
  alignment.c
  url: https://github.com/DanielTillett/nucleics-align
  original author: Isaac Turner <turner.isaac@gmail.com>
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Feb 2015
  */
@@ -471,6 +473,7 @@ void aligner_destroy(aligner_t *aligner)
 
 alignment_t* alignment_try_create(size_t capacity)
 {
+  if(capacity > ((size_t)1 << (sizeof(size_t) * 8 - 1))) return NULL;
   capacity = capacity < 16 ? 16 : ROUNDUP2POW(capacity);
   alignment_t *result = aln_calloc(1, sizeof(alignment_t));
   if(result == NULL) return NULL;

@@ -1,6 +1,10 @@
 /*
  src/cli/cli_seqio.c
  Self-contained FASTA / FASTQ / plain / gzip sequence reader for CLI tools.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -9,6 +13,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <string.h>
 #include <ctype.h>
 #include <limits.h>
@@ -111,10 +116,15 @@ static bool str_all_ws(const cli_str_t *s)
 }
 
 /* Record why the read failed; seq_read() then returns -1 */
-static void seq_fail(seq_file_t *sf, const char *fmt, const char *name)
+static void seq_fail(seq_file_t *sf, const char *fmt, ...)
+  __attribute__((format(printf, 2, 3)));
+static void seq_fail(seq_file_t *sf, const char *fmt, ...)
 {
   if(sf->err[0] != '\0') return; // the first error stands
-  snprintf(sf->err, sizeof(sf->err), fmt, name);
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(sf->err, sizeof(sf->err), fmt, ap);
+  va_end(ap);
   sf->eof = true;
 }
 

@@ -1,6 +1,8 @@
 /*
  tests/test_cuts.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Dec 2026
 
@@ -191,6 +193,7 @@ static size_t make_mutated(char *dst, const char *src, size_t len,
                            unsigned int sub_pm, unsigned int ind_pm,
                            int sv_len, const char *alpha)
 {
+  if(dst == NULL) return 0;
   size_t alen = strlen(alpha);
   size_t j = 0, sv_pos = len / 2;
   bool sv_done = false;
@@ -373,6 +376,15 @@ static void test_cuts_repeats(void)
   // Flank + pure p=7 tandem island + flank
   size_t la = 900;
   char *a = malloc(la + 1), *b = malloc(la * 2 + 256);
+  ASSERT(a != NULL && b != NULL);
+  if(a == NULL || b == NULL)
+  {
+    free(a);
+    free(b);
+    needleman_wunsch_free(nw);
+    alignment_cuts_min_len = saved_min;
+    return;
+  }
   const char *unit = "ACGTACG";
   test_rand_seq(a, 300, "ACGT");
   for(size_t i = 0; i < 300; i++) a[300 + i] = unit[i % 7];

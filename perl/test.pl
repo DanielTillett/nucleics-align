@@ -3,6 +3,8 @@
 # perl/test.pl: tests of NeedlemanWunsch.pm and SmithWaterman.pm against
 # the built tools. Run after make: perl perl/test.pl
 # url: https://github.com/DanielTillett/nucleics-align
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # license: BSD 3-Clause, see LICENSE
 
 use strict;

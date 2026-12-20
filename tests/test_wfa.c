@@ -1,6 +1,8 @@
 /*
  tests/test_wfa.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Wavefront alignment and scores against the matrices and linear space
  */
@@ -11,7 +13,7 @@
 /* With wfa_align, an alignment by the wavefront algorithm: the matrices'
  * score, a real alignment of the two sequences scoring that, and the
  * matrices where the scoring does not suit it */
-void test_wfa_align()
+static void test_wfa_align(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(16), *mat = alignment_create(16);
@@ -114,7 +116,7 @@ static void wfa_check(const char *a, const char *b, const scoring_t *scoring,
   sub_table_free(&table);
 }
 
-void test_wfa_score()
+static void test_wfa_score(void)
 {
   scoring_t scoring;
   char seqa[1024], seqb[1024], base[1024];
@@ -186,7 +188,7 @@ void test_wfa_score()
   sub_table_free(&table);
 }
 
-void test_biwfa_deep(void)
+static void test_biwfa_deep(void)
 {
   const int params[][4] = {
     {1, -2, -4, -1}, // odd gcd = 1

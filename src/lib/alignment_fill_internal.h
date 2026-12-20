@@ -2,6 +2,10 @@
  alignment_fill_internal.h
  Internal cross-module seam for alignment.c, alignment_kernel.c,
  alignment_fill.c, alignment_band.c, and alignment_debug.c.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #ifndef ALIGNMENT_FILL_INTERNAL_HEADER_SEEN

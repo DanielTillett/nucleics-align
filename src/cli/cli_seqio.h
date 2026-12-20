@@ -2,6 +2,10 @@
  src/cli/cli_seqio.h
  Self-contained FASTA / FASTQ / plain / gzip sequence reader for CLI tools.
  Replaces the external libs/seq_file dependency.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #ifndef CLI_SEQIO_HEADER_SEEN

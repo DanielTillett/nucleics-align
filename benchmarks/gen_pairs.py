@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Deterministic, platform-independent DNA pair generator for benchmarks.
 
 Generates a random DNA sequence A of length N and a mutated sequence B where:

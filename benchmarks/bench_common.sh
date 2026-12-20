@@ -1,3 +1,5 @@
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # benchmarks/bench_common.sh: what the benchmark harnesses share. Source it
 # after setting ROOT (the repository root), NW and SW (the built tools):
 #   . "$ROOT/benchmarks/bench_common.sh"

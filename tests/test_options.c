@@ -1,6 +1,8 @@
 /*
  tests/test_options.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Per-aligner options, threads, linear-space fallback and linear_above
  */
@@ -11,7 +13,7 @@
 /* Linear space scores literal '-' and '\0' characters as Needleman-Wunsch
  * does, and both global aligners describe the whole sequences in a result
  * that last held a Smith-Waterman hit */
-void test_global_inputs()
+static void test_global_inputs(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   sw_aligner_t *sw = smith_waterman_new();
@@ -90,7 +92,7 @@ static void* opt_run(void *ptr)
   return NULL;
 }
 
-void options_test_per_aligner()
+static void options_test_per_aligner(void)
 {
   static char a[OPT_PAIRS][401], b[OPT_PAIRS][801];
   alignment_options_t many, plain;
@@ -184,7 +186,7 @@ static void *stack_case_run(void *ptr)
   return NULL;
 }
 
-void test_small_stack_many_blocks()
+static void test_small_stack_many_blocks(void)
 {
   static char a[32769], b[201];
   test_rand_seq(a, 32768, "acgt");
@@ -215,7 +217,7 @@ void test_small_stack_many_blocks()
 /* With linear_fallback, a Needleman-Wunsch alignment too big for the
  * matrices (here: out of memory) is made in linear space, the same as
  * hirschberg_align_opts() makes it; without it the error comes back */
-void test_linear_fallback()
+static void test_linear_fallback(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(16), *lin = alignment_create(16);
@@ -255,7 +257,7 @@ void test_linear_fallback()
 /* With linear_above, a pair whose longer sequence is at least that long is
  * made in linear space (as hirschberg_align_opts() makes it), shorter pairs
  * with the matrices; scoring linear space refuses uses the matrices */
-void test_linear_above()
+static void test_linear_above(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(16), *lin = alignment_create(16);

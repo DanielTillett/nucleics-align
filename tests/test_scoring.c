@@ -1,6 +1,8 @@
 /*
  tests/test_scoring.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Scoring tables: penalty ranges, case, the built-in systems
  */
@@ -10,7 +12,7 @@
 
 // min_penalty / max_penalty follow the scores as they are changed: a harsh
 // mismatch replaced by a mild one no longer sets the DP floor
-void scoring_test_penalty_range()
+static void scoring_test_penalty_range(void)
 {
   scoring_t scoring;
   scoring_init(&scoring, 1, -500000000, -4, -1, false, false, false, false,
@@ -32,7 +34,7 @@ void scoring_test_penalty_range()
 
 /* scoring_make_case_sensitive() keeps scores already set, for upper-case
  * characters too, and tells a character from its other case */
-void scoring_test_case_sensitive()
+static void scoring_test_case_sensitive(void)
 {
   scoring_t scoring;
   int s1, s2;
@@ -64,7 +66,7 @@ void scoring_test_case_sensitive()
 /* The two matrix forms read through the shared parser (as the tools'
  * --substitution_matrix reads them), case-folded: whitespace separated as
  * in the files in scoring/, and a single-character separator */
-void scoring_test_load_matrix()
+static void scoring_test_load_matrix(void)
 {
   scoring_t scoring;
   int score, line;
@@ -93,7 +95,7 @@ void scoring_test_load_matrix()
  * nothing changed by a failed parse (the tools' grammar: a matrix score is
  * a number prefix checked against what follows it, a pairs score must be
  * the rest of its line) */
-void scoring_test_parse_statuses()
+static void scoring_test_parse_statuses(void)
 {
   static const struct {
     bool matrix;
@@ -159,7 +161,7 @@ void scoring_test_parse_statuses()
 
 /* Every built-in scoring system is found by name, in any case; an unknown
  * name is refused; the one found is the table itself */
-void scoring_test_system_by_name()
+static void scoring_test_system_by_name(void)
 {
   scoring_t scoring, direct;
   char names[128], lower[64];

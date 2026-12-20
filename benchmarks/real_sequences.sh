@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Reproducible real-sequence benchmark for Table 1 of the Nucleics Align paper.
 # Downloads seven public NCBI RefSeq/GenBank pairs, computes SHA-256 hashes,
 # times needleman_wunsch (full, --wfa, --linear, --scoreonly) and

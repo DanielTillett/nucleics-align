@@ -1,6 +1,8 @@
 /*
  tests/test_sw_compact.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Compact Smith-Waterman: rectangles, strips, narrow lanes and fast hits give the full search's hits
  */
@@ -11,7 +13,7 @@
 /* Large compact Smith-Waterman alignments (forced here for small ones) find
  * the best hit from scans and a fill of just its rectangle: the same hits
  * as the full search, first and later ones, local hits in random flanks */
-void simd_test_compact_rect()
+static void simd_test_compact_rect(void)
 {
   size_t min_cells = alignment_block_min_cells;
   size_t min_cols = alignment_block_min_cols;
@@ -111,7 +113,7 @@ void simd_test_compact_rect()
 /* Strip alignments (forced here, with short strips): the best hit from
  * rows kept by the scan and strips filled again, over the rectangle or the
  * whole matrix, is the same as the full search's, and later hits too */
-void simd_test_strips()
+static void simd_test_strips(void)
 {
   size_t min_cells = alignment_block_min_cells;
   size_t min_cols = alignment_block_min_cols;
@@ -195,7 +197,7 @@ void simd_test_strips()
 
 /* The rectangle's first scan gives up on a hit spanning the sequences, and
  * otherwise finds what the full scan finds */
-void simd_test_scan_short()
+static void simd_test_scan_short(void)
 {
   static char a[3001], b[6001];
   scoring_t scoring;
@@ -225,7 +227,7 @@ void simd_test_scan_short()
  * scores grow past the lanes' range part-way (the fill starts again with
  * wider lanes: 8-bit fills with 16-bit lanes, or with 32-bit ones in some
  * pairs), on one thread and on column blocks */
-void simd_test_narrow(int bits)
+static void simd_test_narrow(int bits)
 {
   size_t min_cells = alignment_block_min_cells;
   size_t min_cols = alignment_block_min_cols;
@@ -386,7 +388,7 @@ void simd_test_narrow(int bits)
 /* A gap scoring above 0 can open a local hit, which the rectangle's
  * reverse scan would miss: the compact aligner gives the same hit (the
  * checked aligner refuses such scoring; the unchecked one is the way in) */
-void simd_test_rect_gap_score()
+static void simd_test_rect_gap_score(void)
 {
   size_t rect_cells = smith_waterman_rect_min_cells;
   sw_aligner_t *full = smith_waterman_new(), *rect = smith_waterman_new();
@@ -428,7 +430,7 @@ void simd_test_rect_gap_score()
   alignment_free(r_rect);
 }
 
-void test_sw_fastlocal(void)
+static void test_sw_fastlocal(void)
 {
   sw_aligner_t *sw = smith_waterman_new();
   smith_waterman_set_compact(sw, true);

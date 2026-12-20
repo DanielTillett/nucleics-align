@@ -1,6 +1,10 @@
 /*
  smith_waterman_internal.h
  Internal cross-module seam for smith_waterman.c and smith_waterman_rect.c.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #ifndef SMITH_WATERMAN_INTERNAL_HEADER_SEEN

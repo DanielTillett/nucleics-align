@@ -2,6 +2,8 @@
  alignment_cmdline.c
  url: https://github.com/DanielTillett/nucleics-align
  original author: Isaac Turner <turner.isaac@gmail.com>
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Nov 2013
  */
@@ -87,7 +89,7 @@ static bool score_in_range(int score)
 static void vprint_usage(enum NucleicsAlignCmdType cmd_type,
                          const score_t defaults[4], const char *cmdstr,
                          const char *errfmt, va_list argptr)
-  __attribute__((noreturn));
+  __attribute__((noreturn, format(printf, 4, 0)));
 
 // The usage text, after the error given (NULL: none), then exit
 static void vprint_usage(enum NucleicsAlignCmdType cmd_type,
@@ -207,8 +209,8 @@ static void vprint_usage(enum NucleicsAlignCmdType cmd_type,
 
 void cmdline_free(cmdline_t *cmd)
 {
-  free(cmd->file_paths1);
-  free(cmd->file_paths2);
+  free((void *)cmd->file_paths1);
+  free((void *)cmd->file_paths2);
   free(cmd);
 }
 
@@ -590,8 +592,8 @@ cmdline_t* cmdline_new(int argc, char **argv, scoring_t *scoring,
   }
   cmd->file_list_length = 0;
   cmd->file_list_capacity = 256;
-  cmd->file_paths1 = malloc(sizeof(char*) * cmd->file_list_capacity);
-  cmd->file_paths2 = malloc(sizeof(char*) * cmd->file_list_capacity);
+  cmd->file_paths1 = (const char **)malloc(sizeof(const char*) * cmd->file_list_capacity);
+  cmd->file_paths2 = (const char **)malloc(sizeof(const char*) * cmd->file_list_capacity);
   if(cmd->file_paths1 == NULL || cmd->file_paths2 == NULL) {
     fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
     exit(EXIT_FAILURE);
@@ -663,19 +665,29 @@ cmdline_t* cmdline_new(int argc, char **argv, scoring_t *scoring,
 }
 
 
-void cmdline_add_files(cmdline_t *cmd, char* p1, char* p2)
+void cmdline_add_files(cmdline_t *cmd, const char* p1, const char* p2)
 {
   if(cmd->file_list_length == cmd->file_list_capacity)
   {
-    cmd->file_list_capacity *= 2;
-    size_t mem = sizeof(char*) * cmd->file_list_capacity;
-    cmd->file_paths1 = realloc(cmd->file_paths1, mem);
-    cmd->file_paths2 = realloc(cmd->file_paths2, mem);
-
-    if(cmd->file_paths1 == NULL || cmd->file_paths2 == NULL) {
+    if(cmd->file_list_capacity > SIZE_MAX / 2 / sizeof(const char*)) {
       fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
       exit(EXIT_FAILURE);
     }
+    size_t new_cap = cmd->file_list_capacity * 2;
+    size_t mem = sizeof(const char*) * new_cap;
+    const char **np1 = (const char **)realloc((void *)cmd->file_paths1, mem);
+    if(np1 == NULL) {
+      fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
+      exit(EXIT_FAILURE);
+    }
+    cmd->file_paths1 = np1;
+    const char **np2 = (const char **)realloc((void *)cmd->file_paths2, mem);
+    if(np2 == NULL) {
+      fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
+      exit(EXIT_FAILURE);
+    }
+    cmd->file_paths2 = np2;
+    cmd->file_list_capacity = new_cap;
   }
 
   cmd->file_paths1[cmd->file_list_length] = p1;
@@ -688,18 +700,19 @@ size_t cmdline_get_num_of_file_pairs(cmdline_t *cmd)
   return cmd->file_list_length;
 }
 
-char* cmdline_get_file1(cmdline_t *cmd, size_t i)
+const char* cmdline_get_file1(cmdline_t *cmd, size_t i)
 {
   return cmd->file_paths1[i];
 }
 
-char* cmdline_get_file2(cmdline_t *cmd, size_t i)
+const char* cmdline_get_file2(cmdline_t *cmd, size_t i)
 {
   return cmd->file_paths2[i];
 }
 
 static seq_file_t* open_seq_file(const char *path, bool use_zlib)
 {
+  if(path == NULL) return NULL;
   return (strcmp(path,"-") != 0 || use_zlib) ? seq_open(path)
                                              : seq_dopen(fileno(stdin), false);
 }

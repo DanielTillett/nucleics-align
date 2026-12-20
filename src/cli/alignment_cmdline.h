@@ -2,6 +2,8 @@
  alignment_cmdline.h
  url: https://github.com/DanielTillett/nucleics-align
  original author: Isaac Turner <turner.isaac@gmail.com>
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Nov 2013
  */
@@ -31,7 +33,7 @@ typedef struct
 {
   // file inputs
   size_t file_list_length, file_list_capacity;
-  char **file_paths1, **file_paths2;
+  const char **file_paths1, **file_paths2;
 
   // All values initially 0
   bool case_sensitive;
@@ -73,10 +75,10 @@ cmdline_t* cmdline_new(int argc, char **argv, scoring_t *scoring,
                        enum NucleicsAlignCmdType cmd_type);
 void cmdline_free(cmdline_t* cmd);
 
-void cmdline_add_files(cmdline_t* cmd, char* p1, char* p2);
+void cmdline_add_files(cmdline_t* cmd, const char* p1, const char* p2);
 size_t cmdline_get_num_of_file_pairs(cmdline_t* cmd);
-char* cmdline_get_file1(cmdline_t* cmd, size_t i);
-char* cmdline_get_file2(cmdline_t* cmd, size_t i);
+const char* cmdline_get_file1(cmdline_t* cmd, size_t i);
+const char* cmdline_get_file2(cmdline_t* cmd, size_t i);
 
 // Align the pairs in path1 (or one sequence from each of path1 and path2)
 // with align(). Returns false if a file cannot be opened or a sequence is

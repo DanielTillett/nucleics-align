@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Targeted v1.3.0 benchmark on pop-os comparing v1.3.0 against v1.2.0 baselines:
 1. BiWFA (--wfa, --wfabudget) on 20kb 1%, 50kb 1%, 100kb 1%, 300kb 1%, 1Mb 0.1%, 1Mb 1%
 2. Banded Myers (--scoreonly) & Myers-Hirschberg (--linear) on 20kb/50kb unit-cost (0/-1/0/-1)
@@ -6,7 +8,7 @@
 4. 8-thread full matrix wall + CPU time on 50kb unrelated
 5. Short protein (TP53 393 aa) wall time
 """
-import os, re, statistics, subprocess, sys, time
+import os, re, statistics, subprocess, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NW = os.path.join(ROOT, "bin", "needleman_wunsch")

@@ -1,6 +1,8 @@
 /*
  tests/test_hirschberg.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Linear-space global alignment scores and aligns as Needleman-Wunsch
  */
@@ -29,7 +31,7 @@ static void hb_check(const char *a, const char *b, const scoring_t *scoring,
                                     scoring) == nw_aln->score);
 }
 
-void hb_test_rand_dna()
+static void hb_test_rand_dna(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *nw_aln = alignment_create(256), *hb_aln = alignment_create(256);
@@ -59,7 +61,7 @@ void hb_test_rand_dna()
   needleman_wunsch_free(nw);
 }
 
-void hb_test_rand_protein()
+static void hb_test_rand_protein(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *nw_aln = alignment_create(256), *hb_aln = alignment_create(256);
@@ -81,7 +83,7 @@ void hb_test_rand_protein()
   needleman_wunsch_free(nw);
 }
 
-void hb_test_edge_cases()
+static void hb_test_edge_cases(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *nw_aln = alignment_create(256), *hb_aln = alignment_create(256);
@@ -134,7 +136,7 @@ void hb_test_edge_cases()
 
 // Every pair of sequences over {a,c} up to length 6, under penalties that
 // favour matches, long gaps, or deleting rather than mismatching
-void hb_test_exhaustive_small()
+static void hb_test_exhaustive_small(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *nw_aln = alignment_create(256), *hb_aln = alignment_create(256);

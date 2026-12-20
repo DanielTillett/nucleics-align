@@ -1,3 +1,5 @@
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Python interface to the Nucleics Align command line tools.
 
 python/nucleics_align.py

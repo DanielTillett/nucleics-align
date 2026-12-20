@@ -1,6 +1,10 @@
 /*
  smith_waterman_rect.c
  O(len_b) rectangle scan, strip checkpoint reconstruction, and fast-local path.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #include "smith_waterman_internal.h"

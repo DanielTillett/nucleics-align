@@ -2,6 +2,10 @@
  src/lib/na_api.c
  Implementation of the public Nucleics Align v2.0 C11 API (include/nucleics_align.h).
  Zero exit() calls, zero zlib dependencies, zero mutable global state mutations.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 // strcasecmp() is POSIX: a strict C11 build (-std=c11) on a libc that

@@ -1,6 +1,10 @@
 /*
  hirschberg_pass.c
  Forward/reverse SIMD, banded, and scalar row passes for Hirschberg alignment.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #include <stdlib.h>
@@ -1206,10 +1210,10 @@ void hb_check_striped(hb_state_t *st, const char *a, const char *b,
       differs |= copy[j] > st->cc[j] || copy[n+1+j] > st->dd[j] ||
                  copy[2*(n+1)+j] > st->rr[j] || copy[3*(n+1)+j] > st->ss[j];
   } else {
-    differs = memcmp(copy, st->cc, bytes) ||
-              memcmp(copy + (n+1), st->dd, bytes) ||
-              memcmp(copy + 2*(n+1), st->rr, bytes) ||
-              memcmp(copy + 3*(n+1), st->ss, bytes);
+    differs = memcmp(copy, st->cc, bytes) != 0 ||
+              memcmp(copy + (n+1), st->dd, bytes) != 0 ||
+              memcmp(copy + 2*(n+1), st->rr, bytes) != 0 ||
+              memcmp(copy + 3*(n+1), st->ss, bytes) != 0;
   }
   // Alignments on several threads may count at once
   if(differs)

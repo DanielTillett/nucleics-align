@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Generate the SVG figures for the Nucleics Align v2.2.0 manuscript from the
 archived pop-os benchmark measurements (no external dependencies).
 

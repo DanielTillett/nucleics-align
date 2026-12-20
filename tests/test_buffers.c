@@ -1,6 +1,8 @@
 /*
  tests/test_buffers.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  Alignment buffers, matrix growth, printing and the constructors
  */
@@ -8,7 +10,7 @@
 #include "test_common.h"
 
 
-void alignment_test_create_zero()
+static void alignment_test_create_zero(void)
 {
   alignment_t *result = alignment_create(0);
   ASSERT(result->capacity >= 1 && result->result_a[0] == '\0');
@@ -26,7 +28,7 @@ void alignment_test_create_zero()
 
 // The full score matrices grow by a quarter past 1M cells, as the traceback
 // buffer does, not to the next power of two (26 GB for a 13 GB pair)
-void alignment_test_matrix_growth()
+static void alignment_test_matrix_growth(void)
 {
   nw_aligner_t *nw = needleman_wunsch_new();
   alignment_t *aln = alignment_create(16);
@@ -46,7 +48,7 @@ void alignment_test_matrix_growth()
 
 // Colours: one per column (red a gap, green a mismatch), switched only
 // where the next column's differs; a gap right after a mismatch stays red
-void alignment_test_colour()
+static void alignment_test_colour(void)
 {
   char *text = NULL;
   size_t len = 0;
@@ -58,7 +60,7 @@ void alignment_test_colour()
 }
 
 /* Rounding sizes up to a power of two never wraps to a smaller size */
-void alignment_test_roundup()
+static void alignment_test_roundup(void)
 {
   ASSERT(ROUNDUP2POW(0) == 1);
   ASSERT(ROUNDUP2POW(5) == 8);
@@ -71,7 +73,7 @@ void alignment_test_roundup()
 
 /* The constructors that return NULL instead of exiting give working
  * aligners and results; a result that cannot be held is NULL */
-void alignment_test_try_new()
+static void alignment_test_try_new(void)
 {
   nw_aligner_t *nw = needleman_wunsch_try_new();
   sw_aligner_t *sw = smith_waterman_try_new();

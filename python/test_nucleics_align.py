@@ -1,3 +1,5 @@
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """Tests of python/nucleics_align.py against the built tools.
 
 python/test_nucleics_align.py

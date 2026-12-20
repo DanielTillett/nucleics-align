@@ -1,6 +1,8 @@
 /*
  alignment_myers.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Nov 2026
  */
@@ -120,7 +122,7 @@ static bool myers_banded_pass(const sub_table_t *table,
   const long long ad = d < 0 ? -d : d;
   if(K < ad) return false;
   const unsigned last_shift = (unsigned)((len_a - 1) % 64);
-  const long long last_rows = (long long)(last_shift + 1);
+  const long long last_rows = (long long)last_shift + 1;
 
   // Active block range [f_lo, f_hi] at column 0: rows up to (K + d)/2 + 1
   // (plus safety margin for block granularity)
@@ -377,7 +379,7 @@ bool alignment_myers_row_banded(const sub_table_t *table,
   const long long tm = (long long)total_m;
   const long long td = tm - nb;
   const unsigned last_shift = (unsigned)((len_a - 1) % 64);
-  const long long last_rows = (long long)(last_shift + 1);
+  const long long last_rows = (long long)last_shift + 1;
 
   // Active blocks at column 0: rows up to (K + td)/2 + 1
   const long long r0_max = (K + td) / 2 + 1;

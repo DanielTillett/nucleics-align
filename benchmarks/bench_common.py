@@ -1,3 +1,5 @@
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 """benchmarks/bench_common.py: what the benchmark scripts share.
 
 Timing a command under GNU time (wall, CPU and peak memory, and the score

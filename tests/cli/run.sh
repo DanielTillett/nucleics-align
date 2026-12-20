@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Compare the command line tools' stdout, stderr and exit status with the
 # expected files in tests/cli/expected (see tests/cli/cases).
 #   tests/cli/run.sh            check (run from the repository root)

@@ -1,6 +1,10 @@
 /*
  tests/test_v2_api.c
  Pure public-API test suite: includes ONLY include/nucleics_align.h.
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
+ url: https://github.com/DanielTillett/nucleics-align
+ license: BSD 3-Clause, see LICENSE
  */
 
 #include <stdio.h>

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Reproducible multi-seed comparator & fresh-process ablation harness for Nucleics Align.
 # Builds exact pinned commits of seq-align (dc41988), ksw2 (289609b),
 # WFA2-lib (v2.3.5 / cf3eb92), SSW (a66636b), and edlib (v1.2.7 / 4215d82),

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Benchmark inputs: pairs of random DNA sequences, the same on every run.
 #   benchmarks/make_pairs.sh <length> <divergence> <seed> > pair.txt
 # divergence: 1 (1% substitutions, 0.2% insertions and deletions), 10 (10%,

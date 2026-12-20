@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026, Daniel Tillett
+# SPDX-License-Identifier: BSD-3-Clause
 # Journal-grade supplementary benchmark for Nucleics Align v1.3.0:
 #   1. Builds pinned parasail v2.6.2 (600fb26, AVX2 16-bit striped and scan global traceback)
 #   2. Benchmarks 5 real NCBI RefSeq protein pairs (BLOSUM62 -10/-1) with parasail

@@ -1,6 +1,8 @@
 /*
  alignment_wfa.c
  url: https://github.com/DanielTillett/nucleics-align
+ Copyright (c) 2026, Daniel Tillett
+ SPDX-License-Identifier: BSD-3-Clause
  license: BSD 3-Clause, see LICENSE
  date: Nov 2026
  */
@@ -88,7 +90,7 @@ static bool wf_reserve(wavefront_t *w, int32_t lo, int32_t hi)
 {
   w->lo = lo;
   w->hi = hi;
-  size_t need = (size_t)(hi - lo + 1);
+  size_t need = (size_t)(hi - lo) + 1;
   if(need > w->cap) {
     int32_t *buf = aln_realloc(w->buf, need * sizeof(int32_t));
     if(buf == NULL) return false;
@@ -849,7 +851,7 @@ static size_t wf_step(const wf_dir_t *d, long long s, int32_t *max_h)
     if(de->hi - 1 < in_hi) in_hi = de->hi - 1;
   }
   if(in_lo <= in_hi && (!has_mx || !has_mo || !has_ie || !has_de)) {
-    if(!wf_null_ensure(null_wf, (size_t)(in_hi - in_lo + 1))) return SIZE_MAX;
+    if(!wf_null_ensure(null_wf, (size_t)(in_hi - in_lo) + 1)) return SIZE_MAX;
   }
 
   // Loop 1a: boundary diagonals before in_lo
@@ -937,7 +939,7 @@ static size_t wf_step(const wf_dir_t *d, long long s, int32_t *max_h)
   wf_trim(&cur->i);
   wf_trim(&cur->d);
   #undef SLOT
-  return (size_t)(hi - lo + 1);
+  return (size_t)(hi - lo) + 1;
 }
 
 // Base-case kept-wavefront fill & traceback with general start/end states.
