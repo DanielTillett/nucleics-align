@@ -17,6 +17,9 @@
 
 #include "hirschberg_internal.h"
 #include "alignment_cuts.h"
+#ifdef HB_STRIPED
+#include <pthread.h>
+#endif
 
 static void hb_emit_del(hb_state_t *st, const char *a, size_t n)
 {
@@ -286,6 +289,125 @@ static void hb_passes(hb_state_t *st, const char *a, const char *b,
 // rows (a deletion across the middle row shifts them by one; such rows go
 // unused). Banded rows are lower than exact off the best paths, so only
 // unbanded passes save rows
+#ifdef HB_STRIPED
+static void hb_diff(hb_state_t *st, const char *a, const char *b,
+                    size_t m, size_t n, score_t tb, score_t te,
+                    score_t lower, hb_chain_t *fwd, hb_chain_t *rev);
+
+typedef struct {
+  hb_state_t st;
+  const char *a, *b;
+  size_t m, n;
+  score_t tb, te, lower;
+  hb_chain_t *rev;
+} hb_diff_task_t;
+
+static void* hb_diff_thread(void *ptr)
+{
+  hb_diff_task_t *task = ptr;
+  hb_chain_t none = {.len = 0};
+  hb_diff(&task->st, task->a, task->b, task->m, task->n,
+          task->tb, task->te, task->lower, &none, task->rev);
+  return NULL;
+}
+
+// Run the left and right recursive sub-problems of hb_diff() in parallel
+// when multiple threads are available and both halves are large enough.
+// Returns true if both halves ran (or nomem occurred), false to fall back
+// to the serial path
+static bool hb_diff_parallel(hb_state_t *st,
+                             const char *a1, const char *b1,
+                             size_t m1, size_t n1,
+                             score_t tb1, score_t te1, score_t lower1,
+                             hb_chain_t *fwd,
+                             const char *mid_a, size_t mid_del,
+                             const char *a2, const char *b2,
+                             size_t m2, size_t n2,
+                             score_t tb2, score_t te2, score_t lower2,
+                             hb_chain_t *rev)
+{
+  if(st->pass_threads < 2 || m1 <= 1 || n1 == 0 || m2 <= 1 || n2 == 0)
+    return false;
+  const double w1 = (double)m1 * (double)n1;
+  const double w2 = (double)m2 * (double)n2;
+  if(w1 < HB_THREAD_CELLS || w2 < HB_THREAD_CELLS)
+    return false;
+
+  score_t *rrows = aln_malloc(4 * (n2 + 1) * sizeof(score_t));
+  if(rrows == NULL) return false;
+
+  const int orig_threads = st->pass_threads;
+  int t_left = (int)(orig_threads * (w1 / (w1 + w2)) + 0.5);
+  if(t_left < 1) t_left = 1;
+  if(t_left >= orig_threads) t_left = orig_threads - 1;
+  const int t_right = orig_threads - t_left;
+
+  const size_t right_base = st->pos + m1 + n1 + mid_del;
+  hb_diff_task_t task;
+  task.st = *st;
+  task.st.cc = rrows;
+  task.st.dd = rrows + (n2 + 1);
+  task.st.rr = rrows + 2 * (n2 + 1);
+  task.st.ss = rrows + 3 * (n2 + 1);
+  task.st.out_a = st->out_a + right_base;
+  task.st.out_b = st->out_b + right_base;
+  task.st.ops = st->ops + right_base;
+  task.st.pos = 0;
+  task.st.nomem = false;
+  task.st.vbuf = NULL;
+  task.st.vbuf2 = NULL;
+  task.st.pass_threads = t_right;
+  {
+    const size_t seg = (n2 + ALN_VL - 1) / ALN_VL + 1;
+    const size_t seg8 = (n2 + HB_VL8 - 1) / HB_VL8 + 1;
+    const size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
+    const size_t bytes32 = (3 + st->table.n) * seg * sizeof(vscore_t);
+    const size_t bytes8 = (6 + st->table.n) * seg8 * (size_t)HB_VL8;
+    const size_t vbytes = MAX2(bytes32, bytes8);
+    task.st.vbuf_bytes = (vbytes + valign - 1) / valign * valign;
+  }
+  task.a = a2;
+  task.b = b2;
+  task.m = m2;
+  task.n = n2;
+  task.tb = tb2;
+  task.te = te2;
+  task.lower = lower2;
+  task.rev = rev;
+
+  pthread_t tid;
+  if(pthread_create(&tid, NULL, hb_diff_thread, &task) != 0) {
+    free(rrows);
+    return false;
+  }
+
+  st->pass_threads = t_left;
+  hb_chain_t none = {.len = 0};
+  hb_diff(st, a1, b1, m1, n1, tb1, te1, lower1, fwd, &none);
+  pthread_join(tid, NULL);
+
+  st->pass_threads = orig_threads;
+  free(task.st.vbuf);
+  free(task.st.vbuf2);
+  free(rrows);
+
+  if(task.st.nomem) hb_nomem(st);
+  if(st->nomem) return true;
+
+  if(mid_del > 0) hb_emit_del(st, mid_a, mid_del);
+  const size_t rlen = task.st.pos;
+  if(rlen > 0) {
+    if(st->pos != right_base) {
+      memmove(st->out_a + st->pos, st->out_a + right_base, rlen);
+      memmove(st->out_b + st->pos, st->out_b + right_base, rlen);
+      memmove(st->ops + st->pos, st->ops + right_base, rlen);
+    }
+    st->pos += rlen;
+  }
+  return true;
+}
+#endif
+
 static void hb_diff(hb_state_t *st, const char *a, const char *b,
                     size_t m, size_t n, score_t tb, score_t te,
                     score_t lower, hb_chain_t *fwd, hb_chain_t *rev)
@@ -349,6 +471,12 @@ static void hb_diff(hb_state_t *st, const char *a, const char *b,
   if(type == 1)
   {
     score_t left = cc[midj], right = rr[midj];
+    #ifdef HB_STRIPED
+    if(hb_diff_parallel(st, a, b, imid, midj, tb, g, left, fwd,
+                        NULL, 0,
+                        a+imid, b+midj, m-imid, n-midj, g, te, right, rev))
+      return;
+    #endif
     hb_diff(st, a, b, imid, midj, tb, g, left, fwd, &none);
     if(st->nomem) { hb_chain_free(rev); return; }
     hb_diff(st, a+imid, b+midj, m-imid, n-midj, g, te, right, &none, rev);
@@ -358,6 +486,12 @@ static void hb_diff(hb_state_t *st, const char *a, const char *b,
     // Without a[imid-1] (opening or extending the deletion) and with the
     // deletion's end free
     score_t left = dd[midj] - g - h, right = ss[midj] - g - h;
+    #ifdef HB_STRIPED
+    if(hb_diff_parallel(st, a, b, imid-1, midj, tb, 0, left, fwd,
+                        a+imid-1, 2,
+                        a+imid+1, b+midj, m-imid-1, n-midj, 0, te, right, rev))
+      return;
+    #endif
     hb_diff(st, a, b, imid-1, midj, tb, 0, left, fwd, &none);
     if(st->nomem) { hb_chain_free(rev); return; }
     hb_emit_del(st, a+imid-1, 2);
