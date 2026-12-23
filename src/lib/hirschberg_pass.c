@@ -214,11 +214,11 @@ static void hb_block_pass_diff8(const hb_block_args_t *blk)
     for(k = 0; k < seg; k++) {
       const v8_t vd = v8max(pOD[k], vg) + vh;
       const v8_t vm = pr[k] - pV[k];
-      const v8_t vfc = v8max(vf - pV[k], vF);
-      const v8_t vc = v8max(v8max(vd, vfc), vm);
+      const v8_t x = v8max(vd, vm);
+      const v8_t vp = vf - pV[k];
       cD[k] = vd;
-      cH[k] = vc;
-      vf = v8max(vfc, vc + vg) + vh;
+      cH[k] = v8max(x, vp);
+      vf = v8max(vp, x + vg) + vh;
     }
 
     const long long none = LLONG_MIN / 4;
