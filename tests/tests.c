@@ -47,6 +47,7 @@ int main(int argc, char **argv)
   test_wfa();
   test_cuts();
   test_regressions();
+  test_independent();
 
   printf("\n");
   printf(" %i / %i suites failed\n", suites_failed, suites_run);
