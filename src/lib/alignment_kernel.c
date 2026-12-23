@@ -796,6 +796,83 @@ bool alignment_sw_rows(const char *a, size_t len_a,
                                ckpt, every, best, x, y);
 }
 
+bool alignment_sw_trace_rows_window(const char *a, size_t len_a,
+                                    const char *b, size_t len_b,
+                                    const scoring_t *scoring,
+                                    const sub_table_t *table,
+                                    const alignment_options_t *opts,
+                                    score_t max_score,
+                                    const score_t *row, size_t y0, size_t y1,
+                                    size_t c0, size_t xmax, uint8_t *trace)
+{
+  aligner_t tmp;
+  aligner_init(&tmp);
+  alignment_options_resolve(opts, &tmp.opts);
+  if(!tmp.opts.striped || c0 >= xmax || xmax > len_a || y0 == 0 ||
+     y0 > y1 || y1 > len_b) return false;
+
+  tmp.scoring = scoring;
+  tmp.seq_a = a;
+  tmp.seq_b = b;
+  tmp.score_width = len_a + 1;
+  tmp.score_height = y1 + 1; // the fill's columns hold rows up to y1
+
+  // Column 0 is all 0 in Smith-Waterman; for a narrowed window c0 > 0,
+  // column c0 holds row[c0] at y0 - 1 and 0 on rows y0 .. y1. Cell (x, y)
+  // of the strip at trace[(y - y0) * width + (x - c0 - 1)].
+  const size_t w = len_a + 1;
+  const size_t width = xmax - c0;
+  const size_t height = y1 - y0 + 1;
+  score_t zero = 0;
+  ptrdiff_t *trace_rows = aln_malloc((y1 + 1) * sizeof(ptrdiff_t));
+  if(trace_rows == NULL) return false;
+  score_t *lcol = NULL;
+  if(c0 > 0) {
+    lcol = aln_calloc(3 * (height + 1), sizeof(score_t));
+    if(lcol == NULL) {
+      free(trace_rows);
+      return false;
+    }
+    lcol[0] = row[c0];
+    lcol[height + 1] = row[w + c0];
+    lcol[2 * (height + 1)] = row[2 * w + c0];
+  }
+  sub_table_t local_table;
+  const sub_table_t *use_table = table;
+  if(use_table == NULL) {
+    if(!sub_table_build(&local_table, scoring, a, len_a, b, len_b)) {
+      free(lcol);
+      free(trace_rows);
+      return false;
+    }
+    use_table = &local_table;
+  }
+  size_t r;
+  for(r = y0; r <= y1; r++)
+    trace_rows[r] = (ptrdiff_t)((r - y0) * width) - (ptrdiff_t)(c0 + 1);
+  alignment_block_t tmpl = {
+    .aligner = &tmp, .table = use_table, .min = 0,
+    .c0 = c0, .width = width, .y0 = y0, .y1 = y1,
+    .ly0 = c0 > 0 ? y0 - 1 : 0,
+    .r0 = {row, row + w, row + 2*w},
+    .lc = {c0 > 0 ? lcol : &zero,
+           c0 > 0 ? lcol + (height + 1) : &zero,
+           c0 > 0 ? lcol + 2 * (height + 1) : &zero},
+    .lstride = c0 > 0 ? 1 : 0,
+    .trace = trace, .trace_rows = trace_rows};
+  // Use 8- or 16-bit lanes when the known global max_score fits safely,
+  // each where the options allow it (as alignment_lanes() chooses them)
+  if(max_score > 0)
+    tmpl.bits = alignment_lane_bits(use_table, &tmp.opts, scoring, 0, width,
+                                    max_score, true, &tmpl.narrow_limit);
+  bool filled = alignment_fill_blocks(&tmpl);
+  aln_pool_free(tmp.pool);
+  if(table == NULL) sub_table_free(&local_table);
+  free(lcol);
+  free(trace_rows);
+  return filled;
+}
+
 bool alignment_sw_trace_rows(const char *a, size_t len_a,
                              const char *b, size_t len_b,
                              const scoring_t *scoring,
@@ -805,51 +882,9 @@ bool alignment_sw_trace_rows(const char *a, size_t len_a,
                              const score_t *row, size_t y0, size_t y1,
                              size_t xmax, uint8_t *trace)
 {
-  aligner_t tmp;
-  aligner_init(&tmp);
-  alignment_options_resolve(opts, &tmp.opts);
-  if(!tmp.opts.striped || xmax == 0 || xmax > len_a || y0 == 0 ||
-     y0 > y1 || y1 > len_b) return false;
-
-  tmp.scoring = scoring;
-  tmp.seq_a = a;
-  tmp.seq_b = b;
-  tmp.score_width = len_a + 1;
-  tmp.score_height = y1 + 1; // the fill's columns hold rows up to y1
-
-  // Column 0 is all 0 in Smith-Waterman. Cell (x, y) of the strip at
-  // trace[(y - y0) * xmax + x - 1]
-  const size_t w = len_a + 1;
-  score_t zero = 0;
-  ptrdiff_t *trace_rows = aln_malloc((y1 + 1) * sizeof(ptrdiff_t));
-  if(trace_rows == NULL) return false;
-  sub_table_t local_table;
-  const sub_table_t *use_table = table;
-  if(use_table == NULL) {
-    if(!sub_table_build(&local_table, scoring, a, len_a, b, len_b)) {
-      free(trace_rows);
-      return false;
-    }
-    use_table = &local_table;
-  }
-  size_t r;
-  for(r = y0; r <= y1; r++)
-    trace_rows[r] = (ptrdiff_t)((r - y0) * xmax) - 1;
-  alignment_block_t tmpl = {
-    .aligner = &tmp, .table = use_table, .min = 0,
-    .r0 = {row, row + w, row + 2*w}, .lc = {&zero, &zero, &zero},
-    .lstride = 0, .width = xmax, .y0 = y0, .y1 = y1,
-    .trace = trace, .trace_rows = trace_rows};
-  // Use 8- or 16-bit lanes when the known global max_score fits safely,
-  // each where the options allow it (as alignment_lanes() chooses them)
-  if(max_score > 0)
-    tmpl.bits = alignment_lane_bits(use_table, &tmp.opts, scoring, 0, xmax,
-                                    max_score, true, &tmpl.narrow_limit);
-  bool filled = alignment_fill_blocks(&tmpl);
-  aln_pool_free(tmp.pool);
-  if(table == NULL) sub_table_free(&local_table);
-  free(trace_rows);
-  return filled;
+  return alignment_sw_trace_rows_window(a, len_a, b, len_b, scoring, table,
+                                        opts, max_score, row, y0, y1, 0, xmax,
+                                        trace);
 }
 
 bool alignment_sw_scan_banded(const char *a, size_t len_a,
@@ -1241,6 +1276,21 @@ bool alignment_sw_rows(const char *a, size_t len_a,
 {
   (void)a; (void)len_a; (void)b; (void)len_b; (void)scoring; (void)opts;
   (void)every; (void)ckpt; (void)best; (void)x; (void)y;
+  return false;
+}
+
+bool alignment_sw_trace_rows_window(const char *a, size_t len_a,
+                                    const char *b, size_t len_b,
+                                    const scoring_t *scoring,
+                                    const sub_table_t *table,
+                                    const alignment_options_t *opts,
+                                    score_t max_score,
+                                    const score_t *row, size_t y0, size_t y1,
+                                    size_t c0, size_t xmax, uint8_t *trace)
+{
+  (void)a; (void)len_a; (void)b; (void)len_b; (void)scoring; (void)table;
+  (void)opts; (void)max_score;
+  (void)row; (void)y0; (void)y1; (void)c0; (void)xmax; (void)trace;
   return false;
 }
 
