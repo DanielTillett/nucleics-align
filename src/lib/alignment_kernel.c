@@ -150,7 +150,7 @@ int alignment_diff_bits(const sub_table_t *table,
 }
 
 // Band-specific difference-encoded lane eligibility: strengthens the bounds
-// for arbitrary peeled-edge strips so no SIMD intermediate (F - U, 2*U,
+// for arbitrary peeled-edge strips so no SIMD intermediate (F - E - U, 2*U,
 // -(D + U)) can ever overflow or clip a genuine interior state
 int alignment_band_diff_bits(const sub_table_t *table,
                              const scoring_t *scoring, score_t *floor,
@@ -166,13 +166,13 @@ int alignment_band_diff_bits(const sub_table_t *table,
   score_t df, dc;
   int base = alignment_diff_bits(table, scoring, &df, &dc);
   if(base == 0) return 0;
-  if(base == 8 && (-100LL - U >= INT8_MIN) && (2 * U <= INT8_MAX) &&
+  if(base == 8 && (-100LL - E - U >= INT8_MIN) && (2 * U <= INT8_MAX) &&
      (-100LL < -(D + U))) {
     *floor = -100;
     *ceiling = (score_t)U;
     return 8;
   }
-  if((-16000LL - U >= INT16_MIN) && (2 * U <= INT16_MAX) &&
+  if((-16000LL - E - U >= INT16_MIN) && (2 * U <= INT16_MAX) &&
      (-16000LL < -(D + U))) {
     *floor = -16000;
     *ceiling = (score_t)U;

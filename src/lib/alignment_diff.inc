@@ -159,11 +159,16 @@ static void DN(alignment_fill_diff)(alignment_block_t *p)
     DV vx = DN(kshift)(vF, (DS)MAX2(em0, ea0));
     DV vb = DN(kshift)(vF, (DS)eb0);
     for(k = 0; k < seg; k++) {
-      cm[k] = DN(kmax)(prof[k] - pV[k], vF);
+      const DV pv = pV[k];
+      cm[k] = DN(kmax)(prof[k] - pv, vF);
       ca[k] = DN(kmax)(DN(kmax)(pOA[k] + vext,
                                 DN(kmax)(pOM[k], pOB[k]) + vopen), vF);
-      const DV t = DN(kmax)(DN(kmax)(vx + vopen, vb + vext), vF);
-      cb[k] = DN(kmax)(t - pV[k], vF);
+      // Shorten the loop-carried vb -> cb[k] chain from 5 dependent ops to 2
+      // (add + max); floor - E - U >= INT_MIN is guaranteed by
+      // alignment_diff_bits() and alignment_band_diff_bits(), so vb + (vext - pv)
+      // never wraps and produces the exact same value as max(max(..., vb+vext, vF) - pv, vF)
+      const DV t = DN(kmax)(DN(kmax)(vx + vopen, vF) - pv, vF);
+      cb[k] = DN(kmax)(t, vb + (vext - pv));
       vx = DN(kmax)(cm[k], ca[k]);
       vb = cb[k];
     }
