@@ -154,6 +154,8 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
 
 // Always declared (stubbed when ALN_STRIPED is not defined)
 void trace_strips_free(void *ts_ptr);
+bool alignment_trace_load_scored(aligner_t *aligner, size_t x, size_t y,
+                                 long long target_score);
 void aln_pool_free(void *pool_ptr);
 
 // Defined in alignment_fill.c
