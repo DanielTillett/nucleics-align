@@ -25,21 +25,31 @@ os.makedirs(OUT, exist_ok=True)
 SANS = "Helvetica, Arial, 'Liberation Sans', sans-serif"
 MONO = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
 
-# Okabe-Ito colorblind-safe palette (Okabe & Ito 2008) + neutrals
+# Semantic color tokens (better-colors):
+# - Graphical series use Okabe-Ito colorblind-safe hues (>=3:1 vs white).
+# - All text labels use darkened same-hue accessible tokens (>=4.5:1 WCAG AA vs white).
+# - Structural neutrals match the manuscript slate-navy palette (#1E3A5F / #4A607A / #2A2F36).
 BLUE = "#0072B2"
-NAVY = "#0F4D92"
+NAVY = "#1E3A5F"        # 11.5:1 vs white (matches manuscript slateaccent)
 SKY = "#56B4E9"
 GREEN = "#009E73"
 ORANGE = "#E69F00"
 VERMILLION = "#D55E00"
 PURPLE = "#CC79A7"
-INK = "#1a1a1a"
-MUTED = "#555555"
-SOFT = "#767676"
-GRID = "#e6e6e6"
-AXIS = "#444444"
-PAPER = "#ffffff"
-ZEBRA = "#f7f9fb"
+
+TEXT_BLUE = "#005587"   # 7.9:1 vs white
+TEXT_GREEN = "#006B4E"  # 6.5:1 vs white
+TEXT_AMBER = "#9A5B00"  # 5.4:1 vs white (accessible text for ORANGE series)
+TEXT_VERM = "#B33F00"   # 6.1:1 vs white (accessible text for VERMILLION series)
+
+INK = "#2A2F36"         # 13.5:1 vs white (matches manuscript inkgray)
+MUTED = "#4A607A"       # 6.5:1 vs white (matches manuscript slatesub)
+SOFT = "#64748B"        # 4.8:1 vs white
+GRID = "#E5EBF1"
+AXIS = "#4A607A"
+PAPER = "#FFFFFF"
+ZEBRA = "#F5F7FA"       # matches manuscript slatetint
+FOCAL_FILL = "#EDF3F9"  # subtle slate-blue focal tint
 
 mpl.rcParams.update({
     "font.family": "sans-serif",
@@ -119,10 +129,10 @@ def make_fig1():
     path("M 312 468 H 674 Q 682 468 682 460 V 210")
 
     def node(x, y, bw, bh, name, subs, tag=None, focal=False, optional=False, store=False):
-        stroke = BLUE if focal else (SOFT if optional else INK)
-        fill = "#eaf3fa" if focal else ("#f4f6f8" if store else PAPER)
+        stroke = NAVY if focal else (SOFT if optional else INK)
+        fill = FOCAL_FILL if focal else (ZEBRA if store else PAPER)
         da = ' stroke-dasharray="4,3"' if optional else ""
-        sw = 1.5 if focal else 1.0
+        sw = 1.6 if focal else 1.0
         s.append(f'  <rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="6" fill="{PAPER}"/>')
         s.append(f'  <rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{da}/>')
         top = y + 8
@@ -146,8 +156,8 @@ def make_fig1():
     node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], focal=True)
     node(352, 136, 180, 72, "Striped compact fill", ["fused peeled-edge 8/16-bit diff", "1 B/cell; 256 MiB window replay"], focal=True)
     node(352, 240, 180, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
-    node(152, 336, 160, 72, "Linear space", ["cuts + parallel Hirschberg", "fused 32-B AVX2/NEON diff8"], tag="--linear")
-    node(152, 432, 160, 72, "Score only", ["cuts, Myers, or WFA score"], tag="--scoreonly")
+    node(152, 336, 160, 72, "Linear space", ["cuts + parallel Hirschberg", "fused 32-B AVX2/NEON diff8"], tag="--linear", optional=True)
+    node(152, 432, 160, 72, "Score only", ["cuts, Myers, or WFA score"], tag="--scoreonly", optional=True)
     node(566, 136, 158, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
     s.append('</svg>\n')
 
@@ -222,8 +232,8 @@ def make_fig2():
     # Peak RSS column header
     ax1.text(1.12, -0.82, "Peak RSS (MiB)", transform=ax1.get_yaxis_transform(),
              ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=INK)
-    ax1.text(1.06, -0.52, "1%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=BLUE, fontweight="bold")
-    ax1.text(1.18, -0.52, "10%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=VERMILLION, fontweight="bold")
+    ax1.text(1.06, -0.52, "1%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=TEXT_BLUE, fontweight="bold")
+    ax1.text(1.18, -0.52, "10%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=TEXT_VERM, fontweight="bold")
 
     ax1.set_yticks(y_pos)
     ax1.set_yticklabels([r[0] for r in rows], fontsize=8.6, color=INK)
@@ -252,32 +262,33 @@ def make_fig2():
 
     # Subtle arrow in lower-left indicating better direction (well below 4.4 MiB dots)
     ax2.annotate("Faster & less memory", xy=(4.6, 1.85), xytext=(22.0, 1.85),
-                 fontsize=7.8, color=GREEN, fontweight="bold", va="center", ha="left",
-                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.2))
+                 fontsize=7.8, color=TEXT_GREEN, fontweight="bold", va="center", ha="left",
+                 arrowprops=dict(arrowstyle="-|>", color=TEXT_GREEN, lw=1.2))
 
-    # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha)
+    # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha, leader)
     pts = [
-        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-2, 22),  "left"),
-        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (6, 10),   "left"),
-        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (4, -12),  "left"),
-        (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left"),
-        (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left"),
-        (131.0,  26.8,   BLUE,       "s", False, "default 10% (8T)",   (-8, 6),   "right"),
-        (18.52,  5.5,    ORANGE,     "o", True,  "BiWFA 1%",           (7, -2),   "left"),
-        (855.5,  18.5,   ORANGE,     "s", True,  "BiWFA 10%",          (7, 2),    "left"),
-        (70.8,   121.1,  VERMILLION, "o", True,  "WFA2 high 1%",       (7, 2),    "left"),
-        (5072.7, 9225.4, VERMILLION, "s", True,  "WFA2 high 10%",      (-8, -2),  "right"),
-        (2359.1, 2762.2, MUTED,      "o", True,  "",                   (0, 0),    "left"),
-        (2353.0, 2759.7, MUTED,      "s", True,  "ksw2 1%, 10%",       (-8, -5),  "right"),
+        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-6, 30),  "left",  True),
+        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (14, 18),  "left",  True),
+        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (4, -14),  "left",  False),
+        (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left",  False),
+        (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left",  False),
+        (131.0,  26.8,   BLUE,       "s", False, "default 10% (8T)",   (-8, 8),   "right", False),
+        (18.52,  5.5,    ORANGE,     "o", True,  "BiWFA 1%",           (8, -2),   "left",  False),
+        (855.5,  18.5,   ORANGE,     "s", True,  "BiWFA 10%",          (7, 2),    "left",  False),
+        (70.8,   121.1,  VERMILLION, "o", True,  "WFA2 high 1%",       (7, 2),    "left",  False),
+        (5072.7, 9225.4, VERMILLION, "s", True,  "WFA2 high 10%",      (-8, -2),  "right", False),
+        (2359.1, 2762.2, MUTED,      "o", True,  "",                   (0, 0),    "left",  False),
+        (2353.0, 2759.7, MUTED,      "s", True,  "ksw2 1%, 10%",       (-8, -5),  "right", False),
     ]
-    for vm, vr, col, mk, filled, lbl, (dx, dy), ha in pts:
+    for vm, vr, col, mk, filled, lbl, (dx, dy), ha, leader in pts:
         if filled:
             ax2.scatter([vm], [vr], color=col, edgecolor=PAPER, s=56, marker=mk, lw=0.9, zorder=4)
         else:
             ax2.scatter([vm], [vr], facecolor=PAPER, edgecolor=col, s=54, marker=mk, lw=1.6, zorder=4)
         if lbl:
+            ap = dict(arrowstyle="-", color=SOFT, lw=0.75, shrinkA=2, shrinkB=4) if leader else None
             ax2.annotate(lbl, xy=(vm, vr), xytext=(dx, dy), textcoords="offset points",
-                         fontsize=8.0, color=INK, ha=ha, va="center",
+                         fontsize=7.9, color=INK, ha=ha, va="center", arrowprops=ap,
                          fontweight="bold" if "linear 10% (8T)" in lbl else "normal")
 
     ax2.set_xticks([10, 100, 1000])
@@ -333,35 +344,34 @@ def make_fig3():
     ax1.text(78, 6500, "1 run", ha="left", va="top", fontsize=7.9, color=MUTED)
 
     series = [
-        ("WFA2 BiWFA 1%",    ORANGE, "-",  [(100, 55.4), (300, 373.8), (1000, 4054.0)], 4054.0),
-        ("--linear 1%, 8T",  SKY,    "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 168.8)], 290.0),
-        ("default 1%, 8T",   BLUE,   "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 175.0),
-        ("--wfa 1% (1T)",    GREEN,  "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 134.7)], 108.0),
-        ("--wfa 0.1% (1T)",  GREEN,  "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 66.0),
-        ("WFA2 BiWFA 0.1%",  ORANGE, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 40.0),
+        ("WFA2 BiWFA 1%",    ORANGE, TEXT_AMBER, "-",  [(100, 55.4), (300, 373.8), (1000, 4054.0)], 4054.0),
+        ("--linear 1%, 8T",  SKY,    TEXT_BLUE,  "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 168.8)], 310.0),
+        ("default 1%, 8T",   BLUE,   TEXT_BLUE,  "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 180.0),
+        ("--wfa 1% (1T)",    GREEN,  TEXT_GREEN, "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 134.7)], 108.0),
+        ("--wfa 0.1% (1T)",  GREEN,  TEXT_GREEN, "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 64.0),
+        ("WFA2 BiWFA 0.1%",  ORANGE, TEXT_AMBER, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 38.0),
     ]
-    for lbl, col, ls, pts, y_lbl in series:
+    for lbl, col, txt_col, ls, pts, y_lbl in series:
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         ax1.plot(xs, ys, color=col, linestyle=ls, lw=2.0, zorder=3)
         ax1.scatter(xs, ys, color=col, edgecolor=PAPER, s=34, lw=0.8, zorder=4)
-        txt_col = BLUE if col == SKY else col
         if abs(math.log10(y_lbl) - math.log10(ys[-1])) > 0.04:
             ax1.annotate(lbl, xy=(xs[-1], ys[-1]), xytext=(1320, y_lbl),
                          fontsize=8.0, color=txt_col,
-                         fontweight="bold" if lbl in ("--wfa 1%", "WFA2 BiWFA 1%") else "normal",
+                         fontweight="bold" if lbl in ("--wfa 1% (1T)", "WFA2 BiWFA 1%") else "normal",
                          va="center", ha="left",
-                         arrowprops=dict(arrowstyle="-", color=txt_col, alpha=0.5, lw=0.8, shrinkA=2, shrinkB=4))
+                         arrowprops=dict(arrowstyle="-", color=txt_col, alpha=0.55, lw=0.8, shrinkA=2, shrinkB=4))
         else:
             ax1.annotate(lbl, xy=(xs[-1], ys[-1]), xytext=(1320, y_lbl),
                          fontsize=8.0, color=txt_col,
-                         fontweight="bold" if lbl in ("--wfa 1%", "WFA2 BiWFA 1%") else "normal",
+                         fontweight="bold" if lbl in ("--wfa 1% (1T)", "WFA2 BiWFA 1%") else "normal",
                          va="center", ha="left")
 
     # 29.8x callout bracket between BiWFA 1% and --wfa 1% (matched 1T, 3-seed median) at 1 Mb
-    ax1.annotate("", xy=(1000, 150), xytext=(1000, 3650),
+    ax1.annotate("", xy=(1000, 155), xytext=(1000, 3600),
                  arrowprops=dict(arrowstyle="<->", color=NAVY, lw=1.2))
-    ax1.text(850, 700, "29.8×\nfaster (1T)", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
+    ax1.text(800, 920, "29.8×\nfaster (1T)", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
 
     ax1.set_xticks([5, 20, 50, 100, 300, 1000])
     ax1.set_xticklabels(["5k", "20k", "50k", "100k", "300k", "1M"])
@@ -408,15 +418,14 @@ def make_fig3():
                 ax2.scatter([v], [yy], color=col, edgecolor=PAPER, s=40, marker=mk, lw=0.7, zorder=3)
             else:
                 ax2.scatter([v], [yy], facecolor=PAPER, edgecolor=col, s=38, marker=mk, lw=1.3, zorder=3)
-        # Annotate fastest Nucleics mode on larger proteins
+        # Consistently annotate fastest Nucleics mode and parasail striped on all 4 larger proteins
         best_na = min(vals[2:])
         best_idx = 2 + int(np.argmin(vals[2:]))
         if i >= 1:
             ax2.text(vals[best_idx] + 0.9, i + offs[best_idx], f"{best_na + 1e-9:.1f}",
                      fontsize=7.6, fontweight="bold", color=NAVY, va="center", ha="left")
-        if i >= 3:
             ax2.text(vals[0] + 0.8, i + offs[0], f"{vals[0]:.1f}",
-                     fontsize=7.5, color=VERMILLION, va="center", ha="left")
+                     fontsize=7.5, color=TEXT_VERM, va="center", ha="left")
 
     ax2.set_yticks(np.arange(len(prots)))
     ax2.set_yticklabels([p[0] for p in prots], fontsize=8.4, color=INK)
