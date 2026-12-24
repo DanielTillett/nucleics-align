@@ -110,3 +110,38 @@ nw_gapopen_small | -     | ./bin/needleman_wunsch --gapopen -9999999999999999999
 nw_gapopen_space | -     | ./bin/needleman_wunsch --printscores --gapopen " -4" ACGT AGT
 sw_maxhits_wrap  | -     | ./bin/smith_waterman --maxhits -18446744073709551615 ACGT ACGT
 nw_threads_neg0  | -     | ./bin/needleman_wunsch --threads -0 ACGT AGT
+# Additional CLI options, stdin/stream modes, and option-validation coverage.
+# Note: nw_file_stdin/nw_files_stdin/nw_printfasta_np/nw_score_freegap/nw_score_fasta/
+# nw_large_matrix match independently calculated alignment scores; the error-path
+# cases below pin the current output (compatibility snapshots). In particular,
+# sw_empty_fasta currently exits 0 after printing an error, and nw_extra_arg
+# reports the first positional arg as an unknown option.
+nw_file_stdin    | -     | ./bin/needleman_wunsch --printscores --file - < @/ties.fa
+nw_files_stdin   | -     | ./bin/needleman_wunsch --printscores --files - - < @/ties.fa
+nw_printfasta_np | -     | ./bin/needleman_wunsch --printscores --printfasta --file @/ties.fa
+nw_score_freegap | -     | ./bin/needleman_wunsch --scoreonly --freestartgap --freeendgap --file @/local.fa
+nw_score_fasta   | -     | ./bin/needleman_wunsch --scoreonly --printfasta --file @/ties.fa
+nw_help_short    | -     | ./bin/needleman_wunsch -h
+nw_help_single   | -     | ./bin/needleman_wunsch -help
+lcs_noargs       | -     | ./bin/lcs
+lcs_twoargs      | -     | ./bin/lcs ACGT ACGT
+sw_empty_fasta   | -     | ./bin/smith_waterman --printfasta --file @/empty_seq.fa
+nw_linabove_zero | -     | ./bin/needleman_wunsch --linearabove 0 ACGT AGT
+nw_wfabudget_0   | -     | ./bin/needleman_wunsch --wfa --wfabudget 0 ACGT AGT
+nw_wfabudget_bad | -     | ./bin/needleman_wunsch --wfa --wfabudget abc ACGT AGT
+nw_mismatch_bad  | -     | ./bin/needleman_wunsch --match 1 --mismatch bad ACGT AGT
+nw_gapextend_bad | -     | ./bin/needleman_wunsch --gapextend bad ACGT AGT
+nw_wildcard_bad  | -     | ./bin/needleman_wunsch --wildcard AB 1 ACGT AGT
+nw_wildcard_rng  | -     | ./bin/needleman_wunsch --wildcard N 600000000 ACGT AGT
+nw_match_only    | -     | ./bin/needleman_wunsch --match 2 ACGT AGT
+nw_match_lt_mm   | -     | ./bin/needleman_wunsch --match -2 --mismatch 1 ACGT AGT
+nw_nogaps_nomm   | -     | ./bin/needleman_wunsch --nogaps --nomismatches ACGT AGT
+nw_no_input      | -     | ./bin/needleman_wunsch --printscores
+nw_zam_conflict  | -     | ./bin/needleman_wunsch --zam --printscores ACGT AGT
+nw_score_confl   | -     | ./bin/needleman_wunsch --scoreonly --pretty ACGT AGT
+nw_linabove_pm   | -     | ./bin/needleman_wunsch --linearabove 10 --printmatrices ACGT AGT
+nw_wfa_pm        | -     | ./bin/needleman_wunsch --wfa --printmatrices ACGT AGT
+nw_linear_confl  | -     | ./bin/needleman_wunsch --linear --freestartgap ACGT AGT
+nw_dashdash_one  | -     | ./bin/needleman_wunsch -- ACGT
+nw_extra_arg     | -     | ./bin/needleman_wunsch ACGT AGT EXTRA
+nw_large_matrix  | -     | ./bin/needleman_wunsch --substitution_matrix @/large_matrix.txt --printscores ACGT AGT

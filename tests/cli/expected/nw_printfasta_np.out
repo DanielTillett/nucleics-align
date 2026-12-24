@@ -1,0 +1,30 @@
+tie1 equal-scoring gap placements
+AAA
+tie2
+AA-
+score: -3
+
+t3
+ACGTACGT
+t4
+ACG-ACGT
+score: 2
+
+t5
+GATTACA
+t6
+GCATGCU
+score: -5
+
+t7
+AAAACCCC----
+t8
+----CCCCAAAA
+score: -12
+
+t9
+ACGTTTGCA
+t10
+ACGT--GCA
+score: 1
+
