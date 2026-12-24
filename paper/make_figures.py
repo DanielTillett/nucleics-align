@@ -11,6 +11,7 @@ from archived pop-os benchmark measurements.
 """
 import math
 import os
+import shutil
 import subprocess
 
 import matplotlib as mpl
@@ -166,8 +167,9 @@ def make_fig1():
     png_path = os.path.join(OUT, "fig1_architecture.png")
     with open(svg_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(s))
-    subprocess.run(["/opt/homebrew/bin/rsvg-convert", "-f", "pdf", "-o", pdf_path, svg_path], check=True)
-    subprocess.run(["/opt/homebrew/bin/rsvg-convert", "-f", "png", "-d", "300", "-p", "300", "-o", png_path, svg_path], check=True)
+    rsvg = shutil.which("rsvg-convert") or "/opt/homebrew/bin/rsvg-convert"
+    subprocess.run([rsvg, "-f", "pdf", "-o", pdf_path, svg_path], check=True)
+    subprocess.run([rsvg, "-f", "png", "-d", "300", "-p", "300", "-o", png_path, svg_path], check=True)
 
 
 # ---------------------------------------------------------------- Figure 2 (matplotlib)
@@ -345,8 +347,8 @@ def make_fig3():
 
     series = [
         ("WFA2 BiWFA 1%",    ORANGE, TEXT_AMBER, "-",  [(100, 55.4), (300, 373.8), (1000, 4054.0)], 4054.0),
-        ("--linear 1%, 8T",  SKY,    TEXT_BLUE,  "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 168.8)], 310.0),
-        ("default 1%, 8T",   BLUE,   TEXT_BLUE,  "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 180.0),
+        ("--linear 1% (1T@1M)", SKY, TEXT_BLUE,  "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 175.2)], 310.0),
+        ("default 1% (1T@1M)",  BLUE, TEXT_BLUE, "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 152.9)], 180.0),
         ("--wfa 1% (1T)",    GREEN,  TEXT_GREEN, "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 134.7)], 108.0),
         ("--wfa 0.1% (1T)",  GREEN,  TEXT_GREEN, "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 64.0),
         ("WFA2 BiWFA 0.1%",  ORANGE, TEXT_AMBER, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 38.0),
@@ -371,7 +373,7 @@ def make_fig3():
     # 29.8x callout bracket between BiWFA 1% and --wfa 1% (matched 1T, 3-seed median) at 1 Mb
     ax1.annotate("", xy=(1000, 155), xytext=(1000, 3600),
                  arrowprops=dict(arrowstyle="<->", color=NAVY, lw=1.2))
-    ax1.text(800, 920, "29.8×\nfaster (1T)", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
+    ax1.text(920, 560, "29.8×\nfaster (1T)", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
 
     ax1.set_xticks([5, 20, 50, 100, 300, 1000])
     ax1.set_xticklabels(["5k", "20k", "50k", "100k", "300k", "1M"])

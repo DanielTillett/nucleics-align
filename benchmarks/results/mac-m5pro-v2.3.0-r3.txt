@@ -1,0 +1,30 @@
+=== Nucleics Align v2.3.0 Round-3 Benchmarks on Apple M5 Pro (Arm64 NEON) ===
+Host: Darwin MacBook-Pro.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:59:30 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T6050 arm64
+
+=== PART A: Human/Chimp mtDNA as-deposited vs origin-rotated (shift=15972 bp = -582 bp, votes=632) ===
+  [as_deposited] score=10632, identity=85.19%
+    default_1T  : median= 137.54 ms  rss=269.17 MiB
+    wfa_1T      : median= 145.74 ms  rss=273.34 MiB
+    linear_1T   : median=  60.82 ms  rss=  5.52 MiB
+    linear_8T   : median=  17.26 ms  rss=  6.84 MiB
+    BiWFA_1T    : median=  48.41 ms  rss=  8.16 MiB
+  [origin_rotated] score=12051, identity=90.93%
+    default_1T  : median=  28.05 ms  rss= 34.17 MiB
+    wfa_1T      : median=  35.44 ms  rss= 38.27 MiB
+    linear_1T   : median=  28.32 ms  rss=  5.11 MiB
+    linear_8T   : median=  13.29 ms  rss=  6.34 MiB
+    BiWFA_1T    : median=  29.40 ms  rss=  6.19 MiB
+
+=== PART B: Strict vs non-strict cut certification ablation (architecture-independent counts) ===
+  20k_1%    : strict=0 ok=1 interior_cuts=411 max_seg=380 find_ms=0.298
+strict=1 ok=1 interior_cuts=402 max_seg=380 find_ms=0.197
+  50k_1%    : strict=0 ok=1 interior_cuts=990 max_seg=580 find_ms=0.760
+strict=1 ok=1 interior_cuts=966 max_seg=580 find_ms=0.576
+  1M_1%     : strict=0 ok=1 interior_cuts=17836 max_seg=702 find_ms=20.542
+strict=1 ok=1 interior_cuts=17517 max_seg=702 find_ms=16.840
+  Mgen_580k : strict=0 ok=1 interior_cuts=1919 max_seg=31764 find_ms=11.570
+strict=1 ok=1 interior_cuts=1827 max_seg=31764 find_ms=9.650
+  HC_mt_dep : strict=0 ok=0 interior_cuts=0 max_seg=0 find_ms=0.343
+strict=1 ok=0 interior_cuts=0 max_seg=0 find_ms=0.248
+  HC_mt_rot : strict=0 ok=1 interior_cuts=32 max_seg=13925 find_ms=0.335
+strict=1 ok=1 interior_cuts=25 max_seg=13925 find_ms=0.260

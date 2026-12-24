@@ -1,0 +1,10 @@
+=== bitfront vs Nucleics Align v2.3.0 (Apple M5 Pro Arm64 NEON) ===
+bitfront: bitfront 0.6.1 (commit d2519eb)
+Host: Darwin MacBook-Pro.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:59:30 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T6050 arm64
+Scoring: 0/-4/-6/-2 (bitfront --affine 4,6,2), 3 interleaved 1T CLI reps (median ms / peak RSS MiB, exact score asserted)
+
+hifi_20k_1.0%      score=  -1068 | bitfront=   5.67 ms (  4.1 MiB) | default=   5.08 ms ( 1.12x) | --wfa=   4.86 ms ( 1.17x) | --linear=   5.63 ms ( 1.01x)
+revio_30k_2.0%     score=  -3410 | bitfront=   6.92 ms (  9.9 MiB) | default=   5.91 ms ( 1.17x) | --wfa=   5.26 ms ( 1.31x) | --linear=   6.80 ms ( 1.02x)
+comp_100k_1.0%     score=  -5544 | bitfront=   9.14 ms (  5.1 MiB) | default=   8.20 ms ( 1.11x) | --wfa=   7.85 ms ( 1.16x) | --linear=  10.21 ms ( 0.89x)
+synth_100k_5%      score= -26894 | bitfront=  52.99 ms (  5.3 MiB) | default=  39.14 ms ( 1.35x) | --wfa=  13.73 ms ( 3.86x) | --linear=  55.52 ms ( 0.95x)
+ont_100k_10%       score= -51974 | bitfront=  64.16 ms (  5.6 MiB) | default= 442.45 ms ( 0.15x) | --wfa= 507.01 ms ( 0.13x) | --linear= 726.93 ms ( 0.09x)

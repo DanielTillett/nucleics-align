@@ -124,7 +124,9 @@ for name, f1, f2, reps in real_pairs:
     w_w, w_r, w_s = med(r_wfa)
     l_w, l_r, l_s = med(r_lin)
     b_w, b_r, b_s = med(r_bi)
-    eq = int(d_s == w_s == l_s == b_s)
+    all_scores = {x[3] for rs in (r_def, r_wfa, r_lin, r_bi) for x in rs}
+    assert len(all_scores) == 1, f"Real genome score mismatch for {name}: {all_scores}"
+    eq = 1
     print(f"{name:26s} | {na:4d}/{oa:<4d} {nb:4d}/{ob:<4d} | {d_w:6.1f}/{d_r:5.1f} | {w_w:6.1f}/{w_r:5.1f} | {l_w:6.1f}/{l_r:5.1f} | {b_w:7.1f}/{b_r:6.1f} | {eq:2d} ({d_s})")
     sys.stdout.flush()
 
