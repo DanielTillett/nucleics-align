@@ -257,11 +257,12 @@ def make_fig2():
 
     # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha)
     pts = [
-        (7.24,   4.4,    BLUE,       "o", True,  "--wfa / full 1%",    (-4, 18),  "left"),
-        (8.08,   4.4,    SKY,        "o", True,  "--linear 1%",        (4, -12),  "left"),
+        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-2, 22),  "left"),
+        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (6, 10),   "left"),
+        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (4, -12),  "left"),
         (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left"),
         (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left"),
-        (131.0,  26.8,   BLUE,       "s", False, "full 10% (8T)",      (-8, 6),   "right"),
+        (131.0,  26.8,   BLUE,       "s", False, "default 10% (8T)",   (-8, 6),   "right"),
         (18.52,  5.5,    ORANGE,     "o", True,  "BiWFA 1%",           (7, -2),   "left"),
         (855.5,  18.5,   ORANGE,     "s", True,  "BiWFA 10%",          (7, 2),    "left"),
         (70.8,   121.1,  VERMILLION, "o", True,  "WFA2 high 1%",       (7, 2),    "left"),
@@ -290,14 +291,14 @@ def make_fig2():
     ax2.text(-0.16, 1.07, "b", transform=ax2.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
 
     leg2 = [
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=6.5, label="Nucleics full"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=6.5, label="Nucleics default"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=GREEN, markersize=6.5, label="Nucleics --wfa"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=SKY, markersize=6.5, label="Nucleics --linear"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=6.5, label="WFA2 BiWFA"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=VERMILLION, markersize=6.5, label="WFA2 high"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=MUTED, markersize=6.5, label="ksw2"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=INK, markersize=6, label="1% sub."),
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=INK, markersize=6, label="10% sub."),
-        Line2D([0], [0], marker="o", color="none", markerfacecolor=PAPER, markeredgecolor=INK, markeredgewidth=1.4, markersize=6, label="hollow: 8T"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=INK, markersize=6, label="10% (hollow: 8T)"),
     ]
     ax2.legend(handles=leg2, loc="upper center", bbox_to_anchor=(0.48, -0.17),
                ncol=4, frameon=False, fontsize=7.9, handletextpad=0.35, columnspacing=0.9)
@@ -332,11 +333,11 @@ def make_fig3():
     ax1.text(78, 6500, "1 run", ha="left", va="top", fontsize=7.9, color=MUTED)
 
     series = [
-        ("WFA2 BiWFA 1%",    ORANGE, "-",  [(100, 55.4), (300, 373.8), (1000, 3961.6)], 3961.6),
+        ("WFA2 BiWFA 1%",    ORANGE, "-",  [(100, 55.4), (300, 373.8), (1000, 4054.0)], 4054.0),
         ("--linear 1%, 8T",  SKY,    "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 168.8)], 290.0),
-        ("full 1%, 8T",      BLUE,   "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 175.0),
-        ("--wfa 1%",         GREEN,  "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 125.8)], 108.0),
-        ("--wfa 0.1%",       GREEN,  "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 66.0),
+        ("default 1%, 8T",   BLUE,   "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 175.0),
+        ("--wfa 1% (1T)",    GREEN,  "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 134.7)], 108.0),
+        ("--wfa 0.1% (1T)",  GREEN,  "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 66.0),
         ("WFA2 BiWFA 0.1%",  ORANGE, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 40.0),
     ]
     for lbl, col, ls, pts, y_lbl in series:
@@ -357,10 +358,10 @@ def make_fig3():
                          fontweight="bold" if lbl in ("--wfa 1%", "WFA2 BiWFA 1%") else "normal",
                          va="center", ha="left")
 
-    # 31.5x callout bracket between BiWFA 1% and --wfa 1% at 1 Mb
-    ax1.annotate("", xy=(1000, 140), xytext=(1000, 3600),
+    # 29.8x callout bracket between BiWFA 1% and --wfa 1% (matched 1T, 3-seed median) at 1 Mb
+    ax1.annotate("", xy=(1000, 150), xytext=(1000, 3650),
                  arrowprops=dict(arrowstyle="<->", color=NAVY, lw=1.2))
-    ax1.text(850, 700, "31.5×\nfaster", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
+    ax1.text(850, 700, "29.8×\nfaster (1T)", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
 
     ax1.set_xticks([5, 20, 50, 100, 300, 1000])
     ax1.set_xticklabels(["5k", "20k", "50k", "100k", "300k", "1M"])
@@ -386,7 +387,7 @@ def make_fig3():
     progs = [
         ("parasail striped, 1T", VERMILLION, "^", True),
         ("parasail scan, 1T",    VERMILLION, "^", False),
-        ("Nucleics full, 1T",    BLUE,       "o", True),
+        ("Nucleics default, 1T", BLUE,       "o", True),
         ("Nucleics --linear, 1T", SKY,       "o", True),
         ("Nucleics --linear, 8T", SKY,       "o", False),
     ]

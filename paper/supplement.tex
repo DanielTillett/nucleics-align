@@ -1,0 +1,400 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{etoolbox}
+\usepackage[a4paper,left=28mm,right=28mm,top=24mm,bottom=24mm,headheight=15pt,headsep=8mm,footskip=10mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=slateaccent,citecolor=slateaccent,urlcolor=slateaccent]{hyperref}
+\usepackage{microtype}
+
+% Better-typography: deliberate serif/sans/mono pairing using portable OpenType
+% TeX Gyre faces; proportional numerals in prose, strict tabular numerals in tables.
+\setmainfont{texgyrepagella}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic,
+  Numbers=Proportional
+]
+\setsansfont{texgyreheros}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic,
+  Scale=0.90
+]
+\setmonofont{texgyrecursor}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic,
+  Scale=0.84
+]
+\AtBeginEnvironment{tabular}{\addfontfeature{Numbers=Monospaced}}
+\AtBeginEnvironment{tabularx}{\addfontfeature{Numbers=Monospaced}}
+
+% Neutral academic preprint palette (slate navy, no journal masthead)
+\definecolor{slateaccent}{HTML}{1E3A5F}
+\definecolor{slatesub}{HTML}{4A607A}
+\definecolor{slaterule}{HTML}{C5D1DE}
+\definecolor{inkgray}{HTML}{2A2F36}
+
+% Optimal ~68-char single-column measure, 1.42 line-height, widow/orphan control
+\linespread{1.18}
+\setlength{\parskip}{3pt plus 1pt minus 0.5pt}
+\setlength{\parindent}{0pt}
+\widowpenalty=10000
+\clubpenalty=10000
+\brokenpenalty=4991
+\emergencystretch=1.5em
+
+% Descending heading hierarchy with unitless leading
+\titleformat{\section}
+  {\sffamily\bfseries\fontsize{12.5}{15}\selectfont\color{slateaccent}}
+  {\thesection}{0.65em}{}
+\titlespacing*{\section}{0pt}{16pt plus 3pt minus 2pt}{5pt}
+
+\titleformat{\subsection}
+  {\sffamily\bfseries\fontsize{10.5}{13}\selectfont\color{inkgray}}
+  {\thesubsection}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{11pt plus 2pt minus 1pt}{3pt}
+
+\captionsetup{
+  font={small,sf},
+  labelfont={bf,color=slateaccent},
+  labelsep=period,
+  justification=raggedright,
+  singlelinecheck=false,
+  skip=5pt
+}
+\captionsetup[table]{position=top}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2.5pt,topsep=3pt,parsep=0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{slatesub}Supplementary Information --- Nucleics Align (v2.3.0)}
+\fancyhead[R]{\sffamily\footnotesize\color{slatesub}D.\ Tillett}
+\fancyfoot[L]{\sffamily\scriptsize\color{gray}Preprint Supplementary Material}
+\fancyfoot[R]{\sffamily\footnotesize\color{slateaccent}\bfseries S\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{slaterule}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{slaterule}\leaders\hrule height \footrulewidth\hfill}}
+
+\newcommand{\thmhead}[1]{\par\medskip\noindent{\sffamily\bfseries\color{slateaccent}#1}}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\begin{document}
+
+\noindent{\sffamily\bfseries\scriptsize\color{slatesub}\addfontfeature{LetterSpace=6.0}SUPPLEMENTARY INFORMATION}\par\vspace{3pt}
+{\raggedright\sffamily\bfseries\fontsize{16}{20}\selectfont\color{slateaccent}\addfontfeature{LetterSpace=-1.0}Nucleics Align: fast, exact affine-gap pairwise alignment with deterministic traceback\par}
+\vspace{4pt}
+{\sffamily\normalsize\color{inkgray}Daniel Tillett\par}
+{\sffamily\footnotesize\color{slatesub}Nucleics Pty Ltd \textbar{} \texttt{daniel@nucleics.com} \textbar{} ORCID: 0000-0003-1061-0489 \textbar{} 24 Dec 2026\par}
+\vspace{6pt}
+\noindent\textcolor{slaterule}{\rule{\textwidth}{0.8pt}}
+\vspace{6pt}
+
+\section{Global Band Certificate, Strip Pruning, and Certified Column-Window Replay}
+\label{supp:global-band}
+
+\thmhead{Proof of Lemma 1 (Strict global band certificate).} Any global alignment of $(A, B)$ visiting a cell $(x, y)$ on diagonal $d = x - y$ requires at least $|d|$ gap characters in the prefix to $(x, y)$ and at least $|D - d|$ in the suffix to $(m, n)$ (where $D = m - n$), totalling at least $I \ge |d| + |D - d|$ gap characters. If $(x, y) \notin B(b)$, then either $d < \min(0, D) - b$ or $d > \max(0, D) + b$, so $I \ge |D| + 2(b + 1)$ and the number of aligned residue pairs is $(m + n - I)/2 \le \min(m, n) - (b + 1)$. Because $g_o \le 0$, $g_e \le 0$, and $s_{\max} \ge 0$, dropping $g_o$ yields
+\begin{equation}
+  S_{\text{out}}(b) \le s_{\max}\big(\min(m, n) - (b + 1)\big) + g_e\big(|D| + 2(b + 1)\big) = C - (b + 1)\Delta.
+\end{equation}
+Since $b \ge \lfloor (C - L)/\Delta \rfloor$ implies $b + 1 > (C - L)/\Delta$ and $\Delta = s_{\max} - 2g_e > 0$, it follows that $S_{\text{out}}(b) < L$. Setting excluded out-of-band cells to the DP floor never overestimates any in-band score, and because no optimal or tied-optimal path exits $B(b)$, every optimal cell and every tied predecessor along it retains its exact full-matrix score, preserving deterministic Gotoh traceback byte for byte. $\square$
+
+\thmhead{Strip-pruning invariant.} Suppose by induction that at the top boundary of strip $t$, every cell lying on any global path of score $\ge L$ has its exact unrestricted scores across all three DP states $(M, G_A, G_B)$. For each cell $(x, y)$ on the bottom row of strip $t$ with best state score $v = \max(M, G_A, G_B)$ and remaining lengths $(r_i, r_j) = (m - x, n - y)$, any completion deviating by $k + 1$ diagonals beyond $[\min(d, D), \max(d, D)]$ loses at least $(k + 1)(s_{\max} - 2g_e)$ relative to $U(x, y) = v + s_{\max}\min(r_i, r_j) + g_e|r_i - r_j|$. Thus a path of score $\ge L$ through $(x, y)$ can reach only diagonals within $[\min(d, D) - k, \max(d, D) + k]$ for $k = \lfloor (U(x, y) - L)/(s_{\max} - 2g_e) \rfloor$. Taking the enclosing column interval $[c_0, c_1]$ over all surviving cells, clipped to $B(b)$, contains every cell visited in strip $t + 1$ by any global path scoring $\ge L$, maintaining the inductive invariant.
+
+\thmhead{Lemma 4 (Certified column-window strip replay).} \emph{Assume $g_o \le 0$, $g_e \le 0$, and fully penalised terminal gaps. During traceback replay of a checkpointed strip spanning rows $y_0 \dots y$ entered at cell $(x, y)$ with exact remaining score $S$:}
+\begin{enumerate}
+  \item \emph{(Global band replay, \texttt{trace\_strips\_fill()} in \texttt{alignment\_band.c}): Let $[c_0, c_1]$ ($c_1 = \min(c_0 + \text{row\_span} - 1, x)$) be the certified active column window of the strip maintained by the strip-pruning invariant. Let $c_{\text{first}}$ be the smallest column $c \in [c_0, c_1]$ whose top-checkpoint best score $v(c, y_0 - 1) = \max(M, G_A, G_B)$ satisfies $v(c, y_0 - 1) + s_{\max}\min(r_x, r_y) + g_e|r_x - r_y| \ge S$ (where $r_x = x - c$, $r_y = y - y_0 + 1$), and when $c_0 = 0$, also require $c_{\text{start}} = 0$ if any left-boundary cell $(0, r)$ ($r \in [y_0, y]$) satisfies $v(0, r) + s_{\max}\min(x, y - r) + g_e|x - (y - r)| \ge S$. If no column qualifies, the implementation falls back to $c_{\text{start}} = c_0$. Setting $c_{\text{start}} = c_{\text{first}} - 1$ (when $c_{\text{first}} > c_0 + 1$) preserves byte-identical canonical Gotoh traceback inside the strip.}
+  \item \emph{(Local strip replay, \texttt{sw\_follow\_strips()} in \texttt{smith\_waterman\_rect.c}): Assuming $s_{\max} > 0$, let $c_{\text{first}}$ be the smallest column $c \in [0, x]$ satisfying either $u_{\text{top}}(c) = v(c, s_0 - 1) + s_{\max}\min(r_x, r_y) + g_e|r_x - r_y| \ge S$ or $u_{\text{zero}}(c) \ge S$, where}
+  \begin{equation}
+    u_{\text{zero}}(c) = \begin{cases} s_{\max} r_x & \text{if } r_x \le r_y, \\ s_{\max} r_y + g_e(r_x - r_y) & \text{if } r_x > r_y. \end{cases}
+  \end{equation}
+  \emph{Setting $c_{\text{start}} = c_{\text{first}} - 1$ (when $c_{\text{first}} > 1$) preserves byte-identical canonical Smith--Waterman traceback inside the strip. As a defensive safeguard, if traceback ever reaches column $c_{\text{start}}$ with $c_{\text{start}} > 0$, \texttt{sw\_follow\_strips()} reloads the full strip width $[0, x]$.}
+\end{enumerate}
+
+\thmhead{Proof of Lemma 4.} For (1), any subpath from $(c, y_0 - 1)$ to $(x, y)$ has coordinate increments $(r_x, r_y) = (x - c, y - y_0 + 1)$ composed of $a \le \min(r_x, r_y)$ diagonal steps, $r_x - a$ horizontal steps, and $r_y - a$ vertical steps, totalling $r_x + r_y - 2a \ge |r_x - r_y|$ gap characters. Dropping non-positive $g_o$ and noting $s_{\max} - 2g_e \ge 0$ bounds the subpath gain by $s_{\max}\min(r_x, r_y) + g_e|r_x - r_y|$, so the score at $(x, y)$ is at most $v(c, y_0 - 1) + s_{\max}\min(r_x, r_y) + g_e|r_x - r_y|$. When $c_0 > 0$, the strip-pruning invariant guarantees that no optimal or tied-optimal global path enters the strip through any cell to the left of $c_0$ (all excluded cells are clamped to the DP floor); when $c_0 = 0$, the explicit check over $(0, r)$ for $r \in [y_0, y]$ covers all entries along the true left border. Hence no optimal or tied-optimal path reaching $(x, y)$ with score $S$ can visit any column $c < c_{\text{first}}$. Retaining $c_{\text{start}} = c_{\text{first}} - 1$ supplies exact top-left diagonal predecessors for column $c_{\text{first}}$ while clamping cells to the left of $c_{\text{start}}$ to the DP floor (never overestimating any score); by monotonicity, every optimal and tied-optimal predecessor along the walk retains its exact full-strip score and no excluded cell can create a spurious tie.
+
+For (2), any optimal local path reaching $(x, y)$ either crosses the top checkpoint row at some $(c, s_0 - 1)$ (bounded by $u_{\text{top}}(c)$ by the same step decomposition) or restarts from $0$ at some interior cell $(c, y')$ with $y' \in [s_0 - 1, y]$ and vertical increment $h' = y - y' \in [0, r_y]$. Maximising $s_{\max}\min(r_x, h') + g_e|r_x - h'|$ over $h' \in [0, r_y]$ yields $s_{\max} r_x$ when $r_x \le r_y$ (attained at $h' = r_x$) and $s_{\max} r_y + g_e(r_x - r_y)$ when $r_x > r_y$ (attained at $h' = r_y$), which equals $u_{\text{zero}}(c)$. Thus no qualifying local path visits any column $c < c_{\text{first}}$, and monotonicity with $c_{\text{start}} = c_{\text{first}} - 1$ preserves canonical Smith--Waterman tie-breaking identically. $\square$
+
+\section{Affine Seed Admissibility and Certified Interior Cut Decomposition}
+\label{supp:seeds}
+
+\thmhead{Proof of Proposition 1 (Affine seed admissibility).} Partition $A$ into $S$ non-overlapping $k$-mers starting at multiples of $k$. Converting affine scores to non-negative penalties gives $O = -2g_o \ge 0$, $\gamma = s_{\max} - 2g_e > 0$, and $X = 2(s_{\max} - s_{\text{mis},\max}) \ge 0$. Any alignment crossing a $k$-mer without an exact match incurs at least one mismatch ($X$) or a gap run of length $r \ge 1$ costing $O + r\gamma$ that disrupts at most $1 + \lceil (r - 1)/k \rceil$ consecutive $k$-mers. For $q = \lceil (r - 1)/k \rceil \ge 1$, the mediant inequality gives $(O + ((q - 1)k + 2)\gamma)/(q + 1) \ge \min((O + 2\gamma)/2,\; k\gamma)$, yielding the per-disrupted-seed lower bound
+\begin{equation}
+  c = \min\!\left(X,\; O + \gamma,\; \left\lfloor \frac{O + 2\gamma}{2} \right\rfloor,\; k\gamma\right).
+\end{equation}
+Let $d_{\text{gap}}(\Delta d) = 0$ if $\Delta d = 0$ else $O + \gamma|\Delta d|$. For every matched seed copy $m = (s, j)$ (seed index $s \in [0, S - 1]$, position $j$ in $B$, diagonal $d(m) = s\cdot k - j$), define the exact unrelaxed suffix-chain minimum $G_{\text{exact}}[m]$ recursively backwards from $s = S - 1$ to $0$:
+\begin{equation}
+  G_{\text{exact}}[m] = \min\!\left( c(S - 1 - s),\;\; \min_{\substack{s' > s,\, m' = (s', j') \\ j' \ge j + k}} \Big[\max\!\big(c(s' - s - 1),\; d_{\text{gap}}(d(m') - d(m))\big) + G_{\text{exact}}[m']\Big] \right).
+\end{equation}
+Excluding high-copy seeds (\texttt{cnt > SEEDS\_MAX\_COPIES}) only deletes candidate transitions or relaxes disrupted-seed constraints, never increasing any minimum. In \texttt{alignment\_seeds.c}, the suffix table $G[m]$ searches $s' \in [s + 1, \min(S, s + 64))$ explicitly and relaxes all $s' \ge s + 64$ via the suffix minimum $Gs[s + 64] - c(s + 1) = \min_{s' \ge s + 64,\, m' \in \text{matches}(s')} (c(s' - s - 1) + G[m'])$, which drops both the non-negative diagonal gap cost and the $j' \ge j + k$ constraint. By backward induction on $s$ from $S - 1$ down to $0$, $G[m] \le G_{\text{exact}}[m]$ for every match $m$ and $Gs[s] \le \min_{s' \ge s,\, m'} (c\cdot s' + G_{\text{exact}}[m'])$ for every $s$.
+
+Now define the unrelaxed boundary-cell completion penalty from $(x, y)$ (with $s_0(x) = \lceil x / k \rceil$, $d_0 = x - y$) as
+\begin{equation}
+  h_{\text{exact}}(x, y) = \min\!\left( c(S - s_0(x)),\;\; \min_{\substack{s \ge s_0(x),\, m = (s, j) \\ j \ge y}} \Big[\max\!\big(c(s - s_0(x)),\; d_{\text{gap}}(d(m) - d_0)\big) + G_{\text{exact}}[m]\Big] \right).
+\end{equation}
+Refunding one gap-open penalty $O$ accounts for any gap already open upon entering the strip, so $\max(0, h_{\text{exact}}(x, y) - O)$ is an admissible lower bound on the true completion penalty from $(x, y)$. Because \texttt{seeds\_h\_from()} evaluates $s \in [s_0, s_0 + 64)$ using $G[m] \le G_{\text{exact}}[m]$ and relaxes $s \ge s_0 + 64$ via $Gs[s_0 + 64] - c\cdot s_0$, we have $h_{\text{approx}}(x, y) \le h_{\text{exact}}(x, y)$ at every cell $(x, y)$.
+
+To verify that $h_{\text{exact}}(x, y)$ is $L_{\text{lip}}$-Lipschitz in $x$ with $L_{\text{lip}} = \max(O + \gamma, c)$, consider adjacent columns $x$ and $x + 1$ at fixed $y$:
+\begin{itemize}
+  \item \emph{Case 1 ($s_0(x + 1) = s_0(x)$):} Both columns share the exact same candidate set $\{m = (s, j) : s \ge s_0(x), j \ge y\}$, while $d_0$ changes by $1$. Since $|d_{\text{gap}}(\Delta d \pm 1) - d_{\text{gap}}(\Delta d)| \le O + \gamma$, every candidate's cost changes by at most $O + \gamma \le L_{\text{lip}}$, so $|h_{\text{exact}}(x + 1, y) - h_{\text{exact}}(x, y)| \le L_{\text{lip}}$.
+  \item \emph{Case 2 ($s_0(x + 1) = s_0(x) + 1$, crossing a seed boundary):}
+    \begin{itemize}
+      \item \emph{Bounding $h_{\text{exact}}(x, y) \le h_{\text{exact}}(x + 1, y) + L_{\text{lip}}$:} Every candidate $m = (s, j)$ feasible at $x + 1$ has $s \ge s_0(x) + 1 > s_0(x)$ and $j \ge y$, so $m$ is also feasible at $x$; its skipped-seed cost increases by $c$, its diagonal gap cost changes by at most $O + \gamma$, and $\max(\cdot, \cdot)$ increases by at most $\max(O + \gamma, c) = L_{\text{lip}}$ (and the all-unmatched term $c(S - s_0)$ increases by $c \le L_{\text{lip}}$).
+      \item \emph{Bounding $h_{\text{exact}}(x + 1, y) \le h_{\text{exact}}(x, y) + L_{\text{lip}}$:} Let $m^* = (s^*, j^*)$ achieve $h_{\text{exact}}(x, y)$. If $s^* \ge s_0(x) + 1$, then $m^*$ remains feasible at $x + 1$ with skipped-seed cost decreased by $c$ and diagonal cost increased by at most $O + \gamma \le L_{\text{lip}}$. If $s^* = s_0(x)$ (so $m^*$ disappears at $x + 1$), take the optimal successor $m'$ achieving $G_{\text{exact}}[m^*]$ (or the all-unmatched tail if none): $m'$ has $s' \ge s^* + 1 = s_0(x + 1)$ and $j' \ge j^* + k \ge y$, so $m'$ is feasible at $x + 1$. By the triangle inequality on $d_{\text{gap}}$ (subadditive because $O \ge 0$), $d_{\text{gap}}(d(m') - (d_0 + 1)) \le d_{\text{gap}}(d(m^*) - d_0) + d_{\text{gap}}(d(m') - d(m^*)) + (O + \gamma)$ and $c(s' - s_0(x + 1)) = c(s' - s^* - 1)$, so candidate $m'$ at $x + 1$ costs at most $h_{\text{exact}}(x, y) + (O + \gamma) \le h_{\text{exact}}(x, y) + L_{\text{lip}}$.
+    \end{itemize}
+\end{itemize}
+Because $h_{\text{approx}} \le h_{\text{exact}}$ at every sample point $x_i$ and $h_{\text{exact}}$ is $L_{\text{lip}}$-Lipschitz in $x$, for every $x \in [x_i, x_{i+1}]$ the sampled lower envelope $\max\big(h_{\text{approx}}(x_i, y) - L_{\text{lip}}(x - x_i),\; h_{\text{approx}}(x_{i+1}, y) - L_{\text{lip}}(x_{i+1} - x)\big) \le h_{\text{exact}}(x, y)$ remains an admissible lower bound. Intersecting the converted score upper bound with the length-only bound $U(x, y)$ preserves admissibility for every optimal and tied-optimal path. $\square$
+
+\thmhead{Proof of Proposition 2 (Certified interior cut decomposition; Part (i) adapted after Waypoint Theorem~1 \citep{dambrosio2026waypoint}; Part (ii) strict-margin canonical extension and equivalence-class generalisation).} Let $\pi$ be any global alignment of $(A, B)$ with $A$ the shorter sequence, word length $k \ge 2$, and tilted penalty $Q(\pi) = P(\pi) - \sigma(|B| - |A|)$ for $0 \le \sigma \le \gamma$ with $O + \gamma - \sigma > 0$ (so $c > 0$; when $O = 0$, only $\sigma = 0$ is used). Under equivalence-class single-affine scoring (every matching pair scores $s_{\max}$ and every cross-class pair scores $\le \mu < s_{\max}$), a mismatch pays tilted penalty $\ge X = 2(s_{\max} - \mu)$; an insertion of length $r \ge 1$ in $B$ pays $O + r(\gamma - \sigma) \ge O + (\gamma - \sigma)$ and breaks at most $1$ disjoint $k$-mer witness of $A$; and a deletion of length $r \ge 1$ in $A$ pays $O + r(\gamma + \sigma)$ while breaking at most $1 + \lceil (r - 1)/k \rceil$ disjoint $k$-mer witnesses of $A$, yielding per-disrupted-witness tilted credit $c = \min\big(X,\; O + \gamma - \sigma,\; O + \gamma + \sigma,\; \lfloor (O + 2(\gamma + \sigma))/2 \rfloor,\; k(\gamma + \sigma)\big) > 0$.
+
+\emph{Chain geometry and pilot endpoint conditions (\texttt{alignment\_cuts.c}):} Chain anchors are selected as strictly increasing disjoint $k$-mers of $A$ with strictly increasing coordinates in $B$ and non-overlapping mid-word vertices $(i_h, j_h) = (a_h + \lfloor k/2 \rfloor, b_h + \lfloor k/2 \rfloor)$ ($0 = i_0 < i_1 < \dots < i_r = m$, $0 = j_0 < j_1 < \dots < j_r = n$). Because $k \ge 2$, both $a_h \le i_h - 1$ and $i_h < a_h + k$, so at every interior anchor $h$, the characters $A[i_h - 1] = B[j_h - 1]$ and $A[i_h] = B[j_h]$ both lie strictly inside the exact $k$-mer match. In \texttt{alignment\_cuts.c}, each segment $(h - 1 \to h)$ is bounded by a feasible alignment of $A[i_{h-1}..i_h)$ against $B[j_{h-1}..j_h)$ whose exact-prefix/suffix stripping preserves the first matched residue pair $(i_{h-1}, j_{h-1})$ and last matched residue pair $(i_h - 1, j_h - 1)$ whenever the segment contains at least one residue on each side (if adjacent $k$-mers overlap in $B$, the strict midpoint ordering $j_{h-1} < j_h$ guarantees the split at $j_h$ still places matched residue $(i_h - 1, j_h - 1)$ immediately before $(i_h, j_h)$ in \texttt{MATCH} with no straddling gap). Consequently, concatenating any contiguous range of segment pilot alignments $(a \to b)$ forms a valid global subpath from $(i_a, j_a)$ to $(i_b, j_b)$ entering and leaving every intermediate anchor $z \in \{a, \dots, b\}$ in \texttt{MATCH} with no gap crossing $(i_z, j_z)$, and its penalty is at most $\Pi_b - \Pi_a$ (never artificially lowered by merging gaps across cut boundaries, because every anchor is in \texttt{MATCH}).
+
+\emph{Single-anchor inequality (adapted after \citep{dambrosio2026waypoint}):} Suppose $\pi$ avoids passing intact through interior anchor $h$ at $(i_h, j_h)$ (either missing $(i_h, j_h)$ or crossing it in a gap state, which breaks witness $h$ because $k \ge 2$). Let $a < h$ be the last chain anchor visited intact by $\pi$ before $h$ (or $0$) and $b > h$ the first visited intact after $h$ (or $r$). Every absent witness between $a$ and $b$ and every interior anchor $z \in \{a + 1, \dots, b - 1\}$ is broken on $\pi_{a \to b}$, disrupting at least $(C_b - C_a)/c - 1$ disjoint witnesses ($C_z = c(W_{\text{abs}}(z) + z)$), so $Q(\pi_{a \to b}) \ge C_b - C_a - c$. Replacing $\pi_{a \to b}$ with the concatenated pilot chain $(a \to b)$ gives $Q(\text{chain}_{a \to b}) \le (\Pi_b - \Pi_a) - \sigma\big((j_b - i_b) - (j_a - i_a)\big)$, hence
+\begin{equation}
+  Q(\pi_{a \to b}) - Q(\text{chain}_{a \to b}) \ge \Phi_a - \Phi_b - c \ge \min_{a' < h} \Phi_{a'} - \max_{b' > h} \Phi_{b'} - c,
+\end{equation}
+where $\Phi_z = \Pi_z - C_z - \sigma(j_z - i_z)$.
+
+\emph{Simultaneous attainment of all certified cuts:}
+\begin{itemize}
+  \item \emph{Part (i) (non-strict, $\min_{a' < h} \Phi_{a'} \ge \max_{b' > h} \Phi_{b'} + c$ for every $h \in \mathcal{H}$):} Start with any optimal global alignment $\pi^{(0)}$. While some $h \in \mathcal{H}$ is not visited intact by $\pi^{(t)}$, let $a < h < b$ be the nearest chain anchors visited intact by $\pi^{(t)}$ around $h$, and replace $\pi^{(t)}_{a \to b}$ by $\text{chain}_{a \to b}$ to obtain $\pi^{(t+1)}$. Because $Q(\pi^{(t)}_{a \to b}) \ge Q(\text{chain}_{a \to b})$, $\pi^{(t+1)}$ remains globally optimal; every intact chain anchor outside $(a, b)$ is preserved, and every chain anchor in $\{a + 1, \dots, b - 1\}$ (including $h$) is now visited intact in \texttt{MATCH}. Thus the number of intact anchors in $\mathcal{H}$ strictly increases at every step, terminating in at most $|\mathcal{H}|$ replacements at a single globally optimal alignment passing simultaneously through \emph{every} $h \in \mathcal{H}$ in \texttt{MATCH} with no straddling gap. Because an independent optimal alignment of each segment concatenated at \texttt{MATCH} endpoints cannot improve the unrestricted optimum (no gap merges across an intact \texttt{MATCH} anchor), solving the $|\mathcal{H}| + 1$ segments independently recovers the exact global optimum.
+  \item \emph{Part (ii) (strict, $\min_{a' < h} \Phi_{a'} > \max_{b' > h} \Phi_{b'} + c$ for every $h \in \mathcal{H}$):} If \emph{any} optimal or tied-optimal alignment $\pi$ avoided any $h \in \mathcal{H}$ (or crossed it in a gap state), the replacement above would produce a strictly better global alignment ($Q(\text{chain}_{a \to b}) < Q(\pi_{a \to b})$), contradicting optimality of $\pi$. Therefore \emph{every} optimal and tied-optimal global alignment passes simultaneously through every $(i_h, j_h)$ ($h \in \mathcal{H}$) in \texttt{MATCH}. Consequently, the optimal and tied-optimal predecessor choices inside each independent segment are identical to those of the unrestricted full matrix, preserving byte-identical deterministic Gotoh traceback. $\square$
+\end{itemize}
+
+\section{Certified Local Alignment Bands (Lemmas 2 and 3)}
+\label{supp:local-band}
+
+\thmhead{Proof of Lemma 2.} Any local alignment visiting cell $(x, y)$ on diagonal $d = x - y$ pairs at most $\min(x, y)$ residues in its prefix and $\min(m - x, n - y)$ in its suffix. Observing $\min(x, y) + \min(m - x, n - y) \le \min(m - d, n + d)$ for all $(x, y)$ on diagonal $d$, any local alignment with at least $q$ aligned residue pairs satisfies $q \le n + d$ and $q \le m - d$, i.e., $q - n \le d \le m - q$. Since $g_o, g_e \le 0$ and $s_{\max} > 0$, every local alignment scoring at least $L > 0$ contains at least $q = \lceil L / s_{\max} \rceil$ residue pairs and therefore lies inside $[q - n, m - q]$. A valid global WFA score $L > 0$ is always a lower bound on the optimal local score. $\square$
+
+\thmhead{Proof of Lemma 3.} By monotonicity of the Smith--Waterman recurrence (every state takes a maximum over $0$ and predecessor scores plus constants), restricting the recurrence to any closed diagonal band $B$ and clamping out-of-band predecessors to the local restart floor $0$ satisfies $Z_B(c) \le Z_{\text{full}}(c)$ for every cell $c \in B$ and every state $Z \in \{M, G_A, G_B\}$. Because $P = -(g_o + g_e) \ge 0$ gives $R = L - s_{\max} - 2P \le L - s_{\max}$, we have $q_t = \lceil R / s_{\max} \rceil \le q - 1$, so the widened band $B_t = [q_t - n, m - q_t]$ is a conservative widening strictly containing $[q - n, m - q]$. By Lemma~2, every optimal and tied-optimal local path of score $S^* \ge L$ lies wholly inside $[q - n, m - q] \subseteq B_t$, so by induction along each such path, every state $(c, Z)$ on it achieves $Z_{B_t}(c) = Z_{\text{full}}(c)$. Combining $Z_{B_t} \le Z_{\text{full}}$ everywhere with equality on every optimal and tied-optimal path preserves the maximum score $S^*$, the exact set of optimal end cells (fixing the canonical minimum-$(x, y)$ end cell), and every tied-optimal predecessor decision along the traceback, producing byte-identical canonical local traceback. When $R \le 0$ or $q_t \notin [1, \min(m, n)]$, the implementation falls back to unbanded local scans. $\square$
+
+\section{Fused Peeled-Edge Difference-Encoded SIMD Range Safety}
+\label{supp:peeled}
+
+Define $S = s_{\max} \ge 0$, $T = -s_{\min} \ge 0$, $P = -(g_o + g_e) \ge 0$, $E = -g_e$ ($0 \le E \le P$, so $g_o = -(P - E)$), $\text{step} = S + P$, $K = T + 2S + 5P + E$, $U = S + 2P$, $D' = U + \max(T, 2P)$, and lane floor $F \in \{-100, -16{,}000\}$ (written \texttt{HB8\_NEG} $= -100$ in Hirschberg). Both the compact banded fill (\texttt{alignment\_band.c}) and the linear-space Hirschberg pass (\texttt{hirschberg\_pass.c}) peel the top boundary row $y_0$ and left boundary column $c_0 + 1$ in exact 32-bit scalar, verify that every adjacent peeled-boundary best-score difference lies in $[-P, S + P]$, and verify that no interior cell can reach \texttt{INT32\_MIN}. Because the two kernels enforce distinct eligibility guards, we prove their range safety separately after establishing the shared multi-row difference invariant.
+
+\subsection{Multi-row peeled-edge difference invariant}
+
+Let $H(x, y) = \max(M(x, y), G_A(x, y), G_B(x, y))$, $u(x, y) = H(x, y) - H(x, y - 1)$, and $v(x, y) = H(x, y) - H(x - 1, y)$ for interior cells $x > c_0 + 1$, $y > y_0$. We prove by induction on $(x, y)$ that $u(x, y) \in [-P, U]$ and $v(x, y) \in [-P, U]$ across \emph{all} interior rows and columns (and when the peeled left column has no pre-existing open horizontal gap---as in global banded fills where column $c_0$ is either the DP floor or true column $0$---$u(x, y) \in [-P, S + P]$):
+\begin{enumerate}
+  \item \emph{Lower bounds ($u, v \ge -P$):} Opening a vertical gap from $(x, y - 1)$ or a horizontal gap from $(x - 1, y)$ immediately yields $H(x, y) \ge H(x, y - 1) - P$ and $H(x, y) \ge H(x - 1, y) - P$.
+  \item \emph{Upper bound on $v(x, y) \le U = S + 2P$:} Consider which state attains $H(x, y)$:
+  \begin{itemize}
+    \item If $H(x, y) = G_B(x, y)$, then $G_B(x, y) \le H(x - 1, y) - E \le H(x - 1, y)$ (even for an extended horizontal gap, since $G_B(x - 1, y) \le H(x - 1, y)$), so $v(x, y) \le -E \le 0 \le U$.
+    \item If $H(x, y) = M(x, y) = H(x - 1, y - 1) + S(a_x, b_y)$, then $H(x - 1, y) \ge H(x - 1, y - 1) - P$ gives $v(x, y) \le S + P \le U$.
+    \item If $H(x, y) = G_A(x, y)$, trace the vertical gap run upwards to its start $(x, y')$ ($y' \ge y_0$).
+      \begin{itemize}
+        \item \emph{Interior opening ($y' > y_0$):} $G_A(x, y) = H(x, y') - P - (y - y' - 1)E$, while column $x - 1$ can open a matching vertical gap from $(x - 1, y')$ of identical length, giving $H(x - 1, y) \ge H(x - 1, y') - P - (y - y' - 1)E$. Hence $v(x, y) \le H(x, y') - H(x - 1, y') = v(x, y')$, which by induction (or by the non-$G_A$ transition at $(x, y')$) is at most $S + P \le U$.
+        \item \emph{Inherited from peeled top row ($y' = y_0$):} Even if a vertical gap is already open at $(x, y_0)$ with $G_A(x, y_0) \le H(x, y_0)$, extending it for $r = y - y_0 \ge 1$ rows yields $G_A(x, y) \le H(x, y_0) - rE$, whereas column $x - 1$ can open a vertical gap from $(x - 1, y_0)$ of length $r$ paying $P + (r - 1)E = (P - E) + rE$. Thus for \emph{every} continuation length $r \ge 1$,
+        \begin{align}
+          v(x, y) &\le \big(H(x, y_0) - rE\big) - \big(H(x - 1, y_0) - (P - E) - rE\big) \nonumber\\
+                  &= v(x, y_0) + (P - E) \le (S + P) + (P - E) = U - E \le U.
+        \end{align}
+      \end{itemize}
+  \end{itemize}
+  \item \emph{Upper bound on $u(x, y) \le U$ (and $\le S + P$ when $G_B$ is closed at $c_0 + 1$):} By exact symmetry (swapping $x \leftrightarrow y$ and $G_A \leftrightarrow G_B$), $M(x, y) - H(x, y - 1) \le S + P$, $G_A(x, y) - H(x, y - 1) \le -E \le 0$, any interior-opened horizontal gap run gives $u(x, y) \le u(x', y) \le S + P$, and any horizontal gap run of arbitrary length $r \ge 1$ inherited from the peeled left column $(c_0 + 1, y)$ satisfies $u(x, y) \le u(c_0 + 1, y) + (P - E) \le U - E \le U$.
+\end{enumerate}
+Hence $p_V \in [-P, U]$ and $h = u \in [-P, U]$ hold inductively across all interior rows and columns.
+
+\subsection{Fused compact fill (\texttt{alignment\_fill\_diff()} in \texttt{alignment\_diff.inc})}
+
+The base guard (\texttt{alignment\_diff\_bits()} in \texttt{alignment\_kernel.c:130--154}) checks $K + \text{step} < |F|$ and $E + \text{step} \le 28$ (8-bit) or $\le 16{,}000$ (16-bit); the banded guard (\texttt{alignment\_band\_diff\_bits()} in \texttt{alignment\_kernel.c:155--181}) additionally checks $F - E - U \ge \text{INT}_{\min}$, $2U \le \text{INT}_{\max}$, and $F < -(D' + U)$ with ceiling $U = S + 2P$. With \texttt{vopen} $= -P$, \texttt{vext} $= -E$, \texttt{vF} $= F$, $p_V \in [-P, U]$, and prior offsets $p_{OM}, p_{OA}, p_{OB} \in [F, 0]$:
+\begin{itemize}
+  \item \texttt{mk = max(prof - pV, F)}: $\text{prof} - p_V \in [-T - U,\; S + P] \subseteq [-D',\; U] \subset (F, \text{INT}_{\max}]$.
+  \item \texttt{ak = max(max(pOA - E, max(pOM, pOB) - P), F)}: every operand lies in $[F - P, 0] \subseteq [F - U, 0] \subseteq [\text{INT}_{\min}, 0]$, and since $\max(p_{OM}, p_{OA}, p_{OB}) = 0$, $ak \in [-P, 0]$.
+  \item Fused intra-lane \texttt{bk}: \texttt{t = max(max(vx + vopen, vF) - pV, vF)} and \texttt{bk = max(t, vb + (vext - pV))}. With \texttt{vx, vb} $\in [F, U]$ and $p_V \in [-P, U]$, \texttt{vx + vopen} $\in [F - P, U - P] \subseteq [\text{INT}_{\min}, U]$, \texttt{max(vx + vopen, vF) - pV} $\in [F - U, U + P] \subseteq [\text{INT}_{\min}, 2U]$, and \texttt{vext - pV} $\in [-E - U, P - E]$. Thus \texttt{vb + (vext - pV)} $\in [F - E - U,\; U + P - E] \subseteq [\text{INT}_{\min}, 2U] \subseteq [\text{INT}_{\min}, \text{INT}_{\max}]$ with no signed wraparound. Whenever \texttt{vb > F}, \texttt{vb + (vext - pV) = (vb - E) - pV} equals the unfused recurrence identically; when \texttt{vb = F} (floor-clipped) and $p_V < 0$, $F + (-E - p_V) \le F + P - E < F + U < -D'$, strictly below every real state ($\ge -D'$).
+  \item Inter-lane carries, lazy-F, and single-pass fusion (\texttt{k = 1..seg-1}): carries accumulate in 64-bit absolute scores, convert relative to $H(y - 1)$, and clamp to $[F, U]$; lazy-F computes \texttt{max(vf - E, F) - pV} $\in [F - U, 2U]$; next-row differences \texttt{cV = (pV + h) - hleft} have \texttt{pV + h} $\in [-2P, 2U] \subseteq [\text{INT}_{\min}, \text{INT}_{\max}]$ and offsets \texttt{mk/ak/bk - h} $\in [F - U, 0] \subseteq [\text{INT}_{\min}, 0]$; deferring \texttt{k = 0} until after lazy-F preserves identical values.
+  \item Traceback comparisons: \texttt{MATCH} checks \texttt{dA == 0}, \texttt{dB == 0}; \texttt{GAP\_A} compares \texttt{ak} ($\ge -P$) against \texttt{pOA - E}, \texttt{pOB - P}, \texttt{pOM - P} $\in [F - U, 0]$; \texttt{GAP\_B} computes \texttt{bc = bk + pV} $\in [F - P, 2U]$ against \texttt{eA - P}, \texttt{vb - E}, \texttt{eM - P} $\in [F - U, U]$. Since $F < -(D' + U)$, no floor-clipped value can reach $-D'$ or alter any score or traceback tie.
+\end{itemize}
+
+\subsection{Fused linear-space Hirschberg pass (\texttt{hb\_block\_pass\_diff8()} in \texttt{hirschberg\_pass.c})}
+
+The Hirschberg eligibility guard (\texttt{hirschberg.c:643--658}) enforces $E \ge 0$, $E \le P$, $\texttt{HB8\_NEG} - U \ge -128$, $\texttt{HB8\_NEG} - P \ge -128$, $2U \le 127$, and $\texttt{HB8\_NEG} < -(D' + U)$ (with $\texttt{HB8\_NEG} = -100$, without requiring $\texttt{HB8\_NEG} - E - U \ge -128$). We prove that every intermediate in \texttt{hb\_block\_pass\_diff8()} stays inside $[-128, 127]$ under this exact guard:
+\begin{itemize}
+  \item Let \texttt{vg} $= g_o = -(P - E) \le 0$ and \texttt{vh} $= g_e = -E \le 0$ (so $\texttt{vg} + \texttt{vh} = -P$).
+  \item Initial carry \texttt{f0} is computed in 64-bit (\texttt{fstart - col0\_prev}) and clamped to $[\texttt{HB8\_NEG}, U]$; \texttt{vf} is shifted in with lane~0 equal to \texttt{f0} and remaining lanes equal to \texttt{HB8\_NEG}, so $\texttt{vf} \in [\texttt{HB8\_NEG}, U]$.
+  \item \texttt{vd = max(pOD[k], vg) + vh}: since $\texttt{pOD[k]} \in [\texttt{HB8\_NEG}, 0]$, $\max(\texttt{pOD[k]}, g_o) \in [g_o, 0]$, so adding $g_e = -E$ yields $\texttt{vd} \in [-P, -E] \subseteq [-P, 0] \subset [-128, 127]$.
+  \item \texttt{vm = pr[k] - pv}: $\text{pr}[k] - p_V \in [-T - U, S + P] \subseteq [-D', U] \subset (\texttt{HB8\_NEG}, 127]$.
+  \item \texttt{x = max(vd, vm)}: since $\texttt{vd} \ge -P$ and $\texttt{vd}, \texttt{vm} \le U$, we have $\texttt{x} \in [-P, U]$.
+  \item \texttt{vp = vf - pv}: with $\texttt{vf} \in [\texttt{HB8\_NEG}, U]$ and $p_V \in [-P, U]$, $\texttt{vp} \in [\texttt{HB8\_NEG} - U,\; U + P] \subseteq [-128, 2U] \subseteq [-128, 127]$ (using only $\texttt{HB8\_NEG} - U \ge -128$ and $2U \le 127$).
+  \item \texttt{hk = max(x, vp)} $\in [-P, U]$ (and $\le 2U$ before carry clamping).
+  \item \textbf{Fused \texttt{vf\_next = max(vp, x + vg) + vh}:} Because $\texttt{vg} \le 0$, $\max(\texttt{vp}, \max(\texttt{x}, \texttt{vp}) + \texttt{vg}) = \max(\texttt{vp}, \texttt{x} + \texttt{vg})$, proving algebraic identity to the unfused recurrence. Crucially, because $\texttt{x} \ge -P$ and $\texttt{vg} = -(P - E)$, we have $\texttt{x} + \texttt{vg} \in [-2P + E,\; U] \subseteq [-U, U] \subset [-128, 127]$. Taking $\max(\texttt{vp}, \texttt{x} + \texttt{vg})$ therefore guarantees $\max(\texttt{vp}, \texttt{x} + \texttt{vg}) \in [-2P + E,\; U + P]$ \emph{independently of \texttt{HB8\_NEG}}. Adding $\texttt{vh} = -E$ cancels $+E$ and $-E$ identically:
+  \begin{equation}
+    \texttt{vf\_next} = \max(\texttt{vp}, \texttt{x} + \texttt{vg}) - E \in [-2P,\; U + P - E] \subseteq [-U,\; 2U] \subseteq [-63, 127] \subset [-128, 127].
+  \end{equation}
+  Thus \texttt{vf\_next} never underflows $-128$ even for scoring tuples (such as $S = 1, T = 2, P = 12, E = 12, \texttt{HB8\_NEG} = -100$) where $\texttt{HB8\_NEG} - E - U = -137 < -128$.
+  \item Inter-lane carries accumulate in 64-bit, clamp to $[\texttt{HB8\_NEG}, U]$, and lazy-F steps compute $\texttt{vcarry} - p_V \in [\texttt{HB8\_NEG} - U, 2U] \subseteq [-128, 127]$ and $\texttt{vcarry} + g_e$ only on lanes exceeding \texttt{cH[k]} (where $\texttt{vcarry} > \texttt{cH[k]} \ge -P$, so $\texttt{vcarry} - E > -P - E \ge -2P \ge -63$). Single-pass fusion over \texttt{k = 1..seg-1} computes \texttt{cV[k] = pv + hk - hleft} ($\texttt{pv} + \texttt{hk} \in [-2P, 2U]$) and \texttt{cOD[k] = max(vd - hk, vF)} ($\texttt{vd} - \texttt{hk} \in [-P - U, P] \subseteq [-2U, U]$) without touching \texttt{k = 0} before lazy-F completion. $\square$
+\end{itemize}
+
+\section{Comparator Configuration, Controlled Ablations, and Complete Benchmarks}
+\label{supp:benchmarks}
+
+All comparators were built cleanly on \texttt{pop-os} (\texttt{GCC 13.3.0}):
+\begin{itemize}
+  \item \texttt{ksw2} (\texttt{289609b}, 2023): \texttt{gcc -O3 -msse4.1}, \texttt{ksw\_extz2\_sse} (\texttt{zdrop=-1}, \texttt{flag=0}; unbanded \texttt{w=-1} and symmetric enclosing $w = b + |m - n|$).
+  \item \texttt{parasail} (\texttt{v2.6.2} / \texttt{600fb26}): \texttt{gcc -O3 -mavx2}, 32-bit \texttt{nw\_trace\_scan\_\allowbreak avx2\_256\_32} and \texttt{sw\_trace\_striped\_\allowbreak avx2\_256\_32} for DNA; 16-bit \texttt{nw\_trace\_scan\_\allowbreak avx2\_256\_16} and \texttt{nw\_trace\_striped\_\allowbreak avx2\_256\_16} (\texttt{open=11, extend=1}) for BLOSUM62 proteins.
+  \item \texttt{WFA2-lib} (\texttt{v2.3.5} / \texttt{cf3eb92}): \texttt{-O3 -march=native}, \texttt{wf\_heuristic\_none} (exact BiWFA, no adaptive pruning), penalties \texttt{(0, 6, 8, 3)} for DNA $+1/-2/-4/-1$ and \texttt{(0, 4, 6, 2)} for Waypoint-protocol long reads.
+  \item \texttt{edlib} (\texttt{v1.2.7} / \texttt{ec2310e}): \texttt{g++ -O3}, \texttt{EDLIB\_MODE\_NW}, \texttt{EDLIB\_TASK\_DISTANCE}.
+  \item \texttt{SSW} (\texttt{a66636b}, 2026): \texttt{gcc -O3}, \texttt{ssw\_align} (\texttt{+2 / -2 / -2 / -1}).
+\end{itemize}
+
+\begin{table}[ht!]
+\centering
+\caption{Controlled cuts-off versus cuts-on ablation on 20~kb 1\% DNA (\texttt{pop-os}, v2.3.0 C library, \texttt{benchmarks/ablation\_cuts.c}, 5~seeds; median [min--max] wall ms / median peak RSS MiB).}
+\label{tab:s1}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Mode} & \textbf{Cuts disabled (\texttt{cuts=0})} & \textbf{Cuts enabled (\texttt{cuts=1})} & \textbf{Speedup} \\
+\midrule
+Unbanded 8-bit diff (1T) & 144.0 [143.4--145.1] / 385.4 & 2.2 [2.2--2.5] / 3.1 & 64.8$\times$ \\
+Certified banded \texttt{default} (1T) & 20.4 [20.1--20.7] / 8.4 & 2.4 [2.1--2.5] / 3.1 & 8.6$\times$ \\
+Certified banded \texttt{default} (8T) & 20.3 [19.6--21.3] / 8.5 & 2.2 [2.1--2.6] / 3.2 & 9.2$\times$ \\
+\texttt{-{}-linear} (1T) & 32.1 [31.7--32.3] / 3.2 & 2.5 [2.2--2.5] / 3.1 & 12.9$\times$ \\
+\texttt{-{}-linear} (8T) & 10.3 [10.2--10.6] / 4.1 & 2.6 [2.4--2.8] / 3.2 & 4.0$\times$ \\
+\texttt{-{}-wfa} (1T) & 6.8 [6.3--7.5] / 2.9 & 2.0 [2.0--2.2] / 3.1 & 3.4$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht!]
+\centering
+\caption{Paired release comparison between v2.2.0 and v2.3.0 (\texttt{pop-os}, 5~seeds; median [min--max] wall ms / peak RSS MiB). Because v2.3.0 combines fused SIMD kernels, certified column-window replay, and parallel recursive Hirschberg, each row reflects the combined release effect rather than an isolated single-feature toggle.}
+\label{tab:s2}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+\textbf{Workload \& mode} & \textbf{v2.2.0 (ms / MiB)} & \textbf{v2.3.0 (ms / MiB)} & \textbf{Speedup} & \textbf{Contributing v2.3.0 changes} \\
+\midrule
+50~kb 10\% \texttt{default} (1T) & 337.6 [327.7--346.3] / 26.4 & 195.4 [194.0--196.6] / 26.9 & 1.73$\times$ & Column-window replay + fused diff fill \\
+50~kb 10\% \texttt{default} (8T) & 164.5 [161.4--173.0] / 26.3 & 128.0 [126.3--131.2] / 26.8 & 1.29$\times$ & Column-window replay + fused diff fill \\
+50~kb 10\% \texttt{-{}-linear} (1T) & 363.2 [357.9--367.7] / 5.3 & 285.0 [283.8--288.8] / 5.4 & 1.27$\times$ & Fused \texttt{hb\_block\_pass\_diff8()} \\
+50~kb 10\% \texttt{-{}-linear} (8T) & 141.6 [134.4--145.8] / 6.4 & 64.9 [56.6--70.0] / 9.6 & 2.18$\times$ & Parallel Hirschberg + fused pass \\
+50~kb unrelated \texttt{-{}-linear} (8T) & 200.0 [191.7--209.2] / 7.7 & 102.0 [98.1--105.5] / 10.1 & 1.96$\times$ & Parallel Hirschberg + fused pass \\
+20~kb 10\% local \texttt{-{}-maxhits 1} (1T) & 345.0 [338.0--362.0] / 21.6 & 219.3 [214.8--221.2] / 13.1 & 1.57$\times$ & Certified local column-window replay \\
+20~kb 10\% local \texttt{-{}-maxhits 1} (8T) & 129.1 [123.9--136.7] / 22.9 & 70.9 [68.0--78.1] / 14.4 & 1.82$\times$ & Certified local column-window replay \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht!]
+\centering
+\caption{Matched-allocation in-process protein medians (BLOSUM62 \texttt{-10/-1}, \texttt{benchmarks/protein\_inproc\_matched.c}, 15~warm reps, ms; aligner/result/CIGAR allocation and deallocation timed inside the loop for both \texttt{parasail} and Nucleics Align).}
+\label{tab:s3}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Protein pair} & \textbf{\texttt{parasail} scan (1T)} & \textbf{\texttt{parasail} striped (1T)} & \textbf{\texttt{default} (1T)} & \textbf{\texttt{-{}-linear} (1T)} & \textbf{\texttt{-{}-linear} (8T)} \\
+\midrule
+Human/Mouse TP53 & 0.063 & 0.403 & 0.304 & 0.236 & 0.235 \\
+Human POLR2A/Yeast Rpo21 & 1.040 & 8.396 & 3.141 & 3.671 & 2.979 \\
+Human/Mouse BRCA1 & 1.106 & 7.769 & 2.994 & 3.475 & 2.884 \\
+Human/Mouse MTOR & 1.506 & 15.082 & 5.247 & 5.618 & 3.390 \\
+Human/Mouse ATM & 2.668 & 22.571 & 7.498 & 7.817 & 4.594 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht!]
+\centering
+\caption{Complete thread scaling on \texttt{pop-os} (seed~1, median of 3, wall ms [speedup vs 1T]; 16T includes SMT).}
+\label{tab:s4}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Workload \& mode} & \textbf{1T} & \textbf{2T} & \textbf{4T} & \textbf{8T} & \textbf{16T (SMT)} \\
+\midrule
+20~kb 10\% \texttt{default} & 85.2 (1.00$\times$) & 60.8 (1.40$\times$) & 48.2 (1.77$\times$) & 45.6 (1.87$\times$) & 45.9 (1.86$\times$) \\
+20~kb 10\% \texttt{-{}-linear} & 65.6 (1.00$\times$) & 37.3 (1.76$\times$) & 25.9 (2.54$\times$) & 20.0 (3.28$\times$) & 20.6 (3.18$\times$) \\
+50~kb 10\% \texttt{default} & 196.1 (1.00$\times$) & 154.2 (1.27$\times$) & 137.7 (1.42$\times$) & 128.3 (1.53$\times$) & 131.0 (1.50$\times$) \\
+50~kb 10\% \texttt{-{}-linear} & 280.8 (1.00$\times$) & 151.4 (1.85$\times$) & 98.3 (2.86$\times$) & 58.6 (4.79$\times$) & 57.5 (4.88$\times$) \\
+50~kb unrelated \texttt{default} & 538.7 (1.00$\times$) & 389.1 (1.38$\times$) & 349.0 (1.54$\times$) & 343.5 (1.57$\times$) & 352.4 (1.53$\times$) \\
+50~kb unrelated \texttt{-{}-linear} & 333.2 (1.00$\times$) & 181.2 (1.84$\times$) & 127.1 (2.62$\times$) & 92.3 (3.61$\times$) & 91.4 (3.65$\times$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht!]
+\centering
+\caption{Complete 34-pair v2.3.0 Waypoint-protocol evaluation (\texttt{0 / -4 / -6 / -2}, \texttt{benchmarks/waypoint\_suite.py}, 3~interleaved 1T reps; exact \texttt{WFA2 BiWFA} with explicit \texttt{wf\_heuristic\_none}; median wall ms on \texttt{pop-os} AVX2 and Apple M5~Pro NEON). Bold marks the fastest 1T exact aligner per architecture. Full logs in \texttt{benchmarks/results/pop-os-v2.3.0-waypoint.txt} and \texttt{mac-m5pro-v2.3.0-waypoint.txt}.}
+\label{tab:s5}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrr|rrrr@{}}
+\toprule
+ & \multicolumn{4}{c|}{\textbf{\texttt{pop-os} x86-64 AVX2 (1T ms)}} & \multicolumn{4}{c}{\textbf{Apple M5 Pro Arm64 NEON (1T ms)}} \\
+\textbf{Case} & \textbf{BiWFA} & \textbf{\texttt{default}} & \textbf{\texttt{-{}-wfa}} & \textbf{\texttt{-{}-linear}} & \textbf{BiWFA} & \textbf{\texttt{default}} & \textbf{\texttt{-{}-wfa}} & \textbf{\texttt{-{}-linear}} \\
+\midrule
+\texttt{hifi\_15k\_0.2\%} & 0.40 & 0.59 & \textbf{0.37} & \textbf{0.37} & \textbf{0.12} & 0.46 & 0.39 & 0.41 \\
+\texttt{hifi\_18k\_0.5\%} & \textbf{0.73} & 1.37 & 0.90 & 1.37 & \textbf{0.39} & 0.75 & 0.56 & 1.29 \\
+\texttt{hifi\_20k\_1.0\%} & 1.36 & 1.65 & \textbf{1.22} & 1.50 & 0.96 & 1.00 & \textbf{0.86} & 1.34 \\
+\texttt{hifi\_22k\_1.2\%} & 1.69 & 1.95 & \textbf{1.61} & 1.81 & 1.54 & 1.40 & \textbf{1.25} & 1.91 \\
+\texttt{hifi\_25k\_1.5\%} & 3.19 & 2.64 & \textbf{2.28} & 2.70 & 3.51 & 2.11 & \textbf{1.72} & 2.79 \\
+\texttt{revio\_16k\_0.8\%} & 0.94 & 0.98 & \textbf{0.74} & 0.82 & \textbf{0.46} & 0.74 & 0.68 & 0.89 \\
+\texttt{revio\_20k\_1.0\%} & 1.57 & 1.78 & \textbf{1.51} & 1.67 & 1.31 & 1.20 & \textbf{1.03} & 1.49 \\
+\texttt{revio\_24k\_1.5\%} & 2.94 & 2.51 & \textbf{1.94} & 2.70 & 3.04 & 1.81 & \textbf{1.51} & 2.54 \\
+\texttt{revio\_28k\_1.8\%} & 4.10 & 3.04 & \textbf{2.34} & 3.22 & 4.79 & 2.39 & \textbf{1.99} & 3.75 \\
+\texttt{revio\_30k\_2.0\%} & 6.28 & 3.59 & \textbf{2.78} & 4.12 & 7.19 & 3.04 & \textbf{2.36} & 4.38 \\
+\texttt{revio\_32k\_1.0\%} & 2.65 & 2.44 & \textbf{2.13} & 2.38 & 2.42 & 1.87 & \textbf{1.74} & 2.41 \\
+\texttt{comp\_50k\_0.8\%} & 4.07 & 4.03 & \textbf{3.19} & 3.67 & 4.48 & 3.04 & \textbf{2.57} & 3.77 \\
+\texttt{comp\_100k\_1.0\%} & 16.12 & 9.31 & \textbf{6.67} & 8.64 & 18.43 & 6.50 & \textbf{5.39} & 10.43 \\
+\texttt{comp\_250k\_0.8\%} & 64.48 & 25.06 & \textbf{18.51} & 21.36 & 118.55 & 41.25 & \textbf{23.82} & 34.55 \\
+\texttt{comp\_500k\_0.5\%} & 100.02 & 33.09 & \textbf{31.44} & 34.34 & 217.57 & \textbf{40.41} & 52.98 & 71.49 \\
+\texttt{synth\_30k\_3\%} & 12.54 & 5.07 & \textbf{3.18} & 6.50 & 13.88 & 4.10 & \textbf{2.61} & 7.45 \\
+\texttt{synth\_50k\_4\%} & 49.36 & 12.36 & \textbf{5.40} & 16.76 & 110.91 & 16.84 & \textbf{5.29} & 55.19 \\
+\texttt{synth\_80k\_3\%} & 72.35 & 17.17 & \textbf{8.73} & 20.24 & 189.52 & 22.02 & \textbf{7.72} & 34.91 \\
+\texttt{synth\_100k\_5\%} & 299.38 & 61.94 & \textbf{14.85} & 67.61 & 804.17 & 150.00 & \textbf{30.19} & 184.54 \\
+\texttt{ont\_20k\_6\%} & 17.40 & 12.02 & \textbf{2.96} & 13.33 & 19.97 & 12.63 & \textbf{2.86} & 16.97 \\
+\texttt{ont\_25k\_7\%} & 37.30 & 38.04 & \textbf{20.95} & 37.83 & 101.32 & 96.68 & \textbf{22.07} & 111.01 \\
+\texttt{ont\_30k\_8\%} & \textbf{68.03} & 115.67 & 150.77 & 91.54 & \textbf{196.56} & 295.29 & 384.62 & 309.31 \\
+\texttt{ont\_35k\_8\%+SV} & 115.87 & \textbf{103.70} & 141.91 & 123.81 & \textbf{292.87} & 327.56 & 472.62 & 450.19 \\
+\texttt{ont\_40k\_9\%} & 154.32 & \textbf{110.81} & 157.97 & 156.25 & 389.88 & \textbf{352.68} & 429.19 & 497.45 \\
+\texttt{ont\_50k\_10\%} & 296.31 & \textbf{169.42} & 226.91 & 243.80 & 778.76 & \textbf{521.25} & 657.16 & 834.01 \\
+\texttt{ont\_50k\_10\%+SV} & 312.94 & \textbf{188.22} & 247.72 & 247.41 & 909.02 & \textbf{617.14} & 758.09 & 897.63 \\
+\texttt{ont\_60k\_8\%} & 267.94 & \textbf{200.14} & 272.09 & 286.98 & 956.46 & \textbf{664.10} & 980.70 & 1,175.47 \\
+\texttt{ont\_80k\_9\%} & 565.28 & \textbf{326.88} & 414.38 & 487.11 & 1,353.45 & \textbf{1,001.00} & 1,303.72 & 1,701.94 \\
+\texttt{ont\_100k\_10\%} & 1,163.75 & \textbf{492.64} & 606.87 & 782.21 & 3,120.46 & \textbf{1,824.05} & 2,052.55 & 2,979.46 \\
+\texttt{ont\_100k\_10\%+SV} & 1,192.43 & \textbf{542.68} & 660.48 & 812.59 & 3,017.59 & \textbf{1,601.49} & 1,769.09 & 2,661.07 \\
+\midrule
+\textbf{Pooled 30-pair 1T median} & 1.00$\times$ & \textbf{1.37$\times$} & \textbf{1.38$\times$} & \textbf{1.17$\times$} & 1.00$\times$ & \textbf{1.48$\times$} & \textbf{1.61$\times$} & \textbf{1.03$\times$} \\
+\textbf{Wins vs exact BiWFA} & --- & 22/30 & 25/30 & 21/30 & --- & 24/30 & 23/30 & 17/30 \\
+\midrule
+\texttt{tandem\_60k\_p7\_2\%} & \textbf{22.50} & 131.77 & 33.22 & 142.40 & \textbf{28.33} & 247.43 & 58.45 & 344.78 \\
+\texttt{tandem\_60k\_p7\_8\%} & 267.81 & \textbf{174.67} & 244.36 & 271.48 & 443.87 & \textbf{361.75} & 486.22 & 588.09 \\
+\texttt{tandem\_100k\_p7\_2\%} & \textbf{56.96} & 193.20 & 87.49 & 297.92 & \textbf{91.79} & 339.10 & 147.38 & 628.98 \\
+\texttt{tandem\_100k\_p7\_5\%} & 329.74 & \textbf{306.84} & 422.89 & 491.20 & \textbf{568.70} & 684.63 & 919.69 & 1,168.37 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

@@ -1,6 +1,6 @@
 /*
  include/nucleics_align.h
- Nucleics Align v2.0 — Public C11 / C++ API
+ Nucleics Align v2.3.0 — Public C11 / C++ API
  url: https://github.com/DanielTillett/nucleics-align
  Copyright (c) 2026, Daniel Tillett
  SPDX-License-Identifier: BSD-3-Clause

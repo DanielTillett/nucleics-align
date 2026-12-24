@@ -1,0 +1,41 @@
+# Nucleics Align v2.3.0 Waypoint-protocol benchmark (0,-4,-6,-2, reps=3, WFA2 BiWFA wf_heuristic_none)
+Bucket    Case               |  BiWFA_ex |    def_1T |    wfa_1T |    lin_1T |    def_8T |    lin_8T |    Score
+OrigHiFi  hifi_15k_0.2%      |    0.40ms |    0.59ms |    0.37ms |    0.37ms |    0.36ms |    0.37ms |     -172
+OrigHiFi  hifi_18k_0.5%      |    0.73ms |    1.37ms |    0.90ms |    1.37ms |    1.11ms |    1.37ms |     -556
+OrigHiFi  hifi_20k_1.0%      |    1.36ms |    1.65ms |    1.22ms |    1.50ms |    1.36ms |    1.54ms |    -1068
+OrigHiFi  hifi_22k_1.2%      |    1.69ms |    1.95ms |    1.61ms |    1.81ms |    1.73ms |    1.80ms |    -1344
+OrigHiFi  hifi_25k_1.5%      |    3.19ms |    2.64ms |    2.28ms |    2.70ms |    2.41ms |    2.69ms |    -2204
+ExtRevio  revio_16k_0.8%     |    0.94ms |    0.98ms |    0.74ms |    0.82ms |    0.75ms |    0.79ms |     -652
+ExtRevio  revio_20k_1.0%     |    1.57ms |    1.78ms |    1.51ms |    1.67ms |    1.58ms |    1.82ms |    -1240
+ExtRevio  revio_24k_1.5%     |    2.94ms |    2.51ms |    1.94ms |    2.70ms |    2.30ms |    2.71ms |    -2080
+ExtRevio  revio_28k_1.8%     |    4.10ms |    3.04ms |    2.34ms |    3.22ms |    2.79ms |    3.21ms |    -2582
+ExtRevio  revio_30k_2.0%     |    6.28ms |    3.59ms |    2.78ms |    4.12ms |    3.40ms |    4.12ms |    -3410
+ExtRevio  revio_32k_1.0%     |    2.65ms |    2.44ms |    2.13ms |    2.38ms |    2.27ms |    2.37ms |    -1844
+CompHiFi  comp_50k_0.8%      |    4.07ms |    4.03ms |    3.19ms |    3.67ms |    3.46ms |    3.65ms |    -2496
+CompHiFi  comp_100k_1.0%     |   16.12ms |    9.31ms |    6.67ms |    8.64ms |    8.14ms |    8.78ms |    -5544
+CompHiFi  comp_250k_0.8%     |   64.48ms |   25.06ms |   18.51ms |   21.36ms |   20.05ms |   21.04ms |   -11682
+CompHiFi  comp_500k_0.5%     |  100.02ms |   33.09ms |   31.44ms |   34.34ms |   32.86ms |   33.99ms |   -13640
+SynthLng  synth_30k_3%       |   12.54ms |    5.07ms |    3.18ms |    6.50ms |    4.87ms |    6.46ms |    -5024
+SynthLng  synth_50k_4%       |   49.36ms |   12.36ms |    5.40ms |   16.76ms |   11.36ms |   16.74ms |   -10580
+SynthLng  synth_80k_3%       |   72.35ms |   17.17ms |    8.73ms |   20.24ms |   14.99ms |   20.11ms |   -12904
+SynthLng  synth_100k_5%      |  299.38ms |   61.94ms |   14.85ms |   67.61ms |   59.69ms |   65.73ms |   -26894
+ONTlong   ont_20k_6%         |   17.40ms |   12.02ms |    2.96ms |   13.33ms |   11.66ms |   13.40ms |    -6012
+ONTlong   ont_25k_7%         |   37.30ms |   38.04ms |   20.95ms |   37.83ms |   37.14ms |   18.55ms |    -9156
+ONTlong   ont_30k_8%         |   68.03ms |  115.67ms |  150.77ms |   91.54ms |   60.13ms |   25.89ms |   -12610
+ONTlong   ont_35k_8%+SV      |  115.87ms |  103.70ms |  141.91ms |  123.81ms |   81.53ms |   33.97ms |   -15896
+ONTlong   ont_40k_9%         |  154.32ms |  110.81ms |  157.97ms |  156.25ms |   80.64ms |   35.88ms |   -19128
+ONTlong   ont_50k_10%        |  296.31ms |  169.42ms |  226.91ms |  243.80ms |  111.39ms |   47.56ms |   -26912
+ONTlong   ont_50k_10%+SV     |  312.94ms |  188.22ms |  247.72ms |  247.41ms |  131.52ms |   50.23ms |   -27006
+ONTlong   ont_60k_8%         |  267.94ms |  200.14ms |  272.09ms |  286.98ms |  140.43ms |   67.82ms |   -25422
+ONTlong   ont_80k_9%         |  565.28ms |  326.88ms |  414.38ms |  487.11ms |  202.88ms |   89.41ms |   -37176
+ONTlong   ont_100k_10%       | 1163.75ms |  492.64ms |  606.87ms |  782.21ms |  291.64ms |  146.41ms |   -51974
+ONTlong   ont_100k_10%+SV    | 1192.43ms |  542.68ms |  660.48ms |  812.59ms |  341.21ms |  161.69ms |   -52822
+Tandem    tandem_60k_p7_2%   |   22.50ms |  131.77ms |   33.22ms |  142.40ms |   92.29ms |   46.00ms |    -6424
+Tandem    tandem_60k_p7_8%   |  267.81ms |  174.67ms |  244.36ms |  271.48ms |  126.32ms |   61.29ms |   -24650
+Tandem    tandem_100k_p7_2%  |   56.96ms |  193.20ms |   87.49ms |  297.92ms |  161.70ms |   74.39ms |   -10740
+Tandem    tandem_100k_p7_5%  |  329.74ms |  306.84ms |  422.89ms |  491.20ms |  208.90ms |  105.83ms |   -26948
+# POOLED 30-pair long-read 1T median vs EXACT BiWFA (wf_heuristic_none):
+#   default 1T: 1.37x (22/30 wins)
+#   --wfa   1T: 1.38x (25/30 wins)
+#   --linear1T: 1.17x (21/30 wins)
+#   oracle best(def,wfa,lin) 1T: 1.70x

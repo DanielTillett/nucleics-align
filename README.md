@@ -29,7 +29,7 @@ Heuristic mappers such as `minimap2` and `BLAST+` are built for searching large 
 
 - **Strict determinism by default:** Every default matrix optimization — including certified interior cuts and certified strip-replay windows — returns the **same optimal score and byte-identical Gotoh traceback** as plain scalar dynamic programming (verified across 14 C test suites totaling over 11 million assertions, 9 public API test groups, and 148 CLI fixtures).
 - **Explicit speed and memory modes:** Opt-in `--linear`, `--wfa`, `--scoreonly`, and `--fastlocal` return the same optimal score when you need megabyte-scale RAM or higher speed on close or megabase sequences.
-- **When to use another tool:** For mapping millions of reads to a gigabase reference, use `minimap2`. For ultra-low-divergence ($\le 0.1\%$) 100–300 kb DNA or 35–100 kb 8–10% ONT reads where unbudgeted wavefronts remain compact, `WFA2 BiWFA` can be faster. For warm in-process short protein loops, `parasail scan` is 2.3–4.9× faster. For divergent or unrelated unit-cost edit distance, `edlib` remains faster.
+- **When to use another tool:** For mapping millions of reads to a gigabase reference, use `minimap2`. For ultra-low-divergence ($\le 0.1\%$) 100–300 kb DNA where unbudgeted wavefronts remain compact, `WFA2 BiWFA` can be faster. For warm in-process short protein loops, `parasail scan` is 2.7–3.7× faster. For divergent or unrelated unit-cost edit distance, `edlib` remains faster.
 
 <p align="center">
   <img src="docs/figures/alignment-modes.svg" width="760" alt="Global vs overlap vs local alignment of the same two DNA sequences">
