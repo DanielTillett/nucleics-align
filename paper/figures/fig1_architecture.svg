@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" width="720" height="520" role="img" aria-labelledby="fig1-title fig1-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 520" width="740" height="520" role="img" aria-labelledby="fig1-title fig1-desc">
   <title id="fig1-title">Nucleics Align global alignment dispatch</title>
   <desc id="fig1-desc">How needleman_wunsch routes a sequence pair to bidirectional WFA, the certified banded or full striped fill, the scalar fill, linear space or score only, and which paths keep byte-identical Gotoh traceback.</desc>
   <defs>
@@ -8,36 +8,31 @@
   </defs>
   <style>
     text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #1a1a1a; }
-    .panel { font-size: 14px; font-weight: 700; }
     .name { font-size: 11px; font-weight: 700; }
     .sub { font-size: 9.5px; fill: #555555; }
     .tag { font-family: Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-size: 9px; fill: #555555; }
     .edge { font-size: 8.5px; fill: #555555; letter-spacing: 0.04em; }
-    .axis { font-size: 10px; font-weight: 700; }
-    .tick { font-size: 9.5px; fill: #555555; }
-    .lbl { font-size: 9.5px; }
-    .key { font-size: 9.5px; }
   </style>
-  <rect width="720" height="520" fill="#ffffff"/>
-  <path d="M 112 68 H 150" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 112 172 H 150" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 112 372 H 150" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 112 468 H 150" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 112 276 H 350" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <rect width="740" height="520" fill="#ffffff"/>
+  <path d="M 112 68 H 150" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 112 172 H 150" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 112 372 H 150" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 112 468 H 150" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 112 276 H 350" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
   <rect x="193.7" y="257.0" width="76.5" height="12" fill="#ffffff"/>
   <text x="232.0" y="266.0" class="edge" text-anchor="middle">OTHER SCORING</text>
-  <path d="M 232 104 V 134" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <path d="M 232 104 V 134" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
   <rect x="240.0" y="114.0" width="66.0" height="12" fill="#ffffff"/>
   <text x="244.0" y="123.0" class="edge" text-anchor="start">OVER BUDGET</text>
-  <path d="M 312 68 H 620 Q 628 68 628 76 V 134" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <rect x="431.7" y="49.0" width="76.5" height="12" fill="#ffffff"/>
-  <text x="470.0" y="58.0" class="edge" text-anchor="middle">WITHIN BUDGET</text>
-  <path d="M 312 172 H 350" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 520 172 H 550" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 520 276 H 582 Q 590 276 590 268 V 210" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 312 372 H 620 Q 628 372 628 364 V 210" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <path d="M 312 468 H 658 Q 666 468 666 460 V 210" fill="none" stroke="#555555" stroke-width="1.2" marker-end="url(#arrow)"/>
-  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f4f4" stroke="#1a1a1a" stroke-width="1"/>
+  <path d="M 312 68 H 636 Q 644 68 644 76 V 134" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <rect x="441.7" y="49.0" width="76.5" height="12" fill="#ffffff"/>
+  <text x="480.0" y="58.0" class="edge" text-anchor="middle">WITHIN BUDGET</text>
+  <path d="M 312 172 H 350" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 532 172 H 564" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 532 276 H 598 Q 606 276 606 268 V 210" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 312 372 H 636 Q 644 372 644 364 V 210" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M 312 468 H 674 Q 682 468 682 460 V 210" fill="none" stroke="#555555" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f6f8" stroke="#1a1a1a" stroke-width="1"/>
   <text x="64" y="256" class="name" text-anchor="middle">Sequence</text>
   <text x="64" y="270" class="name" text-anchor="middle">pair</text>
   <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>
@@ -49,36 +44,36 @@
   <text x="232.0" y="84" class="sub" text-anchor="middle">cuts (&gt;=0) + O(s) BiWFA</text>
   <text x="232.0" y="96" class="sub" text-anchor="middle">AVX2/NEON; work budget</text>
   <rect x="152" y="136" width="160" height="72" rx="6" fill="#ffffff"/>
-  <rect x="152" y="136" width="160" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.4"/>
+  <rect x="152" y="136" width="160" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.5"/>
   <text x="232.0" y="156" class="name" text-anchor="middle">Cuts &amp; band certificate</text>
   <text x="232.0" y="170" class="sub" text-anchor="middle">strict cuts (&gt;0) or WFA/12-mer</text>
   <text x="232.0" y="182" class="sub" text-anchor="middle">posterior check S<tspan baseline-shift="sub" font-size="7">out</tspan>(b) &lt; L</text>
-  <rect x="352" y="136" width="168" height="72" rx="6" fill="#ffffff"/>
-  <rect x="352" y="136" width="168" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.4"/>
-  <text x="436.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
-  <text x="436.0" y="170" class="sub" text-anchor="middle">peeled-edge 8/16-bit diff</text>
-  <text x="436.0" y="182" class="sub" text-anchor="middle">1 B/cell; 256 MiB strip cap</text>
-  <rect x="352" y="240" width="168" height="72" rx="6" fill="#ffffff"/>
-  <rect x="352" y="240" width="168" height="72" rx="6" fill="#f4f4f4" stroke="#1a1a1a" stroke-width="1.0"/>
-  <text x="436.0" y="260" class="name" text-anchor="middle">Scalar three-matrix fill</text>
-  <text x="436.0" y="274" class="sub" text-anchor="middle">Gotoh, 12 bytes per cell</text>
-  <text x="436.0" y="286" class="sub" text-anchor="middle">same traceback rule</text>
+  <rect x="352" y="136" width="180" height="72" rx="6" fill="#ffffff"/>
+  <rect x="352" y="136" width="180" height="72" rx="6" fill="#eaf3fa" stroke="#0072B2" stroke-width="1.5"/>
+  <text x="442.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
+  <text x="442.0" y="170" class="sub" text-anchor="middle">fused peeled-edge 8/16-bit diff</text>
+  <text x="442.0" y="182" class="sub" text-anchor="middle">1 B/cell; 256 MiB window replay</text>
+  <rect x="352" y="240" width="180" height="72" rx="6" fill="#ffffff"/>
+  <rect x="352" y="240" width="180" height="72" rx="6" fill="#f4f6f8" stroke="#1a1a1a" stroke-width="1.0"/>
+  <text x="442.0" y="260" class="name" text-anchor="middle">Scalar three-matrix fill</text>
+  <text x="442.0" y="274" class="sub" text-anchor="middle">Gotoh, 12 bytes per cell</text>
+  <text x="442.0" y="286" class="sub" text-anchor="middle">same traceback rule</text>
   <rect x="152" y="336" width="160" height="72" rx="6" fill="#ffffff"/>
   <rect x="152" y="336" width="160" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
   <rect x="160" y="344" width="52.6" height="13" rx="2" fill="#ffffff" stroke="#1a1a1a" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="353.5" class="tag">--linear</text>
   <text x="232.0" y="374" class="name" text-anchor="middle">Linear space</text>
-  <text x="232.0" y="388" class="sub" text-anchor="middle">cuts + Hirschberg / Myers</text>
-  <text x="232.0" y="400" class="sub" text-anchor="middle">32-B AVX2/NEON diff8</text>
+  <text x="232.0" y="388" class="sub" text-anchor="middle">cuts + parallel Hirschberg</text>
+  <text x="232.0" y="400" class="sub" text-anchor="middle">fused 32-B AVX2/NEON diff8</text>
   <rect x="152" y="432" width="160" height="72" rx="6" fill="#ffffff"/>
   <rect x="152" y="432" width="160" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
   <rect x="160" y="440" width="69.4" height="13" rx="2" fill="#ffffff" stroke="#1a1a1a" stroke-opacity="0.5" stroke-width="0.8"/>
   <text x="164" y="449.5" class="tag">--scoreonly</text>
   <text x="232.0" y="470" class="name" text-anchor="middle">Score only</text>
   <text x="232.0" y="484" class="sub" text-anchor="middle">cuts, Myers, or WFA score</text>
-  <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff"/>
-  <rect x="552" y="136" width="152" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
-  <text x="628.0" y="156" class="name" text-anchor="middle">Optimal result</text>
-  <text x="628.0" y="170" class="sub" text-anchor="middle">alignment or score;</text>
-  <text x="628.0" y="182" class="sub" text-anchor="middle">matrix paths: same ties</text>
+  <rect x="566" y="136" width="158" height="72" rx="6" fill="#ffffff"/>
+  <rect x="566" y="136" width="158" height="72" rx="6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.0"/>
+  <text x="645.0" y="156" class="name" text-anchor="middle">Optimal result</text>
+  <text x="645.0" y="170" class="sub" text-anchor="middle">alignment or score;</text>
+  <text x="645.0" y="182" class="sub" text-anchor="middle">matrix paths: same ties</text>
 </svg>

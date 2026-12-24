@@ -5,7 +5,7 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
-## Unreleased
+## 2.3.0 - 24 Dec 2026
 
 ### Improved
 
@@ -35,6 +35,11 @@ fixes listed under [Changes to output](#changes-to-output).
   - 580 kb *M. genitalium* `--linear` (8T): `226.79 ms -> 134.91 ms` (**1.68× faster**)
   - 1 Mb 5% `--linear` (8T): `42.18 s -> 29.83 s` (**1.41× faster**)
   - Archived in `benchmarks/results/pop-os-7fcfa91*.txt`.
+- **Documentation and manuscript updated for v2.3.0:**
+  - Updated `README.md`, `docs/`, `benchmarks/README.md`, `paper/manuscript.md`,
+    `paper/manuscript.tex`, `paper/manuscript.pdf`, and publication figures
+    (`paper/make_figures.py`, `paper/figures/*.{svg,pdf,png}`) with v2.3.0
+    algorithms and `pop-os` benchmarks.
 
 ### Added
 

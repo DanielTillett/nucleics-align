@@ -1,25 +1,33 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Daniel Tillett
 # SPDX-License-Identifier: BSD-3-Clause
-"""Generate the SVG figures for the Nucleics Align v2.2.0 manuscript from the
-archived pop-os benchmark measurements (no external dependencies).
+"""Generate publication-grade figures for the Nucleics Align v2.3.0 manuscript
+from archived pop-os benchmark measurements.
 
-Journal style: white ground, Helvetica/Arial (no web fonts, so the PDFs embed
-cleanly), the Okabe-Ito colour-blind-safe palette, and a 760-unit width so a
-174 mm full-width figure prints its smallest text at about 6.5 pt. Layout and
-connectors follow the diagram-design skill: orthogonal elbows (r = 8), arrows
-drawn before boxes, fanned attach points, masked labels, 4-unit grid."""
+- Figure 1 (architecture dispatch diagram): crisp vector SVG converted to PDF/PNG.
+- Figures 2 & 3 (quantitative benchmark panels): publication-style matplotlib
+  figures adapted from figures4papers templates, exported to PDF, SVG, and
+  300-DPI PNG with Okabe-Ito colorblind-safe palette and clean typography.
+"""
 import math
 import os
+import subprocess
 
-OUT = os.path.join(os.path.dirname(__file__), "figures")
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
+from matplotlib.lines import Line2D
+import numpy as np
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")
 os.makedirs(OUT, exist_ok=True)
 
 SANS = "Helvetica, Arial, 'Liberation Sans', sans-serif"
 MONO = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
 
-# Okabe-Ito palette (Okabe & Ito 2008), plus neutrals
+# Okabe-Ito colorblind-safe palette (Okabe & Ito 2008) + neutrals
 BLUE = "#0072B2"
+NAVY = "#0F4D92"
 SKY = "#56B4E9"
 GREEN = "#009E73"
 ORANGE = "#E69F00"
@@ -28,21 +36,48 @@ PURPLE = "#CC79A7"
 INK = "#1a1a1a"
 MUTED = "#555555"
 SOFT = "#767676"
-GRID = "#e4e4e4"
-AXIS = "#9a9a9a"
+GRID = "#e6e6e6"
+AXIS = "#444444"
 PAPER = "#ffffff"
+ZEBRA = "#f7f9fb"
+
+mpl.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
+    "font.size": 9.5,
+    "axes.edgecolor": AXIS,
+    "axes.linewidth": 1.0,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "xtick.color": MUTED,
+    "ytick.color": MUTED,
+    "xtick.major.width": 0.9,
+    "ytick.major.width": 0.9,
+    "pdf.fonttype": 42,
+    "ps.fonttype": 42,
+    "svg.fonttype": "none",
+    "figure.facecolor": PAPER,
+    "axes.facecolor": PAPER,
+})
 
 
 def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def header(slug, w, h, title, desc):
-    return [
+# ---------------------------------------------------------------- Figure 1 (SVG)
+
+def make_fig1():
+    """Global alignment dispatch in needleman_wunsch: which path runs, and
+    which paths keep byte-identical Gotoh tie-breaking."""
+    w, h = 740, 520
+    s = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        f'role="img" aria-labelledby="{slug}-title {slug}-desc">',
-        f'  <title id="{slug}-title">{esc(title)}</title>',
-        f'  <desc id="{slug}-desc">{esc(desc)}</desc>',
+        f'role="img" aria-labelledby="fig1-title fig1-desc">',
+        '  <title id="fig1-title">Nucleics Align global alignment dispatch</title>',
+        '  <desc id="fig1-desc">How needleman_wunsch routes a sequence pair to bidirectional WFA, '
+        'the certified banded or full striped fill, the scalar fill, linear space or score only, '
+        'and which paths keep byte-identical Gotoh traceback.</desc>',
         '  <defs>',
         '    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">',
         f'      <polygon points="0 0, 8 3, 0 6" fill="{MUTED}"/>',
@@ -50,55 +85,17 @@ def header(slug, w, h, title, desc):
         '  </defs>',
         '  <style>',
         f'    text {{ font-family: {SANS}; fill: {INK}; }}',
-        '    .panel { font-size: 14px; font-weight: 700; }',
         '    .name { font-size: 11px; font-weight: 700; }',
         f'    .sub {{ font-size: 9.5px; fill: {MUTED}; }}',
         f'    .tag {{ font-family: {MONO}; font-size: 9px; fill: {MUTED}; }}',
         f'    .edge {{ font-size: 8.5px; fill: {MUTED}; letter-spacing: 0.04em; }}',
-        '    .axis { font-size: 10px; font-weight: 700; }',
-        f'    .tick {{ font-size: 9.5px; fill: {MUTED}; }}',
-        '    .lbl { font-size: 9.5px; }',
-        '    .key { font-size: 9.5px; }',
         '  </style>',
         f'  <rect width="{w}" height="{h}" fill="{PAPER}"/>',
     ]
 
-
-def write(name, s):
-    s.append('</svg>\n')
-    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(s))
-
-
-def marker(s, shape, x, y, col, filled=True, r=4.0):
-    """One data mark: circle, square or triangle; hollow marks keep a white fill."""
-    fill = col if filled else PAPER
-    sw = 1.0 if filled else 1.4
-    stroke = PAPER if filled else col
-    if shape == "circle":
-        s.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>')
-    elif shape == "square":
-        d = r * 0.9
-        s.append(f'  <rect x="{x-d:.1f}" y="{y-d:.1f}" width="{2*d:.1f}" height="{2*d:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>')
-    else:
-        s.append(f'  <polygon points="{x:.1f},{y-r-0.6:.1f} {x-r:.1f},{y+r*0.8:.1f} {x+r:.1f},{y+r*0.8:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>')
-
-
-# ---------------------------------------------------------------- Figure 1
-
-def make_fig1():
-    """Global alignment dispatch in needleman_wunsch: which path runs, and
-    which paths keep the full-matrix tie-breaking."""
-    w, h = 720, 520
-    s = header("fig1", w, h, "Nucleics Align global alignment dispatch",
-               "How needleman_wunsch routes a sequence pair to bidirectional WFA, the "
-               "certified banded or full striped fill, the scalar fill, linear space or "
-               "score only, and which paths keep byte-identical Gotoh traceback.")
-
-    # Connectors first, so the boxes sit on top of them
     def path(d, dash=False):
         da = ' stroke-dasharray="5,4"' if dash else ""
-        s.append(f'  <path d="{d}" fill="none" stroke="{MUTED}" stroke-width="1.2"{da} marker-end="url(#arrow)"/>')
+        s.append(f'  <path d="{d}" fill="none" stroke="{MUTED}" stroke-width="1.25"{da} marker-end="url(#arrow)"/>')
 
     def edge_label(x, y, text, anchor="middle"):
         cw = len(text) * 8.5 * 0.62 + 8
@@ -107,29 +104,25 @@ def make_fig1():
         tx = x if anchor == "middle" else x + 4
         s.append(f'  <text x="{tx:.1f}" y="{y:.1f}" class="edge" text-anchor="{anchor}">{esc(text)}</text>')
 
-    # Input bar (16..112) to each lane
     for y in (68, 172, 372, 468):
         path(f"M 112 {y} H 150")
     path("M 112 276 H 350")
     edge_label(232, 266, "OTHER SCORING")
-    # BiWFA: over budget -> band certificate; within budget -> output
     path("M 232 104 V 134")
     edge_label(240, 123, "OVER BUDGET", anchor="start")
-    path("M 312 68 H 620 Q 628 68 628 76 V 134")
-    edge_label(470, 58, "WITHIN BUDGET")
-    # Default matrix path
+    path("M 312 68 H 636 Q 644 68 644 76 V 134")
+    edge_label(480, 58, "WITHIN BUDGET")
     path("M 312 172 H 350")
-    path("M 520 172 H 550")
-    # Scalar fill, linear space and score only -> output (fanned bottom ports)
-    path("M 520 276 H 582 Q 590 276 590 268 V 210")
-    path("M 312 372 H 620 Q 628 372 628 364 V 210")
-    path("M 312 468 H 658 Q 666 468 666 460 V 210")
+    path("M 532 172 H 564")
+    path("M 532 276 H 598 Q 606 276 606 268 V 210")
+    path("M 312 372 H 636 Q 644 372 644 364 V 210")
+    path("M 312 468 H 674 Q 682 468 682 460 V 210")
 
     def node(x, y, bw, bh, name, subs, tag=None, focal=False, optional=False, store=False):
         stroke = BLUE if focal else (SOFT if optional else INK)
-        fill = "#eaf3fa" if focal else ("#f4f4f4" if store else PAPER)
+        fill = "#eaf3fa" if focal else ("#f4f6f8" if store else PAPER)
         da = ' stroke-dasharray="4,3"' if optional else ""
-        sw = 1.4 if focal else 1.0
+        sw = 1.5 if focal else 1.0
         s.append(f'  <rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="6" fill="{PAPER}"/>')
         s.append(f'  <rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{da}/>')
         top = y + 8
@@ -144,272 +137,311 @@ def make_fig1():
             body = esc(line).replace("S_out", 'S<tspan baseline-shift="sub" font-size="7">out</tspan>')
             s.append(f'  <text x="{cx}" y="{top+26+i*12}" class="sub" text-anchor="middle">{body}</text>')
 
-    # Input: one tall bar the lanes leave from
-    s.append(f'  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f4f4" stroke="{INK}" stroke-width="1"/>')
-    s.append(f'  <text x="64" y="256" class="name" text-anchor="middle">Sequence</text>')
-    s.append(f'  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
-    s.append(f'  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
+    s.append(f'  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f6f8" stroke="{INK}" stroke-width="1"/>')
+    s.append('  <text x="64" y="256" class="name" text-anchor="middle">Sequence</text>')
+    s.append('  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
+    s.append('  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
 
     node(152, 32, 160, 72, "Bidirectional WFA", ["cuts (>=0) + O(s) BiWFA", "AVX2/NEON; work budget"], tag="--wfa", optional=True)
     node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], focal=True)
-    node(352, 136, 168, 72, "Striped compact fill", ["peeled-edge 8/16-bit diff", "1 B/cell; 256 MiB strip cap"], focal=True)
-    node(352, 240, 168, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
-    node(152, 336, 160, 72, "Linear space", ["cuts + Hirschberg / Myers", "32-B AVX2/NEON diff8"], tag="--linear")
+    node(352, 136, 180, 72, "Striped compact fill", ["fused peeled-edge 8/16-bit diff", "1 B/cell; 256 MiB window replay"], focal=True)
+    node(352, 240, 180, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
+    node(152, 336, 160, 72, "Linear space", ["cuts + parallel Hirschberg", "fused 32-B AVX2/NEON diff8"], tag="--linear")
     node(152, 432, 160, 72, "Score only", ["cuts, Myers, or WFA score"], tag="--scoreonly")
-    node(552, 136, 152, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
+    node(566, 136, 158, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
+    s.append('</svg>\n')
 
-    write("fig1_architecture.svg", s)
+    svg_path = os.path.join(OUT, "fig1_architecture.svg")
+    pdf_path = os.path.join(OUT, "fig1_architecture.pdf")
+    png_path = os.path.join(OUT, "fig1_architecture.png")
+    with open(svg_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(s))
+    subprocess.run(["/opt/homebrew/bin/rsvg-convert", "-f", "pdf", "-o", pdf_path, svg_path], check=True)
+    subprocess.run(["/opt/homebrew/bin/rsvg-convert", "-f", "png", "-d", "300", "-p", "300", "-o", png_path, svg_path], check=True)
 
 
-# ---------------------------------------------------------------- Figure 2
+# ---------------------------------------------------------------- Figure 2 (matplotlib)
 
 def make_fig2():
     """(a) Nine-configuration ablation on 20 kb DNA; (b) 50 kb comparators,
-    wall time against peak RSS."""
-    w, h = 760, 436
-    s = header("fig2", w, h, "Ablation and 50 kb comparator benchmark",
-               "Panel a: median library wall time with min-max range for nine configurations "
-               "on 20 kb DNA at 1% and 10% substitution, with peak memory. Panel b: median "
-               "wall time against peak memory for exact global aligners on 50 kb DNA.")
+    wall time against peak RSS (Pareto trade-off)."""
+    fig = plt.figure(figsize=(12.8, 5.2), dpi=300)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.05, 1.0], wspace=0.58,
+                          left=0.16, right=0.98, top=0.90, bottom=0.20)
+    ax1 = fig.add_subplot(gs[0, 0])
+    ax2 = fig.add_subplot(gs[0, 1])
 
-    # ---- Panel a
-    s.append('  <text x="8" y="20" class="panel">a</text>')
+    # ---- Panel a: Nine-configuration ablation (20 kb DNA, 5 seeds, pop-os-7fcfa91.txt)
     rows = [
-        ("1  Scalar 3-matrix (1t)",   (2757.3, 2744.1, 4554.7), (2857.0, 2850.0, 2867.3), "4,580", "4,580", False),
-        ("2  Compact + 32-bit SIMD",  (   2.2,    2.2,    2.5), ( 428.3,  423.9,  433.0), "3.1", "386", False),
-        ("3  + 8-bit diff. lanes",    (   2.3,    2.2,    2.6), ( 121.3,  120.4,  122.7), "3.0", "385", False),
-        ("4  + Band (12-mer)",        (   2.3,    2.2,    2.4), (  87.0,   84.1,   89.5), "3.1", "94", False),
-        ("5  + Band (WFA probe)",     (   2.3,    2.1,    2.4), (  87.1,   85.2,   91.6), "3.0", "94", False),
-        ("6  + 8 threads",            (   2.2,    2.1,    2.5), (  46.2,   45.4,   47.2), "3.1", "94", False),
-        ("7  --linear (1t)",          (   2.5,    2.3,    2.8), (  78.2,   73.9,   78.4), "3.0", "3.5", False),
-        ("8  --linear (8t)",          (   2.4,    2.2,    2.8), (  43.1,   42.9,   44.0), "3.1", "3.8", False),
-        ("9  --wfa BiWFA (1t)",       (   2.1,    1.9,    2.3), ( 117.1,  113.3,  118.4), "3.0", "94†", True),
+        ("1  Scalar 3-matrix (1T)",   (2718.1, 2715.8, 2722.6), (2824.4, 2817.3, 2831.6), "4,580", "4,580", False),
+        ("2  Compact + 32-bit SIMD",  (   2.2,    2.1,    2.3), ( 427.4,  424.4,  433.7), "3.1",   "386",   False),
+        ("3  + 8-bit diff. lanes",    (   2.3,    2.2,    2.6), ( 140.5,  140.3,  142.2), "3.1",   "386",   False),
+        ("4  + Band (12-mer)",        (   2.2,    2.2,    2.3), (  79.7,   78.5,   82.7), "3.1",   "94",    False),
+        ("5  + Band (WFA probe)",     (   2.3,    2.2,    2.4), (  80.7,   79.8,   82.9), "3.1",   "94",    False),
+        ("6  + 8 threads",            (   2.3,    2.2,    2.5), (  41.0,   40.6,   43.6), "3.1",   "95",    False),
+        ("7  --linear (1T)",          (   2.6,    2.5,    2.7), (  62.4,   62.0,   63.8), "3.1",   "3.6",   False),
+        ("8  --linear (8T)",          (   2.4,    2.3,    2.5), (  17.8,   17.3,   18.1), "3.1",   "5.1",   False),
+        ("9  --wfa BiWFA (1T)",       (   2.1,    2.0,    2.2), ( 109.8,  108.3,  112.5), "3.1",   "94†",   True),
     ]
-    ax0, ax1, ay0 = 140, 300, 48
-    pitch = 32
-    ay1 = ay0 + pitch * len(rows)
-    lmin, lmax = math.log10(1.5), math.log10(6000.0)
+    y_pos = np.arange(len(rows))
 
-    def lx(v):
-        return ax0 + (math.log10(v) - lmin) / (lmax - lmin) * (ax1 - ax0)
+    ax1.set_xscale("log")
+    ax1.set_xlim(1.3, 8500)
+    ax1.set_ylim(len(rows) - 0.35, -0.65)
+    ax1.xaxis.grid(True, which="major", color=GRID, linewidth=0.8, zorder=0)
+    ax1.set_axisbelow(True)
 
-    for t in (2, 10, 100, 1000):
-        x = lx(t)
-        s.append(f'  <line x1="{x:.1f}" y1="{ay0}" x2="{x:.1f}" y2="{ay1}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{x:.1f}" y="{ay1+14}" class="tick" text-anchor="middle">{t:,}</text>')
-    s.append(f'  <line x1="{ax0}" y1="{ay1}" x2="{ax1}" y2="{ay1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <text x="{(ax0+ax1)/2:.1f}" y="{ay1+32}" class="axis" text-anchor="middle">Wall time (ms, log scale)</text>')
-    # Peak RSS columns
-    s.append(f'  <text x="356" y="{ay0-8}" class="tick" text-anchor="middle">Peak RSS (MiB)</text>')
-    s.append(f'  <text x="334" y="{ay0+4}" class="tick" text-anchor="middle">1%</text>')
-    s.append(f'  <text x="378" y="{ay0+4}" class="tick" text-anchor="middle">10%</text>')
+    # Subtle zebra bands
+    for i in range(len(rows)):
+        if i % 2 == 1:
+            ax1.axhspan(i - 0.45, i + 0.45, color=ZEBRA, zorder=0)
+    # Separator between cumulative matrix stack (1-6) and alternative modes (7-9)
+    ax1.axhline(5.5, color="#999999", linestyle="--", linewidth=0.9, zorder=1)
 
-    for i, (name, a1, a10, r1, r10, fb) in enumerate(rows):
-        if i == 6:
-            ysep = ay0 + pitch * i + 2
-            s.append(f'  <line x1="16" y1="{ysep:.1f}" x2="394" y2="{ysep:.1f}" stroke="{AXIS}" stroke-width="0.8" stroke-dasharray="3,3"/>')
-        yc = ay0 + pitch * (i + 0.5) + 4
-        s.append(f'  <text x="{ax0-8}" y="{yc+3.5:.1f}" class="lbl" text-anchor="end">{esc(name)}</text>')
-        for (med, lo, hi), col, shape, dy, filled in ((a1, BLUE, "circle", -5, True),
-                                                      (a10, ORANGE, "square", 5, not fb)):
-            y = yc + dy
-            s.append(f'  <line x1="{lx(lo):.1f}" y1="{y:.1f}" x2="{lx(hi):.1f}" y2="{y:.1f}" stroke="{col}" stroke-width="1.6"/>')
-            marker(s, shape, lx(med), y, col, filled=filled, r=4.0)
-        s.append(f'  <text x="334" y="{yc+3.5:.1f}" class="tick" text-anchor="middle">{r1}</text>')
-        s.append(f'  <text x="378" y="{yc+3.5:.1f}" class="tick" text-anchor="middle">{esc(r10)}</text>')
+    for i, (label, (m1, lo1, hi1), (m10, lo10, hi10), r1, r10, fb) in enumerate(rows):
+        # 1% (upper)
+        ax1.plot([lo1, hi1], [i - 0.16, i - 0.16], color=BLUE, lw=2.0, zorder=2)
+        ax1.scatter([m1], [i - 0.16], color=BLUE, edgecolor=PAPER, s=46, marker="o", lw=0.9, zorder=3)
+        # 10% (lower)
+        ax1.plot([lo10, hi10], [i + 0.16, i + 0.16], color=VERMILLION, lw=2.0, zorder=2)
+        if fb:
+            ax1.scatter([m10], [i + 0.16], facecolor=PAPER, edgecolor=VERMILLION, s=42, marker="s", lw=1.5, zorder=3)
+        else:
+            ax1.scatter([m10], [i + 0.16], color=VERMILLION, edgecolor=PAPER, s=42, marker="s", lw=0.9, zorder=3)
 
-    # Legend a, below the axis title
-    ly = ay1 + 52
-    marker(s, "circle", 40, ly - 3, BLUE)
-    s.append(f'  <text x="50" y="{ly}" class="key">1% (cuts active, 2–9)</text>')
-    marker(s, "square", 156, ly - 3, ORANGE)
-    s.append(f'  <text x="166" y="{ly}" class="key">10%</text>')
-    marker(s, "square", 204, ly - 3, ORANGE, filled=False)
-    s.append(f'  <text x="214" y="{ly}" class="key">10%, fallback (†)</text>')
+        # Peak RSS columns in axes-x / data-y coordinates
+        ax1.text(1.06, i, r1, transform=ax1.get_yaxis_transform(), ha="center", va="center", fontsize=8.2, color=MUTED)
+        ax1.text(1.18, i, r10, transform=ax1.get_yaxis_transform(), ha="center", va="center", fontsize=8.2,
+                 color=INK if i in (6, 7) else MUTED, fontweight="bold" if i == 7 else "normal")
 
-    # ---- Panel b
-    s.append('  <text x="420" y="20" class="panel">b</text>')
-    bx0, bx1, by0, by1 = 476, 748, 40, 328
-    xmin, xmax = math.log10(4.5), math.log10(8000.0)
-    ymin, ymax = math.log10(2.0), math.log10(16000.0)
+    # Speedup highlight callout for row 8 (--linear 8T at 10%)
+    ax1.annotate("159× faster\n(17.8 ms)", xy=(17.8, 7.16), xytext=(210, 7.22),
+                 fontsize=8.2, fontweight="bold", color=NAVY, va="center",
+                 arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=1.1, shrinkA=2, shrinkB=5))
 
-    def px(v):
-        return bx0 + (math.log10(v) - xmin) / (xmax - xmin) * (bx1 - bx0)
+    # Peak RSS column header
+    ax1.text(1.12, -0.82, "Peak RSS (MiB)", transform=ax1.get_yaxis_transform(),
+             ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=INK)
+    ax1.text(1.06, -0.52, "1%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=BLUE, fontweight="bold")
+    ax1.text(1.18, -0.52, "10%", transform=ax1.get_yaxis_transform(), ha="center", va="bottom", fontsize=8.0, color=VERMILLION, fontweight="bold")
 
-    def py(v):
-        return by1 - (math.log10(v) - ymin) / (ymax - ymin) * (by1 - by0)
+    ax1.set_yticks(y_pos)
+    ax1.set_yticklabels([r[0] for r in rows], fontsize=8.6, color=INK)
+    ax1.tick_params(axis="y", length=0, pad=6)
+    ax1.set_xticks([2, 10, 100, 1000])
+    ax1.xaxis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f"{int(x):,}"))
+    ax1.xaxis.set_minor_locator(ticker.NullLocator())
+    ax1.set_xlabel("Median wall time (ms, log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=6)
+    ax1.text(-0.36, 1.07, "a", transform=ax1.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
 
-    for t in (10, 100, 1000):
-        x = px(t)
-        s.append(f'  <line x1="{x:.1f}" y1="{by0}" x2="{x:.1f}" y2="{by1}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{x:.1f}" y="{by1+14}" class="tick" text-anchor="middle">{t:,}</text>')
-    for t, lbl in ((4, "4"), (16, "16"), (64, "64"), (256, "256"), (1024, "1,024"), (4096, "4,096")):
-        y = py(t)
-        s.append(f'  <line x1="{bx0}" y1="{y:.1f}" x2="{bx1}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{bx0-6}" y="{y+3.5:.1f}" class="tick" text-anchor="end">{lbl}</text>')
-    s.append(f'  <line x1="{bx0}" y1="{by1}" x2="{bx1}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <line x1="{bx0}" y1="{by0}" x2="{bx0}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <text x="{(bx0+bx1)/2:.1f}" y="{by1+32}" class="axis" text-anchor="middle">Median wall time (ms, log scale)</text>')
-    ym = (by0 + by1) / 2
-    s.append(f'  <text x="432" y="{ym:.1f}" class="axis" text-anchor="middle" transform="rotate(-90 432 {ym:.1f})">Peak RSS (MiB, log scale)</text>')
+    leg1 = [
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=BLUE, markeredgecolor=PAPER, markersize=7, label="1% sub. (cuts active, 2–9)"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=VERMILLION, markeredgecolor=PAPER, markersize=6.5, label="10% sub."),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=PAPER, markeredgecolor=VERMILLION, markeredgewidth=1.4, markersize=6.5, label="10%, fallback (†)"),
+    ]
+    ax1.legend(handles=leg1, loc="upper center", bbox_to_anchor=(0.45, -0.17),
+               ncol=3, frameon=False, fontsize=8.1, handletextpad=0.35, columnspacing=1.0)
 
-    # (wall ms, RSS MiB, colour, shape, filled (1 thread), label, anchor, dx, dy)
+    # ---- Panel b: 50 kb comparators (wall time vs peak RSS)
+    ax2.set_xscale("log")
+    ax2.set_yscale("log")
+    ax2.set_xlim(3.8, 12000)
+    ax2.set_ylim(1.3, 20000)
+    ax2.grid(True, which="major", color=GRID, linewidth=0.8, zorder=0)
+    ax2.set_axisbelow(True)
+
+    # Subtle arrow in lower-left indicating better direction (well below 4.4 MiB dots)
+    ax2.annotate("Faster & less memory", xy=(4.6, 1.85), xytext=(22.0, 1.85),
+                 fontsize=7.8, color=GREEN, fontweight="bold", va="center", ha="left",
+                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.2))
+
+    # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha)
     pts = [
-        (7.25,   4.0,    BLUE,   "circle", True,  "--wfa / full 1%",   "start",  -2, -16),
-        (8.33,   4.1,    SKY,    "circle", True,  "--linear 1%",       "start",   3,  14),
-        (362.8,  5.1,    SKY,    "square", True,  "--linear 10%",      "start",   7,   4),
-        (136.9,  6.2,    SKY,    "square", False, "--linear 10%, 8t",  "start",   7,  -7),
-        (17.78,  5.5,    ORANGE, "circle", True,  "BiWFA 1%",          "start",   7,   3),
-        (853.9,  18.5,   ORANGE, "square", True,  "BiWFA 10%",         "end",    -7,   4),
-        (70.6,   121.0,  VERMILLION, "circle", True, "WFA2 high 1%",   "start",   7,   4),
-        (5054.0, 9225.5, VERMILLION, "square", True, "WFA2 high 10%",  "end",    -7,   4),
-        (2338.4, 2762.0, MUTED,  "circle", True,  "",                  "start",   0,   0),
-        (2321.4, 2759.9, MUTED,  "square", True,  "ksw2 1%, 10%",      "end",    -9,  -6),
-        (166.0,  26.1,   BLUE,   "square", False, "full 10%, 8t",      "start",   7,  -4),
+        (7.24,   4.4,    BLUE,       "o", True,  "--wfa / full 1%",    (-4, 18),  "left"),
+        (8.08,   4.4,    SKY,        "o", True,  "--linear 1%",        (4, -12),  "left"),
+        (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left"),
+        (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left"),
+        (131.0,  26.8,   BLUE,       "s", False, "full 10% (8T)",      (-8, 6),   "right"),
+        (18.52,  5.5,    ORANGE,     "o", True,  "BiWFA 1%",           (7, -2),   "left"),
+        (855.5,  18.5,   ORANGE,     "s", True,  "BiWFA 10%",          (7, 2),    "left"),
+        (70.8,   121.1,  VERMILLION, "o", True,  "WFA2 high 1%",       (7, 2),    "left"),
+        (5072.7, 9225.4, VERMILLION, "s", True,  "WFA2 high 10%",      (-8, -2),  "right"),
+        (2359.1, 2762.2, MUTED,      "o", True,  "",                   (0, 0),    "left"),
+        (2353.0, 2759.7, MUTED,      "s", True,  "ksw2 1%, 10%",       (-8, -5),  "right"),
     ]
-    for vm, vr, col, shape, filled, lbl, anchor, dx, dy in pts:
-        x, y = px(vm), py(vr)
-        marker(s, shape, x, y, col, filled=filled, r=4.2)
+    for vm, vr, col, mk, filled, lbl, (dx, dy), ha in pts:
+        if filled:
+            ax2.scatter([vm], [vr], color=col, edgecolor=PAPER, s=56, marker=mk, lw=0.9, zorder=4)
+        else:
+            ax2.scatter([vm], [vr], facecolor=PAPER, edgecolor=col, s=54, marker=mk, lw=1.6, zorder=4)
         if lbl:
-            s.append(f'  <text x="{x+dx:.1f}" y="{y+dy:.1f}" class="lbl" text-anchor="{anchor}">{esc(lbl)}</text>')
+            ax2.annotate(lbl, xy=(vm, vr), xytext=(dx, dy), textcoords="offset points",
+                         fontsize=8.0, color=INK, ha=ha, va="center",
+                         fontweight="bold" if "linear 10% (8T)" in lbl else "normal")
 
-    # Legend b: colour = program, shape = divergence, fill = threads
-    ly = by1 + 52
-    keys = [(BLUE, "Nucleics Align"), (SKY, "Nucleics --linear"), (ORANGE, "WFA2 BiWFA"),
-            (VERMILLION, "WFA2 high"), (MUTED, "ksw2")]
-    for k, (col, nm) in enumerate(keys):
-        x = 440 + (k % 3) * 108
-        yk = ly + (k // 3) * 15
-        s.append(f'  <rect x="{x}" y="{yk-8}" width="9" height="9" fill="{col}"/>')
-        s.append(f'  <text x="{x+13}" y="{yk}" class="key">{esc(nm)}</text>')
-    ly2 = ly + 32
-    marker(s, "circle", 444, ly2 - 3, INK)
-    s.append(f'  <text x="452" y="{ly2}" class="key">1%</text>')
-    marker(s, "square", 480, ly2 - 3, INK)
-    s.append(f'  <text x="488" y="{ly2}" class="key">10% substitution</text>')
-    marker(s, "circle", 584, ly2 - 3, INK, filled=False)
-    s.append(f'  <text x="592" y="{ly2}" class="key">hollow: 8 threads (others 1)</text>')
+    ax2.set_xticks([10, 100, 1000])
+    ax2.xaxis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f"{int(x):,}"))
+    ax2.xaxis.set_minor_locator(ticker.NullLocator())
+    ax2.set_yticks([4, 16, 64, 256, 1024, 4096])
+    ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _: f"{int(y):,}"))
+    ax2.yaxis.set_minor_locator(ticker.NullLocator())
+    ax2.set_xlabel("Median wall time (ms, log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=6)
+    ax2.set_ylabel("Peak RSS (MiB, log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=4)
+    ax2.text(-0.16, 1.07, "b", transform=ax2.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
 
-    write("fig2_ablation_compare.svg", s)
+    leg2 = [
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=6.5, label="Nucleics full"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=SKY, markersize=6.5, label="Nucleics --linear"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=6.5, label="WFA2 BiWFA"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=VERMILLION, markersize=6.5, label="WFA2 high"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=MUTED, markersize=6.5, label="ksw2"),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=INK, markersize=6, label="1% sub."),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=INK, markersize=6, label="10% sub."),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=PAPER, markeredgecolor=INK, markeredgewidth=1.4, markersize=6, label="hollow: 8T"),
+    ]
+    ax2.legend(handles=leg2, loc="upper center", bbox_to_anchor=(0.48, -0.17),
+               ncol=4, frameon=False, fontsize=7.9, handletextpad=0.35, columnspacing=0.9)
+
+    for ext in ("pdf", "svg", "png"):
+        fig.savefig(os.path.join(OUT, f"fig2_ablation_compare.{ext}"), dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
-# ---------------------------------------------------------------- Figure 3
+# ---------------------------------------------------------------- Figure 3 (matplotlib)
 
 def make_fig3():
     """(a) Scaling from 5 kb to 1 Mb; (b) five protein orthologue pairs under
     BLOSUM62 against parasail."""
-    w, h = 760, 396
-    s = header("fig3", w, h, "Length scaling and protein benchmark",
-               "Panel a: wall time against sequence length from 5 kb to 1 Mb for Nucleics Align "
-               "and WFA2 BiWFA. Panel b: median CLI wall time on five protein orthologue pairs under "
-               "BLOSUM62 for parasail scan, parasail striped, and Nucleics Align.")
+    fig = plt.figure(figsize=(11.8, 4.9), dpi=300)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.08, 1.0], wspace=0.34,
+                          left=0.07, right=0.98, top=0.90, bottom=0.20)
+    ax1 = fig.add_subplot(gs[0, 0])
+    ax2 = fig.add_subplot(gs[0, 1])
 
-    # ---- Panel a
-    s.append('  <text x="8" y="20" class="panel">a</text>')
-    ax0, ax1, ay0, ay1 = 64, 296, 40, 304
-    xmin, xmax = math.log10(4.0), math.log10(1300.0)
-    ymin, ymax = math.log10(1.5), math.log10(12000.0)
+    # ---- Panel a: Scaling 5 kb to 1 Mb (pop-os-7fcfa91-journal.txt)
+    ax1.set_xscale("log")
+    ax1.set_yscale("log")
+    ax1.set_xlim(3.8, 3600)
+    ax1.set_ylim(1.6, 10000)
+    ax1.grid(True, which="major", color=GRID, linewidth=0.8, zorder=0)
+    ax1.set_axisbelow(True)
 
-    def px(v):
-        return ax0 + (math.log10(v) - xmin) / (xmax - xmin) * (ax1 - ax0)
-
-    def py(v):
-        return ay1 - (math.log10(v) - ymin) / (ymax - ymin) * (ay1 - ay0)
-
-    for xv, xl in ((5, "5k"), (20, "20k"), (50, "50k"), (100, "100k"), (300, "300k"), (1000, "1M")):
-        x = px(xv)
-        s.append(f'  <line x1="{x:.1f}" y1="{ay0}" x2="{x:.1f}" y2="{ay1}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{x:.1f}" y="{ay1+14}" class="tick" text-anchor="middle">{xl}</text>')
-    for yv, yl in ((10, "10 ms"), (100, "100 ms"), (1000, "1 s"), (10000, "10 s")):
-        y = py(yv)
-        s.append(f'  <line x1="{ax0}" y1="{y:.1f}" x2="{ax1}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{ax0-6}" y="{y+3.5:.1f}" class="tick" text-anchor="end">{yl}</text>')
-    s.append(f'  <line x1="{ax0}" y1="{ay1}" x2="{ax1}" y2="{ay1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <line x1="{ax0}" y1="{ay0}" x2="{ax0}" y2="{ay1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <text x="{(ax0+ax1)/2:.1f}" y="{ay1+32}" class="axis" text-anchor="middle">Sequence length (bp, log scale)</text>')
-    ym = (ay0 + ay1) / 2
-    s.append(f'  <text x="16" y="{ym:.1f}" class="axis" text-anchor="middle" transform="rotate(-90 16 {ym:.1f})">Wall time (log scale)</text>')
-    # Repeats change at 100 kb: best of 3 runs below, one run from 100 kb
-    xd = px(70.7)
-    s.append(f'  <line x1="{xd:.1f}" y1="{ay0}" x2="{xd:.1f}" y2="{ay1}" stroke="{AXIS}" stroke-width="0.8" stroke-dasharray="3,3"/>')
-    s.append(f'  <text x="{xd-4:.1f}" y="{ay0+11}" class="tick" text-anchor="end">best of 3</text>')
-    s.append(f'  <text x="{xd+4:.1f}" y="{ay0+11}" class="tick">1 run</text>')
+    # Best of 3 vs 1 run divider
+    ax1.axvline(70.7, color="#999999", linestyle="--", linewidth=0.9, zorder=1)
+    ax1.text(64, 6500, "best of 3", ha="right", va="top", fontsize=7.9, color=MUTED)
+    ax1.text(78, 6500, "1 run", ha="left", va="top", fontsize=7.9, color=MUTED)
 
     series = [
-        # label, colour, dash, points, label y nudge (px)
-        ("BiWFA 1%",           ORANGE, "",    [(100, 74.7), (300, 375.5), (1000, 3959.9)], 0),
-        ("--linear 1%, 8t",    SKY,    "",    [(5, 2.2), (20, 4.3), (50, 8.9), (100, 21.7), (300, 49.5), (1000, 165.9)], -14),
-        ("full 1%, 8t",        BLUE,   "",    [(5, 2.6), (20, 4.3), (50, 8.4), (100, 19.7), (300, 45.8), (1000, 149.0)], -4),
-        ("--wfa 1%",           GREEN,  "",    [(5, 2.2), (20, 4.1), (50, 8.0), (100, 17.3), (300, 41.6), (1000, 127.8)], 5),
-        ("--wfa 0.1%",         GREEN,  "5,3", [(100, 11.4), (300, 28.0), (1000, 97.0)], 11),
-        ("BiWFA 0.1%",         ORANGE, "5,3", [(100, 6.1), (300, 11.8), (1000, 79.9)], 19),
+        ("WFA2 BiWFA 1%",    ORANGE, "-",  [(100, 55.4), (300, 373.8), (1000, 3961.6)], 3961.6),
+        ("--linear 1%, 8T",  SKY,    "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 168.8)], 290.0),
+        ("full 1%, 8T",      BLUE,   "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 146.0)], 175.0),
+        ("--wfa 1%",         GREEN,  "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 125.8)], 108.0),
+        ("--wfa 0.1%",       GREEN,  "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 66.0),
+        ("WFA2 BiWFA 0.1%",  ORANGE, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 40.0),
     ]
-    for lbl, col, dash, pts, nudge in series:
-        d = " ".join(f"{'M' if i == 0 else 'L'} {px(x):.1f} {py(y):.1f}" for i, (x, y) in enumerate(pts))
-        da = f' stroke-dasharray="{dash}"' if dash else ""
-        s.append(f'  <path d="{d}" fill="none" stroke="{col}" stroke-width="1.8"{da}/>')
-        for x, y in pts:
-            marker(s, "circle", px(x), py(y), col, r=3.0)
-        lx_, ly_ = pts[-1]
-        s.append(f'  <text x="{px(lx_)+7:.1f}" y="{py(ly_)+3.5+nudge:.1f}" class="lbl">{esc(lbl)}</text>')
-    s.append(f'  <text x="{ax0}" y="{ay1+52}" class="key">Nucleics Align: full, --linear, --wfa; WFA2: BiWFA. Solid 1%, dashed 0.1%.</text>')
+    for lbl, col, ls, pts, y_lbl in series:
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        ax1.plot(xs, ys, color=col, linestyle=ls, lw=2.0, zorder=3)
+        ax1.scatter(xs, ys, color=col, edgecolor=PAPER, s=34, lw=0.8, zorder=4)
+        txt_col = BLUE if col == SKY else col
+        if abs(math.log10(y_lbl) - math.log10(ys[-1])) > 0.04:
+            ax1.annotate(lbl, xy=(xs[-1], ys[-1]), xytext=(1320, y_lbl),
+                         fontsize=8.0, color=txt_col,
+                         fontweight="bold" if lbl in ("--wfa 1%", "WFA2 BiWFA 1%") else "normal",
+                         va="center", ha="left",
+                         arrowprops=dict(arrowstyle="-", color=txt_col, alpha=0.5, lw=0.8, shrinkA=2, shrinkB=4))
+        else:
+            ax1.annotate(lbl, xy=(xs[-1], ys[-1]), xytext=(1320, y_lbl),
+                         fontsize=8.0, color=txt_col,
+                         fontweight="bold" if lbl in ("--wfa 1%", "WFA2 BiWFA 1%") else "normal",
+                         va="center", ha="left")
 
-    # ---- Panel b: horizontal dot plot, linear time axis
-    s.append('  <text x="436" y="20" class="panel">b</text>')
-    bx0, bx1, by0 = 548, 744, 40
-    pitch = 52
+    # 31.5x callout bracket between BiWFA 1% and --wfa 1% at 1 Mb
+    ax1.annotate("", xy=(1000, 140), xytext=(1000, 3600),
+                 arrowprops=dict(arrowstyle="<->", color=NAVY, lw=1.2))
+    ax1.text(850, 700, "31.5×\nfaster", ha="right", va="center", fontsize=8.3, fontweight="bold", color=NAVY)
+
+    ax1.set_xticks([5, 20, 50, 100, 300, 1000])
+    ax1.set_xticklabels(["5k", "20k", "50k", "100k", "300k", "1M"])
+    ax1.xaxis.set_minor_locator(ticker.NullLocator())
+    ax1.set_yticks([10, 100, 1000, 10000])
+    ax1.set_yticklabels(["10 ms", "100 ms", "1 s", "10 s"])
+    ax1.yaxis.set_minor_locator(ticker.NullLocator())
+    ax1.set_xlabel("Sequence length (bp, log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=6)
+    ax1.set_ylabel("Wall time (log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=4)
+    ax1.text(-0.14, 1.07, "a", transform=ax1.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
+
+    ax1.text(0.5, -0.22, "Solid lines: 1% substitution; dashed lines: 0.1% substitution.",
+             transform=ax1.transAxes, ha="center", va="top", fontsize=8.1, color=MUTED)
+
+    # ---- Panel b: Five protein orthologues (BLOSUM62, CLI wall time, pop-os-7fcfa91*.txt)
     prots = [
-        ("TP53",   "393 / 390 aa",     (2.36, 1.81, 2.56, 2.14, 2.27)),
-        ("POLR2A", "1,970 / 1,733 aa", (13.43, 6.26, 5.38, 6.15, 6.12)),
-        ("BRCA1",  "1,863 / 1,812 aa", (13.96, 5.96, 5.40, 5.84, 6.13)),
-        ("MTOR",   "2,549 / 2,549 aa", (23.95, 9.88, 7.89, 7.97, 6.56)),
-        ("ATM",    "3,056 / 3,066 aa", (32.54, 13.21, 10.20, 10.54, 8.50)),
+        ("TP53\n(393 / 390 aa)",       (2.30,  2.08,  2.34,  2.18, 2.29)),
+        ("POLR2A\n(1,970 / 1,733 aa)", (13.72, 6.53,  5.55,  5.97, 6.14)),
+        ("BRCA1\n(1,863 / 1,812 aa)",  (13.57, 6.43,  5.32,  5.82, 5.89)),
+        ("MTOR\n(2,549 / 2,549 aa)",   (24.09, 10.11, 8.01,  7.97, 5.78)),
+        ("ATM\n(3,056 / 3,066 aa)",    (34.32, 13.87, 10.78, 10.42, 6.87)),
     ]
-    by1 = by0 + pitch * len(prots)
-    vmax = 36.0
+    progs = [
+        ("parasail striped, 1T", VERMILLION, "^", True),
+        ("parasail scan, 1T",    VERMILLION, "^", False),
+        ("Nucleics full, 1T",    BLUE,       "o", True),
+        ("Nucleics --linear, 1T", SKY,       "o", True),
+        ("Nucleics --linear, 8T", SKY,       "o", False),
+    ]
+    offs = np.array([-0.28, -0.14, 0.0, 0.14, 0.28])
 
-    def qx(v):
-        return bx0 + v / vmax * (bx1 - bx0)
+    ax2.set_xlim(0, 39.5)
+    ax2.set_ylim(len(prots) - 0.4, -0.6)
+    ax2.xaxis.grid(True, which="major", color=GRID, linewidth=0.8, zorder=0)
+    ax2.set_axisbelow(True)
 
-    for t in (0, 6, 12, 18, 24, 30, 36):
-        x = qx(t)
-        s.append(f'  <line x1="{x:.1f}" y1="{by0}" x2="{x:.1f}" y2="{by1}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{x:.1f}" y="{by1+14}" class="tick" text-anchor="middle">{t}</text>')
-    s.append(f'  <line x1="{bx0}" y1="{by1}" x2="{bx1}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <line x1="{bx0}" y1="{by0}" x2="{bx0}" y2="{by1}" stroke="{AXIS}" stroke-width="1"/>')
-    s.append(f'  <text x="{(bx0+bx1)/2:.1f}" y="{by1+32}" class="axis" text-anchor="middle">Median CLI wall time (ms)</text>')
+    for i, (name, vals) in enumerate(prots):
+        if i % 2 == 1:
+            ax2.axhspan(i - 0.45, i + 0.45, color=ZEBRA, zorder=0)
+        for (pn, col, mk, filled), v, dy in zip(progs, vals, offs):
+            yy = i + dy
+            ax2.plot([0, v], [yy, yy], color=col, alpha=0.45, lw=1.6, zorder=2)
+            if filled:
+                ax2.scatter([v], [yy], color=col, edgecolor=PAPER, s=40, marker=mk, lw=0.7, zorder=3)
+            else:
+                ax2.scatter([v], [yy], facecolor=PAPER, edgecolor=col, s=38, marker=mk, lw=1.3, zorder=3)
+        # Annotate fastest Nucleics mode on larger proteins
+        best_na = min(vals[2:])
+        best_idx = 2 + int(np.argmin(vals[2:]))
+        if i >= 1:
+            ax2.text(vals[best_idx] + 0.9, i + offs[best_idx], f"{best_na:.1f}",
+                     fontsize=7.6, fontweight="bold", color=NAVY, va="center", ha="left")
+        if i >= 3:
+            ax2.text(vals[0] + 0.8, i + offs[0], f"{vals[0]:.1f}",
+                     fontsize=7.5, color=VERMILLION, va="center", ha="left")
 
-    progs = [("parasail striped, 1T", VERMILLION, "triangle", True),
-             ("parasail scan, 1T", VERMILLION, "triangle", False),
-             ("Nucleics full, 1T", BLUE, "circle", True),
-             ("Nucleics --linear, 1T", SKY, "circle", True),
-             ("Nucleics --linear, 8T", SKY, "circle", False)]
-    offs = (-18, -9, 0, 9, 18)
-    for i, (name, length, vals) in enumerate(prots):
-        yc = by0 + pitch * (i + 0.5)
-        if i:
-            s.append(f'  <line x1="{bx0}" y1="{by0+pitch*i}" x2="{bx1}" y2="{by0+pitch*i}" stroke="{GRID}" stroke-width="0.8"/>')
-        s.append(f'  <text x="{bx0-8}" y="{yc-2:.1f}" class="name" text-anchor="end">{name}</text>')
-        s.append(f'  <text x="{bx0-8}" y="{yc+11:.1f}" class="sub" text-anchor="end">{length}</text>')
-        for (pn, col, shape, filled), v, dy in zip(progs, vals, offs):
-            yy = yc + dy * 0.9
-            s.append(f'  <line x1="{bx0}" y1="{yy:.1f}" x2="{qx(v):.1f}" y2="{yy:.1f}" stroke="{col}" stroke-opacity="0.35" stroke-width="1"/>')
-            marker(s, shape, qx(v), yy, col, filled=filled, r=3.4)
+    ax2.set_yticks(np.arange(len(prots)))
+    ax2.set_yticklabels([p[0] for p in prots], fontsize=8.4, color=INK)
+    ax2.tick_params(axis="y", length=0, pad=6)
+    ax2.set_xticks([0, 6, 12, 18, 24, 30, 36])
+    ax2.set_xlabel("Median CLI wall time (ms)", fontsize=9.5, fontweight="bold", color=INK, labelpad=6)
+    ax2.text(-0.26, 1.07, "b", transform=ax2.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
 
-    ly = by1 + 50
-    for idx, (pn, col, shape, filled) in enumerate(progs):
-        col_i = idx % 2
-        row_i = idx // 2
-        x = 440 + col_i * 158
-        yy = ly + row_i * 14
-        marker(s, shape, x + 4, yy - 3, col, filled=filled, r=3.4)
-        s.append(f'  <text x="{x+12}" y="{yy}" class="key">{esc(pn)}</text>')
+    leg_b = [
+        Line2D([0], [0], marker=mk, color="none",
+               markerfacecolor=(col if filled else PAPER),
+               markeredgecolor=(PAPER if filled else col),
+               markeredgewidth=(0.7 if filled else 1.4),
+               markersize=6.8, label=pn)
+        for pn, col, mk, filled in progs
+    ]
+    ax2.legend(handles=leg_b, loc="upper center", bbox_to_anchor=(0.45, -0.17),
+               ncol=2, frameon=False, fontsize=8.0, handletextpad=0.35, columnspacing=1.2)
 
-    write("fig3_scaling_proteins.svg", s)
+    for ext in ("pdf", "svg", "png"):
+        fig.savefig(os.path.join(OUT, f"fig3_scaling_proteins.{ext}"), dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 if __name__ == "__main__":
     make_fig1()
     make_fig2()
     make_fig3()
-    print("Generated 3 SVG figures in", OUT)
+    print("Generated publication figures (PDF, SVG, 300-DPI PNG) in", OUT)
