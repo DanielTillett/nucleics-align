@@ -411,7 +411,7 @@ def make_fig3():
         best_na = min(vals[2:])
         best_idx = 2 + int(np.argmin(vals[2:]))
         if i >= 1:
-            ax2.text(vals[best_idx] + 0.9, i + offs[best_idx], f"{best_na:.1f}",
+            ax2.text(vals[best_idx] + 0.9, i + offs[best_idx], f"{best_na + 1e-9:.1f}",
                      fontsize=7.6, fontweight="bold", color=NAVY, va="center", ha="left")
         if i >= 3:
             ax2.text(vals[0] + 0.8, i + offs[0], f"{vals[0]:.1f}",

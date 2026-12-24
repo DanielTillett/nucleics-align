@@ -1,0 +1,63 @@
+# host: Linux pop-os (AMD Ryzen 7 5700G, 62 GiB RAM, GCC 13.3.0 -O3, powersave governor)
+# git:  v2.3.0 (828d7e3) vs v2.2.0
+# purpose: Revision supplementary controlled ablations, matched-1T 1 Mb 1%, and matched-allocation in-process protein benchmark
+
+=== 1. CONTROLLED CUTS-OFF vs CUTS-ON ABLATION (20 kb 1%, 5 seeds, v2.3.0 C library) ===
+  unbanded_diff8  cuts=0 1T: med= 143.95 ms [143.43-145.11]  rss=385.4 MiB
+  unbanded_diff8  cuts=1 1T: med=   2.22 ms [  2.15-  2.52]  rss=  3.1 MiB
+  banded          cuts=0 1T: med=  20.36 ms [ 20.14- 20.73]  rss=  8.4 MiB
+  banded          cuts=1 1T: med=   2.36 ms [  2.14-  2.50]  rss=  3.1 MiB
+  banded          cuts=0 8T: med=  20.33 ms [ 19.55- 21.34]  rss=  8.5 MiB
+  banded          cuts=1 8T: med=   2.21 ms [  2.12-  2.55]  rss=  3.2 MiB
+  linear          cuts=0 1T: med=  32.09 ms [ 31.74- 32.25]  rss=  3.2 MiB
+  linear          cuts=1 1T: med=   2.49 ms [  2.24-  2.52]  rss=  3.1 MiB
+  linear          cuts=0 8T: med=  10.32 ms [ 10.24- 10.59]  rss=  4.1 MiB
+  linear          cuts=1 8T: med=   2.60 ms [  2.35-  2.80]  rss=  3.2 MiB
+  wfa             cuts=0 1T: med=   6.80 ms [  6.30-  7.49]  rss=  2.9 MiB
+  wfa             cuts=1 1T: med=   1.99 ms [  1.96-  2.17]  rss=  3.1 MiB
+
+=== 2. PAIRED v2.2.0 vs v2.3.0 ABLATION (5 seeds, exact 10% and rand) ===
+  50k 10% default 1T   | v2.2.0:  337.6 [327.7-346.3] ( 26.4 MiB) | v2.3.0:  195.4 [194.0-196.6] ( 26.9 MiB) | 1.73x
+  50k 10% default 8T   | v2.2.0:  164.5 [161.4-173.0] ( 26.3 MiB) | v2.3.0:  128.0 [126.3-131.2] ( 26.8 MiB) | 1.29x
+  50k 10% linear 1T    | v2.2.0:  363.2 [357.9-367.7] (  5.3 MiB) | v2.3.0:  285.0 [283.8-288.8] (  5.4 MiB) | 1.27x
+  50k 10% linear 8T    | v2.2.0:  141.6 [134.4-145.8] (  6.4 MiB) | v2.3.0:   64.9 [ 56.6- 70.0] (  9.6 MiB) | 2.18x
+  50k rand linear 8T   | v2.2.0:  200.0 [191.7-209.2] (  7.7 MiB) | v2.3.0:  102.0 [ 98.1-105.5] ( 10.1 MiB) | 1.96x
+  20k 10% local 1T     | v2.2.0:  345.0 [338.0-362.0] ( 21.6 MiB) | v2.3.0:  219.3 [214.8-221.2] ( 13.1 MiB) | 1.57x
+  20k 10% local 8T     | v2.2.0:  129.1 [123.9-136.7] ( 22.9 MiB) | v2.3.0:   70.9 [ 68.0- 78.1] ( 14.4 MiB) | 1.82x
+
+=== 3. 1 Mb 1% MATCHED 1T (seed 11, 3 reps) ===
+  1M 1% default 1T  : med= 152.1 ms [146.7-156.5]  rss=37.7 MiB
+  1M 1% linear 1T   : med= 181.2 ms [180.8-182.4]  rss=37.7 MiB
+  1M 1% wfa 1T      : med= 141.7 ms [132.8-151.1]  rss=37.6 MiB
+
+=== 4. EQUALISED IN-PROCESS PROTEIN BENCHMARK (matched alloc+align+free inside loop, 15 reps) ===
+-- Human/Mouse TP53 (393 / 390 aa) --
+  parasail_scan_1t       med=  0.063 ms [ 0.061- 0.195]  score=1540
+  parasail_striped_1t    med=  0.403 ms [ 0.395- 0.573]  score=1540
+  na_full_1t_matched     med=  0.304 ms [ 0.301- 0.466]  score=1540
+  na_linear_1t_matched   med=  0.236 ms [ 0.234- 0.267]  score=1540
+  na_linear_8t_matched   med=  0.235 ms [ 0.234- 0.241]  score=1540
+-- Human POLR2A/Yeast Rpo21 (1970 / 1733 aa) --
+  parasail_scan_1t       med=  1.040 ms [ 0.935- 3.474]  score=4630
+  parasail_striped_1t    med=  8.396 ms [ 8.308- 8.680]  score=4630
+  na_full_1t_matched     med=  3.141 ms [ 3.130- 3.165]  score=4630
+  na_linear_1t_matched   med=  3.671 ms [ 3.655- 3.689]  score=4630
+  na_linear_8t_matched   med=  2.979 ms [ 2.821- 3.251]  score=4630
+-- Human/Mouse BRCA1 (1863 / 1812 aa) --
+  parasail_scan_1t       med=  1.106 ms [ 0.959- 3.418]  score=4827
+  parasail_striped_1t    med=  7.769 ms [ 7.611- 7.818]  score=4827
+  na_full_1t_matched     med=  2.994 ms [ 2.973- 3.019]  score=4827
+  na_linear_1t_matched   med=  3.475 ms [ 3.465- 3.494]  score=4827
+  na_linear_8t_matched   med=  2.884 ms [ 2.735- 2.934]  score=4827
+-- Human/Mouse MTOR (2549 / 2549 aa) --
+  parasail_scan_1t       med=  1.506 ms [ 1.484- 6.390]  score=13042
+  parasail_striped_1t    med= 15.082 ms [14.924-15.370]  score=13042
+  na_full_1t_matched     med=  5.247 ms [ 5.227- 5.364]  score=13042
+  na_linear_1t_matched   med=  5.618 ms [ 5.599- 5.671]  score=13042
+  na_linear_8t_matched   med=  3.390 ms [ 3.141- 3.621]  score=13042
+-- Human/Mouse ATM (3056 / 3066 aa) --
+  parasail_scan_1t       med=  2.668 ms [ 2.566- 9.266]  score=13333
+  parasail_striped_1t    med= 22.571 ms [22.421-23.261]  score=13333
+  na_full_1t_matched     med=  7.498 ms [ 7.452- 7.642]  score=13333
+  na_linear_1t_matched   med=  7.817 ms [ 7.787- 7.875]  score=13333
+  na_linear_8t_matched   med=  4.594 ms [ 4.419- 4.801]  score=13333
