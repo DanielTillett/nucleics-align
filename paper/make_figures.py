@@ -148,13 +148,13 @@ def make_fig1():
             body = esc(line).replace("S_out", 'S<tspan baseline-shift="sub" font-size="7">out</tspan>')
             s.append(f'  <text x="{cx}" y="{top+26+i*12}" class="sub" text-anchor="middle">{body}</text>')
 
-    s.append(f'  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f6f8" stroke="{INK}" stroke-width="1"/>')
+    s.append(f'  <rect x="16" y="32" width="96" height="472" rx="6" fill="{ZEBRA}" stroke="{INK}" stroke-width="1"/>')
     s.append('  <text x="64" y="256" class="name" text-anchor="middle">Sequence</text>')
     s.append('  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
     s.append('  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
 
     node(152, 32, 160, 72, "Bidirectional WFA", ["cuts (>=0) + O(s) BiWFA", "AVX2/NEON; work budget"], tag="--wfa", optional=True)
-    node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], focal=True)
+    node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], tag="default", focal=True)
     node(352, 136, 180, 72, "Striped compact fill", ["fused peeled-edge 8/16-bit diff", "1 B/cell; 256 MiB window replay"], focal=True)
     node(352, 240, 180, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
     node(152, 336, 160, 72, "Linear space", ["cuts + parallel Hirschberg", "fused 32-B AVX2/NEON diff8"], tag="--linear", optional=True)
@@ -269,9 +269,9 @@ def make_fig2():
 
     # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha, leader)
     pts = [
-        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-6, 30),  "left",  True),
-        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (14, 18),  "left",  True),
-        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (4, -14),  "left",  False),
+        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-6, 36),  "left",  True),
+        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (14, 22),  "left",  True),
+        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (12, -13), "left",  True),
         (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left",  False),
         (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left",  False),
         (131.0,  26.8,   BLUE,       "s", False, "default 10% (8T)",   (-8, 8),   "right", False),
@@ -424,7 +424,9 @@ def make_fig3():
         best_na = min(vals[2:])
         best_idx = 2 + int(np.argmin(vals[2:]))
         if i >= 1:
-            ax2.text(vals[best_idx] + 0.9, i + offs[best_idx], f"{best_na + 1e-9:.1f}",
+            # Offset label slightly right of parasail scan triangle when default is fastest (POLR2A, BRCA1)
+            lbl_x = max(vals[best_idx] + 0.9, vals[1] + 1.1) if best_idx == 2 else vals[best_idx] + 0.9
+            ax2.text(lbl_x, i + offs[best_idx], f"{best_na + 1e-9:.1f}",
                      fontsize=7.6, fontweight="bold", color=NAVY, va="center", ha="left")
             ax2.text(vals[0] + 0.8, i + offs[0], f"{vals[0]:.1f}",
                      fontsize=7.5, color=TEXT_VERM, va="center", ha="left")

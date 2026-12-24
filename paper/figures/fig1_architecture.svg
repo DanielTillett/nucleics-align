@@ -32,7 +32,7 @@
   <path d="M 532 276 H 598 Q 606 276 606 268 V 210" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
   <path d="M 312 372 H 636 Q 644 372 644 364 V 210" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
   <path d="M 312 468 H 674 Q 682 468 682 460 V 210" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
-  <rect x="16" y="32" width="96" height="472" rx="6" fill="#f4f6f8" stroke="#2A2F36" stroke-width="1"/>
+  <rect x="16" y="32" width="96" height="472" rx="6" fill="#F5F7FA" stroke="#2A2F36" stroke-width="1"/>
   <text x="64" y="256" class="name" text-anchor="middle">Sequence</text>
   <text x="64" y="270" class="name" text-anchor="middle">pair</text>
   <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>
@@ -45,9 +45,11 @@
   <text x="232.0" y="96" class="sub" text-anchor="middle">AVX2/NEON; work budget</text>
   <rect x="152" y="136" width="160" height="72" rx="6" fill="#FFFFFF"/>
   <rect x="152" y="136" width="160" height="72" rx="6" fill="#EDF3F9" stroke="#1E3A5F" stroke-width="1.6"/>
-  <text x="232.0" y="156" class="name" text-anchor="middle">Cuts &amp; band certificate</text>
-  <text x="232.0" y="170" class="sub" text-anchor="middle">strict cuts (&gt;0) or WFA/12-mer</text>
-  <text x="232.0" y="182" class="sub" text-anchor="middle">posterior check S<tspan baseline-shift="sub" font-size="7">out</tspan>(b) &lt; L</text>
+  <rect x="160" y="144" width="47.1" height="13" rx="2" fill="#FFFFFF" stroke="#1E3A5F" stroke-opacity="0.5" stroke-width="0.8"/>
+  <text x="164" y="153.5" class="tag">default</text>
+  <text x="232.0" y="174" class="name" text-anchor="middle">Cuts &amp; band certificate</text>
+  <text x="232.0" y="188" class="sub" text-anchor="middle">strict cuts (&gt;0) or WFA/12-mer</text>
+  <text x="232.0" y="200" class="sub" text-anchor="middle">posterior check S<tspan baseline-shift="sub" font-size="7">out</tspan>(b) &lt; L</text>
   <rect x="352" y="136" width="180" height="72" rx="6" fill="#FFFFFF"/>
   <rect x="352" y="136" width="180" height="72" rx="6" fill="#EDF3F9" stroke="#1E3A5F" stroke-width="1.6"/>
   <text x="442.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
