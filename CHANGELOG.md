@@ -5,6 +5,45 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## Unreleased
+
+### Improved
+
+- **Parallel recursive Hirschberg divide-and-conquer (`src/lib/hirschberg.c`):**
+  Runs independent left and right recursive subproblems concurrently via
+  `hb_diff_parallel()` when at least two pass threads are available and both
+  subproblems meet or exceed `HB_THREAD_CELLS` cells (guarded by
+  `#ifdef HB_STRIPED`, falling back to the serial path on allocation or thread
+  creation failure).
+- **Shortened and fused difference-encoded SIMD kernels (`src/lib/hirschberg_pass.c`, `src/lib/alignment_diff.inc`, `src/lib/alignment_kernel.c`):**
+  Shortens the loop-carried `vf` dependency chain in `hb_block_pass_diff8()`
+  and the `cb` dependency chain in `alignment_fill_diff()`, tightens the
+  `alignment_band_diff_bits()` range guard to `floor - E - U >= INT_MIN`, and
+  fuses Pass 1 and Pass 2 into single-pass sweeps over `k = 1..seg-1` in both
+  kernels (eliminating `cm`/`ca` scratch buffers in `alignment_fill_diff()` and
+  `cD` in `hb_block_pass_diff8()`).
+- **Certified column windows for strip traceback replay (`src/lib/alignment_band.c`, `src/lib/needleman_wunsch.c`, `src/lib/smith_waterman_rect.c`, `src/lib/alignment.h`, `src/lib/alignment_kernel.c`):**
+  Tracks the exact remaining score during checkpointed band and Smith-Waterman
+  strip traceback and restricts replay to columns whose score upper bound can
+  reach the entry cell, preserving identical canonical tie-breaking and
+  `NO_SIMD=1` compatibility.
+- **Measured speed-ups on `pop-os` (`7fcfa91` vs v2.2.0, AMD Ryzen 7 5700G, GCC 13.3.0 `-O3`):**
+  - 50 kb 10% `--linear` (8T): `136.9 ms -> 57.65 ms` (**2.37× faster**)
+  - 50 kb unrelated `--linear` (8T): `191.0 ms -> 92.40 ms` (**2.07× faster**; **107.6× faster** than single-threaded `WFA2 BiWFA`)
+  - 50 kb 10% `default` (1T): `329.7 ms -> 195.52 ms` (**1.69× faster**)
+  - 20 kb 10% local `smith_waterman --maxhits 1` (8T): `117.1 ms -> 63.27 ms` (**1.85× faster**, `22.8 -> 14.1 MiB` RSS)
+  - 580 kb *M. genitalium* `--linear` (8T): `226.79 ms -> 134.91 ms` (**1.68× faster**)
+  - 1 Mb 5% `--linear` (8T): `42.18 s -> 29.83 s` (**1.41× faster**)
+  - Archived in `benchmarks/results/pop-os-7fcfa91*.txt`.
+
+### Added
+
+- **Expanded unit-test suite (`tests/test_independent.c`, `tests/test_v2_api.c`, `tests/cli/cases`):**
+  Added 38 tests (5 internal C suites with independent naive DP cross-checks
+  and OOM sweeps, 4 public API test groups, and 29 CLI fixtures), raising line
+  coverage from 94.4% to 96.0% (+169 lines; `na_api.c` 88.0% -> 97.6%,
+  `nw_cmdline.c` 95.1% -> 100.0%).
+
 ## 2.2.1 - 20 Dec 2026
 
 ### Fixed

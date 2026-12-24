@@ -1,0 +1,323 @@
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# git:  7fcfa91
+# threads: 8
+Pair                                  LenA    LenB Mode          Wall_ms    CPU_ms  RSS_MiB      Score
+# Human vs Neanderthal mtDNA: human_mt.fa(fc392cde8e63) vs neanderthal_mt.fa(ba000220b2a1)
+Human vs Neanderthal mtDNA           16569   16565 full             3.90       0.0      3.2      15928
+Human vs Neanderthal mtDNA           16569   16565 wfa              3.57       0.0      3.2      15928
+Human vs Neanderthal mtDNA           16569   16565 linear           3.90       0.0      3.3      15928
+Human vs Neanderthal mtDNA           16569   16565 scoreonly        3.29       0.0      3.2      15928
+Human vs Neanderthal mtDNA           16569   16565 local1          25.10      20.0      4.1      32292
+  IDENTITY: 98.72% (matches=16358, mismatches=206, gap_cols=6)
+# Human vs Chimp mtDNA: human_mt.fa(fc392cde8e63) vs chimp_mt.fa(e52fe9f13500)
+Human vs Chimp mtDNA                 16569   16554 full            49.57     210.0    268.8      10632
+Human vs Chimp mtDNA                 16569   16554 wfa             73.31     230.0    269.0      10632
+Human vs Chimp mtDNA                 16569   16554 linear          19.36      70.0      5.1      10632
+Human vs Chimp mtDNA                 16569   16554 scoreonly       15.95      40.0      4.3      10632
+Human vs Chimp mtDNA                 16569   16554 local1          45.04     170.0     11.7      26450
+  IDENTITY: 85.19% (matches=14605, mismatches=1374, gap_cols=1165)
+# SARS-CoV-2 Wuhan vs Omicron: sars2_wuhan.fa(0891c00cc2d5) vs sars2_omicron.fa(cd25be7f2a97)
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 full             3.75       0.0      3.3      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 wfa              4.04       0.0      3.4      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 linear           3.72       0.0      3.3      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 scoreonly        3.61       0.0      3.4      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 local1          38.25      30.0      5.3      59072
+  IDENTITY: 99.03% (matches=29621, mismatches=54, gap_cols=237)
+# SARS-CoV-2 vs SARS-CoV-1: sars2_wuhan.fa(0891c00cc2d5) vs sars1.fa(af5dd09ebdea)
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 full            74.61     110.0     19.7      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 wfa            120.31     150.0     20.0      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 linear          35.02     140.0      6.9      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 scoreonly       25.55      60.0      5.0      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 local1         130.00     680.0     23.8      36403
+  IDENTITY: 79.54% (matches=23923, mismatches=5655, gap_cols=498)
+# Mpox Ref vs 2022 isolate: mpox_ref.fa(5112b46ee666) vs mpox_2022.fa(d13a83cb380a)
+Mpox Ref vs 2022 isolate            197209  197205 full            17.91       0.0     10.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 wfa             17.60       0.0     10.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 linear          18.07      10.0     10.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 scoreonly       15.17       0.0     10.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 local1         178.44     160.0     18.5     393976
+  IDENTITY: 99.92% (matches=197091, mismatches=67, gap_cols=98)
+# M. genitalium G37 vs M2288: mgen_g37.fa(cc21ace789ae) vs mgen_m2288.fa(6903d0414448)
+M. genitalium G37 vs M2288          580076  579558 full           213.58     220.0     59.8     564775
+M. genitalium G37 vs M2288          580076  579558 wfa            206.32     210.0     59.9     564775
+M. genitalium G37 vs M2288          580076  579558 linear         134.91     270.0     35.7     564775
+M. genitalium G37 vs M2288          580076  579558 scoreonly      101.15     110.0     35.8     564775
+  IDENTITY: 99.09% (matches=575139, mismatches=4101, gap_cols=1154)
+# Human vs Mouse BRCA1 (BLOSUM62): human_brca1.fa(e537b173aa00) vs mouse_brca1.fa(7f5e53a72dfd)
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 full             5.70       0.0      6.7       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 wfa              5.63       0.0      7.0       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 linear           5.86       0.0      2.7       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 scoreonly        3.62       0.0      2.5       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 local1           6.84       0.0      7.5       4844
+  IDENTITY: 55.76% (matches=1046, mismatches=753, gap_cols=77)
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# cpu:  AMD Ryzen 7 5700G with Radeon Graphics
+# governor: powersave
+# smt:  1
+# gcc:  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# python: Python 3.12.3
+# nucleics-align: 7fcfa91
+# nw_sha256: f64ec2f331e9953ad5942778a985395e7e1485c365021bca5a5ce56d12194b01
+# sw_sha256: e654a42b294e5c81b5362a7e185bbbade7426a9ccde368daf357288528f50598
+Cloning into '/tmp/na_bench_7fcfa91/src/seq-align'...
+Submodule 'libs/seq_file' (https://github.com/noporpoise/seq_file.git) registered for path 'libs/seq_file'
+Submodule 'libs/sort_r' (https://github.com/noporpoise/sort_r.git) registered for path 'libs/sort_r'
+Submodule 'libs/string_buffer' (https://github.com/noporpoise/string_buffer.git) registered for path 'libs/string_buffer'
+Cloning into '/tmp/na_bench_7fcfa91/src/seq-align/libs/seq_file'...
+Cloning into '/tmp/na_bench_7fcfa91/src/seq-align/libs/sort_r'...
+Cloning into '/tmp/na_bench_7fcfa91/src/seq-align/libs/string_buffer'...
+Submodule path 'libs/seq_file': checked out '150b2b044f77d1c0bc34a951087b15e7e2897696'
+Submodule path 'libs/sort_r': checked out '1eb3da5945bfb753b56e389379795f1408b152e1'
+Submodule path 'libs/string_buffer': checked out '5a4f5ef9855a55b760a24332d238587f5d337a9e'
+# seq-align: dc41988
+Cloning into '/tmp/na_bench_7fcfa91/src/ksw2'...
+# ksw2: 289609b
+Cloning into '/tmp/na_bench_7fcfa91/src/WFA2-lib'...
+Note: switching to 'cf3eb92dd0aa9bf067d5488a606d8c91173e74eb'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+# WFA2-lib: cf3eb92 (v2.3.5)
+Cloning into '/tmp/na_bench_7fcfa91/src/SSW'...
+# SSW: a66636b
+Cloning into '/tmp/na_bench_7fcfa91/src/edlib'...
+Note: switching to 'ec2310eda1841ab48c14cd3d866778a4f5eb1491'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+# edlib: ec2310e (v1.2.7)
+
+=== FRESH-PROCESS 9-CONFIGURATION ABLATION (20 kb, 5 seeds, lib wall ms + peak RSS MiB) ===
+-- 20 kb 1% --
+# sha256 20000_1_s1.fa = 14bb20dec319d3a477bcaf2bff9a73ed57390dce1017d543848e43f405dc04ff
+# sha256 20000_1_s2.fa = 591acac5d1725ff07ac233876c2583e013bc3c39db491cce3e6786d63960979e
+# sha256 20000_1_s3.fa = 61b9246127c50bdb240cea0d17de71b32d5c9dec0a8ed36d4088501345e3937f
+# sha256 20000_1_s4.fa = f341c2ae46e1ff33e1f707ef749bc98a99c75ccff7407d067ef6b59232d8f157
+# sha256 20000_1_s5.fa = 3e447897b220375ab60fa6b4059f2757d8fe12393c9ce4047a200434dc21119c
+  scalar_3mat_1t        med= 2718.12 ms [2715.75-2722.61]  rss= 4580.3 MiB  seeds=[2722.61,2715.75,2718.90,2718.12,2716.10]
+  striped_32b_1t        med=    2.22 ms [   2.10-   2.32]  rss=    3.1 MiB  seeds=[2.22,2.32,2.21,2.30,2.10]
+  striped_diff8_1t      med=    2.26 ms [   2.15-   2.62]  rss=    3.1 MiB  seeds=[2.15,2.43,2.62,2.24,2.26]
+  banded_nowfa_1t       med=    2.18 ms [   2.16-   2.31]  rss=    3.1 MiB  seeds=[2.26,2.31,2.18,2.17,2.16]
+  banded_wfa_1t         med=    2.31 ms [   2.22-   2.36]  rss=    3.1 MiB  seeds=[2.23,2.35,2.31,2.36,2.22]
+  banded_nt             med=    2.27 ms [   2.15-   2.51]  rss=    3.1 MiB  seeds=[2.15,2.51,2.51,2.27,2.27]
+  linear_1t             med=    2.56 ms [   2.46-   2.74]  rss=    3.1 MiB  seeds=[2.52,2.66,2.56,2.74,2.46]
+  linear_nt             med=    2.42 ms [   2.28-   2.46]  rss=    3.1 MiB  seeds=[2.28,2.46,2.42,2.44,2.31]
+  wfa_1t                med=    2.07 ms [   2.00-   2.22]  rss=    3.1 MiB  seeds=[2.22,2.03,2.00,2.18,2.07]
+-- 20 kb 10% --
+# sha256 20000_10_s1.fa = 2f0a06aa459b7d3638b71b920952021fc5e0421c808e44c771d44ef67da84e81
+# sha256 20000_10_s2.fa = d09fbf7a1d4960b06fa06983d266ba468d50ce40f4358bd2c2e3171ebd2a04d1
+# sha256 20000_10_s3.fa = 32b1c63053da7ad90c78e186a7c43a381e23d8b86c0437fc5cf1b708cd246580
+# sha256 20000_10_s4.fa = 6bea6562e2014834cd400269b6fc5eaeff0a946789d1d9e4b26aa9bebf2f7e79
+# sha256 20000_10_s5.fa = 580923aff155db020962f770a6e48426e99b7dd05a603a995c8608532cafac7a
+  scalar_3mat_1t        med= 2824.42 ms [2817.34-2831.59]  rss= 4580.2 MiB  seeds=[2831.59,2825.47,2824.42,2822.27,2817.34]
+  striped_32b_1t        med=  427.38 ms [ 424.39- 433.71]  rss=  385.7 MiB  seeds=[424.39,425.96,433.71,431.23,427.38]
+  striped_diff8_1t      med=  140.48 ms [ 140.29- 142.17]  rss=  385.5 MiB  seeds=[142.17,140.29,141.02,140.48,140.43]
+  banded_nowfa_1t       med=   79.68 ms [  78.49-  82.66]  rss=   94.1 MiB  seeds=[79.68,78.49,79.80,82.66,78.95]
+  banded_wfa_1t         med=   80.68 ms [  79.75-  82.92]  rss=   94.3 MiB  seeds=[80.68,79.75,82.37,82.92,80.65]
+  banded_nt             med=   40.97 ms [  40.59-  43.60]  rss=   94.5 MiB  seeds=[43.60,40.59,41.90,40.97,40.82]
+  linear_1t             med=   62.35 ms [  61.96-  63.75]  rss=    3.6 MiB  seeds=[63.75,62.18,62.35,63.64,61.96]
+  linear_nt             med=   17.79 ms [  17.25-  18.05]  rss=    5.1 MiB  seeds=[17.79,18.04,18.05,17.25,17.52]
+  wfa_1t                med=  109.83 ms [ 108.27- 112.54]  rss=   94.0 MiB  seeds=[111.12,108.27,109.83,112.54,108.99]
+
+=== GLOBAL AFFINE-GAP COMPARATORS (+1/-2/-4/-1, 5 seeds) ===
+-- Global 20 kb 1 --
+# sha256 20000_1_s1.fa = 14bb20dec319d3a477bcaf2bff9a73ed57390dce1017d543848e43f405dc04ff
+# sha256 20000_1_s2.fa = 591acac5d1725ff07ac233876c2583e013bc3c39db491cce3e6786d63960979e
+# sha256 20000_1_s3.fa = 61b9246127c50bdb240cea0d17de71b32d5c9dec0a8ed36d4088501345e3937f
+# sha256 20000_1_s4.fa = f341c2ae46e1ff33e1f707ef749bc98a99c75ccff7407d067ef6b59232d8f157
+# sha256 20000_1_s5.fa = 3e447897b220375ab60fa6b4059f2757d8fe12393c9ce4047a200434dc21119c
+  orig_1t       wall=10945.70 ms [10945.70-10945.70]  cpu= 10940.0 ms  rss= 4576.6 MiB  seeds=[10945.70]
+  nw_1t         wall=    4.63 ms [   4.34-   4.83]  cpu=     0.0 ms  rss=    3.3 MiB  seeds=[4.83,4.63,4.67,4.34,4.44]
+  nw_8t         wall=    4.41 ms [   4.18-   4.57]  cpu=     0.0 ms  rss=    3.4 MiB  seeds=[4.57,4.41,4.37,4.55,4.18]
+  nw_lin_1t     wall=    4.37 ms [   4.32-   4.67]  cpu=     0.0 ms  rss=    3.2 MiB  seeds=[4.37,4.56,4.37,4.67,4.32]
+  nw_lin_8t     wall=    4.39 ms [   4.30-   4.68]  cpu=     0.0 ms  rss=    3.3 MiB  seeds=[4.68,4.39,4.37,4.48,4.30]
+  nw_wfa_1t     wall=    4.18 ms [   3.99-   4.25]  cpu=     0.0 ms  rss=    3.4 MiB  seeds=[4.18,4.25,4.25,4.15,3.99]
+  nw_score_1t   wall=    3.48 ms [   3.36-   3.64]  cpu=     0.0 ms  rss=    3.2 MiB  seeds=[3.64,3.51,3.36,3.48,3.40]
+  ksw2_1t       wall=  424.91 ms [ 416.46- 430.86]  cpu=   410.0 ms  rss=  523.4 MiB  seeds=[416.46,425.40,420.08,430.86,424.91]
+  wfa2_high     wall=   18.52 ms [  17.58-  19.86]  cpu=    10.0 ms  rss=   29.0 MiB  seeds=[17.58,19.79,18.52,19.86,17.72]
+  biwfa         wall=    6.39 ms [   6.10-   7.06]  cpu=     0.0 ms  rss=    4.0 MiB  seeds=[6.39,7.06,6.10,6.29,6.57]
+-- Global 20 kb 10 --
+# sha256 20000_10_s1.fa = 2f0a06aa459b7d3638b71b920952021fc5e0421c808e44c771d44ef67da84e81
+# sha256 20000_10_s2.fa = d09fbf7a1d4960b06fa06983d266ba468d50ce40f4358bd2c2e3171ebd2a04d1
+# sha256 20000_10_s3.fa = 32b1c63053da7ad90c78e186a7c43a381e23d8b86c0437fc5cf1b708cd246580
+# sha256 20000_10_s4.fa = 6bea6562e2014834cd400269b6fc5eaeff0a946789d1d9e4b26aa9bebf2f7e79
+# sha256 20000_10_s5.fa = 580923aff155db020962f770a6e48426e99b7dd05a603a995c8608532cafac7a
+  orig_1t       wall=11091.48 ms [11091.48-11091.48]  cpu= 11080.0 ms  rss= 4586.0 MiB  seeds=[11091.48]
+  nw_1t         wall=   84.33 ms [  82.97-  86.73]  cpu=    70.0 ms  rss=   94.4 MiB  seeds=[84.33,82.97,84.39,86.73,83.70]
+  nw_8t         wall=   44.21 ms [  43.11-  45.66]  cpu=    90.0 ms  rss=   94.4 MiB  seeds=[43.70,43.11,44.70,45.66,44.21]
+  nw_lin_1t     wall=   64.87 ms [  64.14-  66.92]  cpu=    60.0 ms  rss=    3.7 MiB  seeds=[66.92,64.48,64.87,66.32,64.14]
+  nw_lin_8t     wall=   19.67 ms [  19.43-  20.14]  cpu=    60.0 ms  rss=    5.3 MiB  seeds=[19.46,19.43,20.08,19.67,20.14]
+  nw_wfa_1t     wall=  112.35 ms [ 109.65- 113.31]  cpu=   100.0 ms  rss=   94.5 MiB  seeds=[112.35,112.29,113.01,113.31,109.65]
+  nw_score_1t   wall=   30.59 ms [  29.48-  31.02]  cpu=    20.0 ms  rss=    3.9 MiB  seeds=[30.59,29.78,30.69,31.02,29.48]
+  ksw2_1t       wall=  416.96 ms [ 413.98- 429.23]  cpu=   400.0 ms  rss=  523.4 MiB  seeds=[413.98,414.23,429.23,423.46,416.96]
+  wfa2_high     wall=  876.90 ms [ 862.74- 976.24]  cpu=   860.0 ms  rss= 1491.4 MiB  seeds=[876.90,862.74,906.14,976.24,871.56]
+  biwfa         wall=  155.07 ms [ 151.57- 168.20]  cpu=   140.0 ms  rss=    9.7 MiB  seeds=[155.07,151.57,160.10,168.20,153.55]
+-- Global 20 kb rand --
+# sha256 20000_rand_s1.fa = 31b4f66cf1edccbdb5441a061daa517980741352a24855a1b2232962ecc880ca
+# sha256 20000_rand_s2.fa = 7b1aaa9f7bc39a83755ee8f7423d9a076ff4854194e5e038c9a019d28c9f6ded
+# sha256 20000_rand_s3.fa = 910821e7b87afed735adc246e33fbf4b2bbbbdffad26d1d8b64ec5a4108166c2
+# sha256 20000_rand_s4.fa = 9bc43f5a932c4743a1360940a035c359afae7826fc8f32cfd298eaa4005f9495
+# sha256 20000_rand_s5.fa = db09f0c3688571f3fe4e81c4f86d86c06dae8ed8f95a23f8debc37fe6e3e9417
+  orig_1t       wall=12026.55 ms [12026.55-12026.55]  cpu= 12020.0 ms  rss= 4579.8 MiB  seeds=[12026.55]
+  nw_1t         wall=  101.03 ms [ 100.36- 104.54]  cpu=    90.0 ms  rss=  386.2 MiB  seeds=[102.10,101.03,100.69,100.36,104.54]
+  nw_8t         wall=   68.38 ms [  67.66-  69.83]  cpu=   290.0 ms  rss=  387.2 MiB  seeds=[68.38,67.66,68.60,67.67,69.83]
+  nw_lin_1t     wall=   80.13 ms [  79.10-  84.27]  cpu=    70.0 ms  rss=    4.1 MiB  seeds=[80.13,79.10,81.27,79.13,84.27]
+  nw_lin_8t     wall=   24.61 ms [  22.87-  26.90]  cpu=   100.0 ms  rss=    5.5 MiB  seeds=[24.46,25.82,22.87,24.61,26.90]
+  nw_wfa_1t     wall=  130.28 ms [ 128.89- 137.02]  cpu=   120.0 ms  rss=  386.1 MiB  seeds=[137.02,128.89,129.24,130.28,130.54]
+  nw_score_1t   wall=   37.88 ms [  37.62-  40.62]  cpu=    30.0 ms  rss=    3.8 MiB  seeds=[37.67,37.88,37.62,38.74,40.62]
+  ksw2_1t       wall=  421.23 ms [ 420.52- 422.84]  cpu=   410.0 ms  rss=  523.4 MiB  seeds=[422.84,421.23,420.52,421.10,421.30]
+  wfa2_high     wall= 9527.41 ms [9527.41-9527.41]  cpu=  9520.0 ms  rss=17029.1 MiB  seeds=[9527.41]
+  biwfa         wall= 1635.71 ms [1612.21-1662.45]  cpu=  1620.0 ms  rss=   24.0 MiB  seeds=[1635.71,1625.60,1637.69,1612.21,1662.45]
+-- Global 50 kb 1 --
+# sha256 50000_1_s1.fa = 4cea73d647913694c862778f80de5cf26a035e7c0e79d48a5ae83f480032902c
+# sha256 50000_1_s2.fa = d319bbc0c661f972b14bbd32a0bc29c629278a5497b3e3832156f8bf3d137a46
+# sha256 50000_1_s3.fa = d4b88e5d226c13d4e01215c121f29184ade40ace5d5f1a25c9908f0403c58759
+# sha256 50000_1_s4.fa = ae22e1084666188f5e77c337410b19c982c0098944da00b70641040a10352086
+# sha256 50000_1_s5.fa = 2eae0ebc38612630a7435fbb600308a33843a754968c7c83d8254b454e2d3784
+  nw_1t         wall=    8.00 ms [   7.79-   8.57]  cpu=     0.0 ms  rss=    4.4 MiB  seeds=[7.79,8.57,8.18,8.00,7.97]
+  nw_8t         wall=    7.73 ms [   7.59-   8.24]  cpu=     0.0 ms  rss=    4.3 MiB  seeds=[7.63,8.24,7.59,7.73,7.79]
+  nw_lin_1t     wall=    8.08 ms [   7.72-   9.11]  cpu=     0.0 ms  rss=    4.4 MiB  seeds=[7.89,9.11,8.53,8.08,7.72]
+  nw_lin_8t     wall=    8.25 ms [   7.90-   8.76]  cpu=     0.0 ms  rss=    4.4 MiB  seeds=[7.90,8.76,8.25,8.15,8.27]
+  nw_wfa_1t     wall=    7.24 ms [   6.96-   7.40]  cpu=     0.0 ms  rss=    4.4 MiB  seeds=[7.13,7.24,7.40,6.96,7.27]
+  nw_score_1t   wall=    5.90 ms [   5.44-   6.09]  cpu=     0.0 ms  rss=    4.4 MiB  seeds=[5.90,6.09,5.98,5.57,5.44]
+  ksw2_1t       wall= 2359.06 ms [2357.86-2380.78]  cpu=  2350.0 ms  rss= 2762.2 MiB  seeds=[2359.06,2380.78,2357.86,2358.76,2359.69]
+  wfa2_high     wall=   70.78 ms [  65.86-  79.96]  cpu=    60.0 ms  rss=  121.1 MiB  seeds=[65.86,68.83,79.96,74.68,70.78]
+  biwfa         wall=   18.52 ms [  16.83-  20.28]  cpu=    10.0 ms  rss=    5.5 MiB  seeds=[16.83,18.52,20.28,18.52,17.63]
+-- Global 50 kb 10 --
+# sha256 50000_10_s1.fa = 51c0e802aac1f5907838a18444e3002a11465c5a99b3c2ee45ba1256684e5193
+# sha256 50000_10_s2.fa = 06b91dcf2a75a48c7f03c7230cf95f72433e654537a5829e25369fbecddd9767
+# sha256 50000_10_s3.fa = 34411af992946d0e6833c3bc1fa3639c9dbb8b014d33dce548d5c590700ce61e
+# sha256 50000_10_s4.fa = 4316b402afb666d708af1fc0f55c6b4a814c267ab1eed1b70a73aaa950c2e3b4
+# sha256 50000_10_s5.fa = 5257cd96c47719a0808e01111b36946957a31e31bced71b30e21bb624e694287
+  nw_1t         wall=  195.52 ms [ 192.82- 196.17]  cpu=   180.0 ms  rss=   26.7 MiB  seeds=[196.11,192.82,196.17,194.87,195.52]
+  nw_8t         wall=  130.98 ms [ 124.78- 133.00]  cpu=   230.0 ms  rss=   26.8 MiB  seeds=[133.00,124.78,132.09,130.98,129.17]
+  nw_lin_1t     wall=  281.84 ms [ 279.55- 284.73]  cpu=   270.0 ms  rss=    5.4 MiB  seeds=[281.84,281.84,284.73,279.55,280.90]
+  nw_lin_8t     wall=   57.65 ms [  57.26-  64.34]  cpu=   280.0 ms  rss=    9.3 MiB  seeds=[57.65,58.02,57.45,57.26,64.34]
+  nw_score_1t   wall=  131.01 ms [ 128.27- 134.77]  cpu=   120.0 ms  rss=    5.5 MiB  seeds=[134.35,134.77,131.01,128.27,128.99]
+  ksw2_1t       wall= 2352.95 ms [2343.57-2366.62]  cpu=  2340.0 ms  rss= 2759.7 MiB  seeds=[2352.95,2355.63,2343.57,2366.62,2346.39]
+  wfa2_high     wall= 5072.73 ms [5001.92-5319.93]  cpu=  5060.0 ms  rss= 9225.4 MiB  seeds=[5055.90,5112.80,5319.93,5001.92,5072.73]
+  biwfa         wall=  855.45 ms [ 845.44- 889.98]  cpu=   850.0 ms  rss=   18.5 MiB  seeds=[854.86,855.45,889.98,845.44,859.94]
+-- Global 50 kb rand --
+# sha256 50000_rand_s1.fa = d3f332dbbf060ff6c821a044320a5831fef6a0141f12cacc7b9c0b993c26401a
+# sha256 50000_rand_s2.fa = cc67bfca0a7436d6f15612785e294e73d73f321bfc83dd8bc5e4b6ad68a64488
+# sha256 50000_rand_s3.fa = b50d8b1fdaa7ad3d3f6af2ec08771fd4c338fe3a1528852c038194bf8720c333
+# sha256 50000_rand_s4.fa = c9fd34197cdcf1d3a3868af9ae84e67bc1c259bfc4c9df36af625a655274e390
+# sha256 50000_rand_s5.fa = 0392f966414d7315bbf904917f7b4352aafdf95d624c5f8d431cbda4fc76685a
+  nw_1t         wall=  533.81 ms [ 525.83- 537.53]  cpu=   520.0 ms  rss= 2392.0 MiB  seeds=[536.67,525.83,537.53,533.81,527.73]
+  nw_8t         wall=  343.74 ms [ 339.43- 345.53]  cpu=  1620.0 ms  rss= 2403.3 MiB  seeds=[345.53,343.74,344.30,339.43,340.30]
+  nw_lin_1t     wall=  333.97 ms [ 330.19- 355.08]  cpu=   330.0 ms  rss=    6.5 MiB  seeds=[343.79,330.19,333.97,355.08,330.52]
+  nw_lin_8t     wall=   92.40 ms [  88.66-  99.36]  cpu=   470.0 ms  rss=   10.1 MiB  seeds=[92.40,88.66,94.72,99.36,91.74]
+  nw_score_1t   wall=  169.09 ms [ 160.74- 185.68]  cpu=   160.0 ms  rss=    5.0 MiB  seeds=[185.68,175.91,169.09,160.74,162.21]
+  ksw2_1t       wall= 2349.09 ms [2331.16-2349.73]  cpu=  2340.0 ms  rss= 2761.2 MiB  seeds=[2349.09,2349.73,2331.16,2345.34,2349.47]
+
+=== UNIT-COST EDIT DISTANCE (--scoreonly vs edlib v1.2.7, 1 thread, 5 seeds) ===
+-- Unit-cost 20 kb 1 --
+  nw_score_1t   wall=   3.46 ms [  3.38-  3.62]  rss=  3.2 MiB  seeds=[3.46,3.40,3.62,3.56,3.38]
+  edlib_1t      wall=   3.43 ms [  3.11-  3.67]  rss=  3.9 MiB  seeds=[3.67,3.35,3.43,3.54,3.11]
+-- Unit-cost 20 kb 10 --
+  nw_score_1t   wall=   8.22 ms [  8.05-  8.50]  rss=  3.1 MiB  seeds=[8.21,8.22,8.50,8.05,8.37]
+  edlib_1t      wall=   6.17 ms [  6.04-  6.26]  rss=  4.0 MiB  seeds=[6.26,6.16,6.17,6.21,6.04]
+-- Unit-cost 20 kb rand --
+  nw_score_1t   wall=  27.85 ms [ 27.50- 29.54]  rss=  3.3 MiB  seeds=[27.85,28.12,27.50,27.64,29.54]
+  edlib_1t      wall=  18.02 ms [ 17.78- 18.24]  rss=  4.0 MiB  seeds=[18.16,18.02,17.78,17.92,18.24]
+-- Unit-cost 50 kb 1 --
+  nw_score_1t   wall=   5.03 ms [  5.01-  5.27]  rss=  4.3 MiB  seeds=[5.23,5.03,5.27,5.01,5.01]
+  edlib_1t      wall=   5.76 ms [  5.47-  5.95]  rss=  4.0 MiB  seeds=[5.94,5.56,5.47,5.95,5.76]
+-- Unit-cost 50 kb 10 --
+  nw_score_1t   wall=  23.91 ms [ 23.57- 24.08]  rss=  4.4 MiB  seeds=[24.08,23.91,23.71,24.05,23.57]
+  edlib_1t      wall=  18.30 ms [ 17.92- 18.61]  rss=  3.8 MiB  seeds=[18.61,18.09,17.92,18.42,18.30]
+-- Unit-cost 50 kb rand --
+  nw_score_1t   wall= 140.26 ms [139.19-141.72]  rss=  4.3 MiB  seeds=[140.74,139.19,141.72,140.26,139.97]
+  edlib_1t      wall=  72.54 ms [ 72.22- 72.67]  rss=  4.0 MiB  seeds=[72.54,72.37,72.59,72.67,72.22]
+
+=== LOCAL 20 kb (--maxhits 1 vs SSW, +2/-2/-2/-1, 5 seeds, per-seed scores & SSW flags) ===
+-- Local 20 kb 1 --
+  sw_1t         wall=   41.90 ms [  39.54-  44.01]  cpu=    30.0 ms  rss=    4.5 MiB  scores=[38845, 38804, 38872, 38776, 38940]  seeds=[41.69,43.00,41.90,44.01,39.54]
+  sw_8t         wall=   27.66 ms [  19.85-  30.54]  cpu=    40.0 ms  rss=    4.5 MiB  scores=[38845, 38804, 38872, 38776, 38940]  seeds=[30.54,19.85,29.13,21.70,27.66]
+  ssw           wall= 2176.92 ms [ 192.87-2188.60]  cpu=  2160.0 ms  rss=  884.6 MiB  scores=[32767, 32767, 32767, 32767, 32767]  flags=[1, 1, 0, 1, 0]  seeds=[2188.60,2176.92,197.82,2182.44,192.87]
+-- Local 20 kb 10 --
+  sw_1t         wall=  215.08 ms [ 209.39- 217.01]  cpu=   200.0 ms  rss=   13.2 MiB  scores=[29304, 29521, 29069, 28686, 29293]  seeds=[217.01,215.38,210.79,209.39,215.08]
+  sw_8t         wall=   63.27 ms [  60.06-  64.78]  cpu=   250.0 ms  rss=   14.1 MiB  scores=[29304, 29521, 29069, 28686, 29293]  seeds=[60.06,64.78,64.22,60.67,63.27]
+  ssw           wall=  125.55 ms [ 113.19- 133.14]  cpu=   110.0 ms  rss=    7.8 MiB  scores=[29304, 29521, 29069, 28686, 29293]  flags=[0, 0, 0, 0, 0]  seeds=[127.06,113.19,117.74,133.14,125.55]
+-- Local 20 kb rand --
+  sw_1t         wall=  484.98 ms [ 480.49- 488.65]  cpu=   470.0 ms  rss=   13.4 MiB  scores=[3241, 3332, 3321, 3307, 3300]  seeds=[480.49,487.67,484.98,480.85,488.65]
+  sw_8t         wall=   99.04 ms [  97.68- 117.63]  cpu=   540.0 ms  rss=   14.5 MiB  scores=[3241, 3332, 3321, 3307, 3300]  seeds=[117.63,98.28,99.04,97.68,109.09]
+  ssw           wall=  523.59 ms [ 271.04- 797.85]  cpu=   510.0 ms  rss=   95.6 MiB  scores=[3241, 3332, 3321, 3307, 3300]  flags=[0, 0, 0, 0, 0]  seeds=[523.59,271.04,535.29,797.85,366.76]
+
+=== PROTEIN BENCHMARK (BLOSUM62 -10/-1, median [min-max] of 3 runs) ===
+
+-- Human/Mouse TP53 (393 / 390 aa, id=76.77%) --
+# sha256: h_tp53.fa=45b3ed1eb22b714c5e505d953757b0dc92116acecdd3ae13ebc202027ba5ab35 m_tp53.fa=27769f2780cf12e804dde14f0a927aba7e4b36bb2048950527ec559d957cdf7b
+  seqalign_1t   wall=    5.85 ms [   5.71-   5.93]  rss=   3.5 MiB  score=1540
+  full_1t       wall=    2.34 ms [   2.25-   2.64]  rss=   2.8 MiB  score=1540
+  full_8t       wall=    2.69 ms [   2.63-   2.84]  rss=   2.9 MiB  score=1540
+  lin_1t        wall=    2.18 ms [   2.17-   2.19]  rss=   2.5 MiB  score=1540
+  lin_8t        wall=    2.29 ms [   2.18-   2.35]  rss=   2.4 MiB  score=1540
+  scoreonly     wall=    1.98 ms [   1.95-   2.04]  rss=   2.5 MiB  score=1540
+  local1        wall=    2.25 ms [   2.25-   2.50]  rss=   2.9 MiB  score=1553
+
+-- Human/Yeast POLR2A (1970 / 1733 aa, id=49.09%) --
+# sha256: h_polr2a.fa=689eb9e647a493e3aca1766c0ec247b53f6b4f3256c55b476a864bdf3851902c y_rpo21.fa=2e641523096f061b6788962137db990904244434158bc914b2a7820c84e3f762
+  seqalign_1t   wall=   85.67 ms [  84.83-  86.40]  rss=  40.6 MiB  score=4630
+  full_1t       wall=    5.55 ms [   5.49-   5.75]  rss=   6.9 MiB  score=4630
+  full_8t       wall=    5.92 ms [   5.60-   6.12]  rss=   6.6 MiB  score=4630
+  lin_1t        wall=    5.97 ms [   5.67-   6.01]  rss=   2.6 MiB  score=4630
+  lin_8t        wall=    6.14 ms [   6.09-   6.52]  rss=   2.6 MiB  score=4630
+  scoreonly     wall=    4.00 ms [   3.81-   4.05]  rss=   2.6 MiB  score=4630
+  local1        wall=    7.27 ms [   7.02-   7.86]  rss=   7.2 MiB  score=4799
+
+-- Human/Mouse BRCA1 (1863 / 1812 aa, id=55.76%) --
+# sha256: h_brca1.fa=e537b173aa00bc220b55808090a3cfe0e1091d26473e43c2902b7a8c9f809ce3 m_brca1.fa=7f5e53a72dfdbaf35ae2237b38b80e486556dff2628809e65404fbce8d8b69ba
+  seqalign_1t   wall=   84.81 ms [  83.20-  87.71]  rss=  40.4 MiB  score=4827
+  full_1t       wall=    5.32 ms [   5.28-   5.67]  rss=   6.7 MiB  score=4827
+  full_8t       wall=    5.70 ms [   5.60-   6.03]  rss=   6.7 MiB  score=4827
+  lin_1t        wall=    5.82 ms [   5.58-   5.85]  rss=   2.7 MiB  score=4827
+  lin_8t        wall=    5.89 ms [   5.75-   6.20]  rss=   2.7 MiB  score=4827
+  scoreonly     wall=    3.91 ms [   3.86-   4.04]  rss=   2.6 MiB  score=4827
+  local1        wall=    6.98 ms [   6.86-   7.02]  rss=   7.5 MiB  score=4844
+
+-- Human/Mouse MTOR (2549 / 2549 aa, id=98.94%) --
+# sha256: h_mtor.fa=edac0b5ca3e29b28d227f2942a0decdd3e917a98833527b3bc6a2075cd7d0525 m_mtor.fa=77eed9b0254ca950074b6630380960d1590b073e8dffea2143856d6d82fb052c
+  seqalign_1t   wall=  154.11 ms [ 152.45- 155.43]  rss=  76.0 MiB  score=13042
+  full_1t       wall=    8.01 ms [   7.99-   8.38]  rss=  10.8 MiB  score=13042
+  full_8t       wall=    7.95 ms [   7.95-   8.23]  rss=  10.8 MiB  score=13042
+  lin_1t        wall=    7.97 ms [   7.82-   7.97]  rss=   2.6 MiB  score=13042
+  lin_8t        wall=    5.78 ms [   5.73-   5.92]  rss=   2.6 MiB  score=13042
+  scoreonly     wall=    4.04 ms [   3.98-   4.17]  rss=   2.6 MiB  score=13042
+  local1        wall=   11.38 ms [  11.32-  11.69]  rss=  11.9 MiB  score=13042
+
+-- Human/Mouse ATM (3056 / 3066 aa, id=83.84%) --
+# sha256: h_atm.fa=010251c336c45cefde6fb0af15429b811147a9cc610d9a0dc29efe1962cf4caf m_atm.fa=83d6e384ee2f7628f43dfc9b370ea5c184151fc880d13b7984992273afab1b12
+  seqalign_1t   wall=  225.92 ms [ 225.51- 234.95]  rss= 108.9 MiB  score=13333
+  full_1t       wall=   10.78 ms [  10.35-  11.04]  rss=  12.8 MiB  score=13333
+  full_8t       wall=   10.95 ms [  10.39-  11.39]  rss=  12.9 MiB  score=13333
+  lin_1t        wall=   10.42 ms [  10.28-  10.48]  rss=   2.7 MiB  score=13333
+  lin_8t        wall=    6.87 ms [   6.61-   6.93]  rss=   2.7 MiB  score=13333
+  scoreonly     wall=    4.69 ms [   4.59-   4.82]  rss=   2.7 MiB  score=13333
+  local1        wall=   15.14 ms [  14.91-  15.81]  rss=  14.6 MiB  score=13333

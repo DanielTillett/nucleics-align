@@ -1,0 +1,80 @@
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# cpu:  AMD Ryzen 7 5700G with Radeon Graphics
+# governor: powersave
+# smt:  1
+# gcc:  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# python: Python 3.12.3
+# nucleics-align: 7fcfa91
+# nw_sha256: f64ec2f331e9953ad5942778a985395e7e1485c365021bca5a5ce56d12194b01
+# sw_sha256: e654a42b294e5c81b5362a7e185bbbade7426a9ccde368daf357288528f50598
+# ksw2: 289609b
+# WFA2-lib: cf3eb92
+Cloning into '/tmp/na_bench_7fcfa91/src/parasail'...
+Note: switching to '600fb26151ff19899ee39a214972dcf2b9b11ed7'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+# parasail: 600fb261 (v2.6.2)
+
+=== PARASAIL v2.6.2 (AVX2 16-bit striped, 1t) ON 5 REAL PROTEINS + INDEPENDENT RE-SCORING ===
+  Human/Mouse TP53            striped_1t=   2.30 ms [  2.14-  2.85]  rss=   2.0 MiB  scan_1t=  2.08 ms [ 1.94- 2.09]  rss=  2.0 MiB  score=1540 (parasail/full/linear CIGAR+span verified)
+  Human POLR2A/Yeast Rpo21    striped_1t=  13.72 ms [ 13.34- 13.99]  rss=   8.1 MiB  scan_1t=  6.53 ms [ 6.21- 6.63]  rss=  8.2 MiB  score=4630 (parasail/full/linear CIGAR+span verified)
+  Human/Mouse BRCA1           striped_1t=  13.57 ms [ 12.93- 13.77]  rss=   8.0 MiB  scan_1t=  6.43 ms [ 6.25- 6.71]  rss=  8.0 MiB  score=4827 (parasail/full/linear CIGAR+span verified)
+  Human/Mouse MTOR            striped_1t=  24.09 ms [ 23.76- 24.89]  rss=  14.0 MiB  scan_1t= 10.11 ms [ 9.64-10.49]  rss= 14.1 MiB  score=13042 (parasail/full/linear CIGAR+span verified)
+  Human/Mouse ATM             striped_1t=  34.32 ms [ 33.05- 34.48]  rss=  19.4 MiB  scan_1t= 13.87 ms [13.18-14.23]  rss= 19.5 MiB  score=13333 (parasail/full/linear CIGAR+span verified)
+
+=== INDEPENDENT CROSS-TOOL DNA CIGAR/ALIGNMENT RE-SCORING (20 kb seed 1, +1/-2/-4/-1) ===
+  20 kb 1     ALL 5 TOOLS RE-SCORED & SPAN-VERIFIED: score=18934 (['nw_full', 'nw_linear', 'nw_wfa', 'ksw2', 'biwfa'])
+  20 kb 10    ALL 5 TOOLS RE-SCORED & SPAN-VERIFIED: score=10215 (['nw_full', 'nw_linear', 'nw_wfa', 'ksw2', 'biwfa'])
+  20 kb rand  ALL 5 TOOLS RE-SCORED & SPAN-VERIFIED: score=-13508 (['nw_full', 'nw_linear', 'nw_wfa', 'ksw2', 'biwfa'])
+
+=== SCALING TABLE 3 (5 kb - 1 Mb, 8 default threads, gen_pairs.py seed=11, score-asserted) ===
+# sha256 5000_1_s11.fa = c3b7baf393ea5783faeac42199756716c775466234bf16a69105ef11b4166091
+  5 kb   1    | full=    2.6/    3 | wfa=    2.4/    2 | linear=    2.5/    2 | scoreonly=    2.2/    2 | loc1=   4.9/  3 | score=4743
+# sha256 5000_10_s11.fa = 2fec750360a03c2b872e484a0b1696adf32955b0391fcc96c297c67e3e79170d
+  5 kb   10   | full=   11.0/    9 | wfa=   19.0/    9 | linear=    6.0/    3 | scoreonly=    5.2/    3 | loc1=  22.5/ 31 | score=2554
+# sha256 5000_rand_s11.fa = a6c539bf4da8856ef8266a114d3775109ccc1b7bd4a7a2eb2c48d5b7e569f8be
+  5 kb   rand | full=   14.1/   25 | wfa=   21.9/   26 | linear=    7.9/    3 | scoreonly=    6.7/    3 | loc1=  30.7/ 31 | score=-3415
+# sha256 20000_1_s11.fa = b3f59b72406cfec82225dc74be13e7f398da677143ab88178d56dfb2316e8f4e
+  20 kb  1    | full=    4.2/    3 | wfa=    3.9/    3 | linear=    4.4/    3 | scoreonly=    3.4/    3 | loc1=  29.2/  5 | score=18956
+# sha256 20000_10_s11.fa = 7cd7d29b128b878a8ec6980a56408900e96cf890d52853ee069b62f5379484be
+  20 kb  10   | full=   44.0/   96 | wfa=   73.2/   97 | linear=   19.2/    5 | scoreonly=   14.7/    4 | loc1=  59.7/ 14 | score=10057
+# sha256 20000_rand_s11.fa = 9f0eeaa2e4f24c45289b2afbd41f4d0df746750899a24ea2b8a656d84c793118
+  20 kb  rand | full=   66.9/  387 | wfa=   94.3/  387 | linear=   24.0/    6 | scoreonly=   18.7/    5 | loc1=  97.0/ 15 | score=-13480
+# sha256 50000_1_s11.fa = 96fb0dd041f22c85cc3a4f924cb186dd7882f3040431300f9f5eff81590ca1dc
+  50 kb  1    | full=    7.8/    4 | wfa=    7.1/    4 | linear=    7.9/    4 | scoreonly=    5.5/    4 | loc1=  60.7/  8 | score=47331
+# sha256 50000_10_s11.fa = 823e5bb6222fd0615f5fe6b42a9eb5b396941304462eee5a43750d068b11d01e
+  50 kb  10   | full=  134.6/   27 | wfa=  199.4/   27 | linear=   58.4/   10 | scoreonly=   41.3/    7 | loc1= 323.8/ 47 | score=25664
+# sha256 50000_rand_s11.fa = 7a391a127e8786de0b84b4cd82acc80999d1d5e184d8c9a1185a2887f2e2c7d2
+  50 kb  rand | full=  343.8/ 2403 | wfa=  409.3/ 2404 | linear=   93.1/   10 | scoreonly=   66.8/    8 | loc1= 489.2/ 47 | score=-33409
+# sha256 100000_0.1_s11.fa = b2b35c137e785eee77d903cacdc31a99dfeca5792b5caaf83fa98b1cf0e1e45f
+  100 kb 0.1  | full=    9.3/    7 | wfa=    8.4/    7 | linear=    8.5/    7 | scoreonly=    8.6/    6 | wfa2_biwfa=    4.6/   5 | score=99491
+# sha256 100000_1_s11.fa = 650ed5fb8036b8c45be3e686c2140253d7190339a686d6f08282af816312860f
+  100 kb 1    | full=   14.3/    7 | wfa=   12.5/    7 | linear=   15.4/    7 | scoreonly=    9.6/    6 | wfa2_biwfa=   55.4/   8 | score=94810
+# sha256 100000_5_s11.fa = 0228d54af507e1a3aec8b68724f8252fd23c79fc0dd2dcfe2a996a10a1cb9a5d
+  100 kb 5    | full=  163.9/   70 | wfa=  269.2/   70 | linear=   77.4/    7 | scoreonly=   59.7/    7 | score=74792
+# sha256 300000_0.1_s11.fa = dd9b3d96f269cfffc7cdf3ea3313220378844bc7ecb6bce8829a18c2137ee051
+  300 kb 0.1  | full=   28.3/   19 | wfa=   28.6/   19 | linear=   28.3/   19 | scoreonly=   25.3/   19 | wfa2_biwfa=   12.4/   7 | score=298446
+# sha256 300000_1_s11.fa = e91ebc830c562eea24c7af5554829130a26791a219e0e74ae96b4b233d325d5d
+  300 kb 1    | full=   45.1/   19 | wfa=   43.2/   19 | linear=   49.6/   19 | scoreonly=   31.4/   19 | wfa2_biwfa=  373.8/  16 | score=284753
+# sha256 300000_5_s11.fa = a36d1e9dc8021cb48dd78813af83c7e282ed499c141c15340091107fc5a50446
+  300 kb 5    | full= 1150.0/   91 | wfa= 1531.2/   91 | linear=  728.2/   35 | scoreonly=  417.0/   21 | score=224816
+# sha256 1000000_0.1_s11.fa = b29efea55f6a30f88e870c19a06325773a42651a0b4bd3951b3d8b677410c262
+  1 Mb   0.1  | full=   92.1/   38 | wfa=   88.9/   38 | linear=   86.7/   38 | scoreonly=   75.5/   38 | wfa2_biwfa=   76.7/  16 | score=994784
+# sha256 1000000_1_s11.fa = c9b599ffd2ce5517960563e5a0e3654b533e118d5b7ed3b285ab0df7d969db5b
+  1 Mb   1    | full=  146.0/   37 | wfa=  125.8/   38 | linear=  168.8/   38 | scoreonly=   89.1/   38 | wfa2_biwfa= 3961.6/  45 | score=947810
+# sha256 1000000_5_s11.fa = 57b14bb131664ab5191cdf3d9bc6b516b4228ea17796bfc0d3a16b9098f8b416
+  1 Mb   5    | full=--- | wfa=--- | linear=29828.0/  133 | scoreonly=23559.9/   91 | score=746477

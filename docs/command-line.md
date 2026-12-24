@@ -25,21 +25,21 @@ GATCACAG-TTACA
 score: 5
 ```
 
-### Choosing the right speed/memory mode
+### Choosing a speed and memory mode
 
-By default, `needleman_wunsch` keeps one traceback byte per cell (12x smaller than full score matrices) and automatically bands similar pairs so most cells are never touched. Six flags give you extra control:
+By default, `needleman_wunsch` stores one traceback byte per cell (12x less memory than three full score matrices) and bands similar pairs so most cells are skipped. Six flags provide additional control:
 
 | Flag | When to use it | Trade-off |
 |---|---|---|
-| `--wfa` | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | $O(s)$-space BiWFA with 32-byte AVX2 match extension; default diagonal-update cap `min(2^28, 256 * (len_a + len_b))` (override with `--wfabudget <n>`), falling back to matrices if exceeded |
-| `--wfabudget <n>` | Raise or tune the `--wfa` diagonal-update cap | Lets `--wfa` finish longer 1% pairs (e.g. 300 kb–1 Mb) instead of falling back |
-| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | $O(n)$ memory (46–96 MiB at 1 Mb) instead of gigabytes; uses 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
-| `--linearabove <n>` | Mixed batches of short and long pairs | Matrices below `n` letters, linear space at or above `n` |
-| `--linearfallback` | Safety net on big batches | Switches to linear space only if a pair would run out of memory or overflow matrix dimensions |
-| `--scoreonly` | You only need the optimal score | Fastest for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised/bidirectional WFA on similar affine pairs, and banded/striped SIMD fallback |
+| `--wfa` | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | Uses $O(s)$-space BiWFA with 32-byte AVX2 / 16-byte ARM64 NEON match extension and a default diagonal-update cap of `min(2^28, 256 * (len_a + len_b))` (override with `--wfabudget <n>`); falls back to matrix alignment if the cap is exceeded |
+| `--wfabudget <n>` | Raise or tune the `--wfa` diagonal-update cap | Allows `--wfa` to finish longer 1% pairs (for example, 300 kb–1 Mb) instead of falling back |
+| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | Uses $O(n)$ memory (38–97 MiB at 1 Mb) instead of gigabytes; uses parallel recursive Hirschberg with 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
+| `--linearabove <n>` | Mixed batches of short and long pairs | Uses matrix alignment below `n` letters and linear memory at or above `n` letters |
+| `--linearfallback` | Memory fallback for large batches | Switches to linear memory only if a pair would exceed available memory or matrix dimensions |
+| `--scoreonly` | Optimal score without alignment strings | Fastest mode for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised or bidirectional WFA on similar affine pairs, and banded or striped SIMD fallback |
 
 > [!NOTE]
-> `--linear`, `--linearfallback`, `--linearabove` and `--wfa` always return the same optimal score as the default aligner, but if several alignments tie for the best score they may pick a different one. `--linear`, `--linearfallback`, `--linearabove`, `--wfa` and `--scoreonly` cannot be combined with `--printmatrices`. `--scoreonly` also cannot be combined with `--zam`, `--pretty` or `--colour`. `--linear` refuses `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches` and positive `--gapopen` (whereas `--scoreonly` and `--linearabove` fall back to the matrices for those).
+> `--linear`, `--linearfallback`, `--linearabove`, and `--wfa` always return the same optimal score as the default aligner, but when several alignments tie for the best score they may select a different alignment. Do not combine `--linear`, `--linearfallback`, `--linearabove`, `--wfa`, or `--scoreonly` with `--printmatrices`. Do not combine `--scoreonly` with `--zam`, `--pretty`, or `--colour`. `--linear` exits with an error if you pass `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches`, or a positive `--gapopen`; in contrast, `--scoreonly` and `--linearabove` fall back to matrix alignment for those options.
 
 `--printmatrices` prints the three Gotoh dynamic programming matrices (`match`, `gap_a`, `gap_b`) before the alignment, which is useful when checking a custom scoring rule:
 
@@ -103,10 +103,10 @@ hit 0.1 score: 35
 ```
 
 Key flags for local alignment:
-- `--maxhits 1`: if you only want the best hit, always pass this. It uses certified exact banded Smith-Waterman on similar large pairs and $O(|B|)$-memory rectangle scans otherwise, avoiding full 12-byte score matrices and skipping sub-optimal hit indexing.
-- `--fastlocal`: opt-in best-hit reconstruction for single-hit runs (`--maxhits 1`). Uses banded forward and reverse $O(|B|)$-memory scans (when certified by WFA) to locate a joint optimal start/end pair, then reconstructs the sub-rectangle via BiWFA or linear-space alignment and verifies exact optimal local score and strictly positive local prefixes (automatically falling back to exact Gotoh on any mismatch; cuts peak RAM to ~4 MiB at 20 kb, though it may choose a different tied hit than default Gotoh).
-- `--minscore <s>`: ignore hits scoring below `s`. Outside `--stdin`, the default is `match * MAX(0.2 * shorter_length, 2)` (truncated to an integer and clamped to the `score_t` range). Under `--stdin`, the default is `0`.
-- `--context <n>`: print `n` flanking bases on either side of each hit (marked with `.` on the pretty line):
+- `--maxhits 1`: Pass this flag whenever you need only the single highest-scoring hit. It uses certified exact banded Smith-Waterman on similar large pairs and $O(|B|)$-memory rectangle scans otherwise, avoiding full 12-byte score matrices and skipping sub-optimal hit indexing.
+- `--fastlocal`: Opt-in best-hit reconstruction for single-hit runs (`--maxhits 1`). It uses banded forward and reverse $O(|B|)$-memory scans (when certified by WFA) to locate an optimal start and end coordinate pair, reconstructs the sub-rectangle with BiWFA or linear-space alignment, and verifies both the exact optimal local score and strictly positive local prefixes. On any verification mismatch, it falls back to exact Gotoh alignment. This mode reduces peak RAM to ~4 MiB at 20 kb, but it may select a different tied hit than default Gotoh.
+- `--minscore <s>`: Ignore hits that score below `s`. Outside `--stdin`, the default is `match * MAX(0.2 * shorter_length, 2)` (truncated to an integer and clamped to the `score_t` range). Under `--stdin`, the default is `0`.
+- `--context <n>`: Print `n` flanking bases on each side of every hit (marked with `.` on the `--pretty` line):
 
 ```console
 $ ./bin/smith_waterman --maxhits 1 --context 4 --pretty \
@@ -142,11 +142,11 @@ score: -12
 
 ### Threads
 
-By default the tools use half your CPU threads (`--threads <n>` overrides it). When reading from files, pairs are aligned concurrently across threads and flushed in exact input order, so the output is byte-for-byte identical to `--threads 1`. Any pair larger than 4 million cells automatically gets all threads to itself. If a pair hits an error (such as an undefined character pair or score overflow), all earlier pairs are printed first and the tool exits non-zero.
+By default, the tools use half of the available CPU threads (`--threads <n>` overrides this default). When reading from files, the tools align pairs concurrently across threads and write results in exact input order, so the output is byte-for-byte identical to `--threads 1`. Any pair larger than 4 million cells uses all configured threads for that single alignment. If a pair encounters an error (such as an undefined character pair or score overflow), the tool prints all earlier pairs first and exits with a non-zero status.
 
 ### Interactive mode (`--stdin`)
 
-`--stdin` is different from `--file -`: it reads one plain-sequence pair at a time as you type or pipe it (no gzip, no batching, and `smith_waterman` rejects FASTA/FASTQ headers). After each local hit, `smith_waterman --stdin` prompts for `h` (next hit) or `a` (next alignment) and defaults `--minscore` to `0`. This is how the [Perl modules](../README.md#perl) talk to the binaries; for normal pipelines, use `--file -`.
+`--stdin` differs from `--file -`: it reads one plain-sequence pair at a time as you type or pipe it, with no gzip support and no batching, and `smith_waterman` rejects FASTA and FASTQ headers. After each local hit, `smith_waterman --stdin` prompts for `h` (next hit) or `a` (next alignment) and defaults `--minscore` to `0`. The [Perl modules](../README.md#perl) use `--stdin` to communicate with the binaries; for batch pipelines, use `--file -`.
 
 ## Scoring options
 
@@ -161,35 +161,35 @@ MKTAHIAKQR-ISFVKSHFSRQ
 score: 88
 ```
 
-- `--scoring <name>`: built-in matrices with their standard gap penalties: `PAM30` (`-9/-1`), `PAM70` / `BLOSUM80` / `BLOSUM62` (`-10/-1`), and `DNA_HYBRIDIZATION` (`-10/-10`). `--gapopen` and `--gapextend` override them regardless of order.
-- `--substitution_matrix <file>`: load any matrix file (see [`scoring/`](../scoring) for BLOSUM, PAM, Gonnet, NUC.4.4, etc.).
-- `--substitution_pairs <file>`: load `a b score` lines (`#` starts a comment). Unlisted pairs fall back to `--match`/`--mismatch` if set, otherwise trigger an error.
-- `--wildcard <w> <s>`: let character `w` match anything for score `s` (e.g. `--wildcard N 0`).
-- `--case_sensitive`: treat `A` and `a` as different characters (off by default).
-- `--freestartgap`, `--freeendgap`: make leading/trailing gaps free (global only).
-- `--nogaps`, `--nogapsin1`, `--nogapsin2`, `--nogapsinlongest`, `--nomismatches`: forbid internal gaps (end gaps are still allowed) or mismatches.
+- `--scoring <name>`: Select a built-in matrix with its default gap penalties: `PAM30` (`-9/-1`), `PAM70` / `BLOSUM80` / `BLOSUM62` (`-10/-1`), or `DNA_HYBRIDIZATION` (`-10/-10`). `--gapopen` and `--gapextend` override those gap penalties regardless of flag order.
+- `--substitution_matrix <file>`: Load a matrix file (see [`scoring/`](../scoring) for BLOSUM, PAM, Gonnet, NUC.4.4, and other tables).
+- `--substitution_pairs <file>`: Load `a b score` lines (`#` starts a comment). Unlisted pairs fall back to `--match` and `--mismatch` if you set them; otherwise the tool exits with an error.
+- `--wildcard <w> <s>`: Score character `w` as `s` against every character (for example, `--wildcard N 0`).
+- `--case_sensitive`: Treat uppercase and lowercase letters as distinct characters (off by default).
+- `--freestartgap`, `--freeendgap`: Remove penalties for leading or trailing gaps (global alignment only).
+- `--nogaps`, `--nogapsin1`, `--nogapsin2`, `--nogapsinlongest`, `--nomismatches`: Forbid internal gaps (end gaps remain allowed) or mismatches.
 
-See [Choosing scores](scoring.md) for practical advice on picking matrices and gap penalties.
+Read [Choosing scores](scoring.md) for guidance on selecting matrices and gap penalties.
 
 ## Output options
 
-| Option | What it prints |
+| Option | Effect |
 |---|---|
-| `--printscores` | Score after each global alignment (local hits always print theirs) |
-| `--pretty` | Middle line with `\|` (match), `*` (mismatch), space (gap) |
-| `--colour` | ANSI terminal colour for mismatches and indels |
-| `--printfasta` | FASTA/FASTQ header lines |
-| `--printseq` | Full input sequences before local hits (`smith_waterman`) |
-| `--context <n>` | `n` flanking bases around each local hit (`smith_waterman`) |
-| `--printmatrices` | Full DP score matrices |
-| `--zam` | Legacy seq-align format (`Br1:`/`Br2:`, `_` gaps, mismatch & indel counts; cannot be combined with `--printscores`, `--printfasta`, `--pretty`, `--colour` or `--scoreonly`) |
+| `--printscores` | Print the score after each global alignment (local hits always print their scores) |
+| `--pretty` | Print a middle marker line with `\|` (match), `*` (mismatch), and space (gap) |
+| `--colour` | Highlight mismatches and indels with ANSI terminal colours |
+| `--printfasta` | Print FASTA or FASTQ header lines |
+| `--printseq` | Print the full input sequences before local hits (`smith_waterman`) |
+| `--context <n>` | Print `n` flanking bases around each local hit (`smith_waterman`) |
+| `--printmatrices` | Print the full DP score matrices |
+| `--zam` | Print legacy `seq-align` format (`Br1:`/`Br2:`, `_` gaps, and mismatch/indel counts; do not combine with `--printscores`, `--printfasta`, `--pretty`, `--colour`, or `--scoreonly`) |
 
 ## Common errors
 
-- **Setting only `--match` or only `--mismatch`:** both must be given together, or neither (except `--match` alone is allowed with `--nomismatches`).
-- **Undefined character pair:** when using `--substitution_matrix` or `--substitution_pairs`, any letter not in the table (such as `U` or `J` with `scoring/BLOSUM62.txt`, or `X` with `scoring/NUC.4.4.txt`) stops the run unless you add `--wildcard <char> <score>` or provide fallback `--match`/`--mismatch`. By contrast, the built-in `--scoring` presets quietly score unknown letters with a fallback mismatch penalty (`-4` for `BLOSUM62`, `-17` for `PAM30`) instead of failing.
-- **Conflicting output flags:** `--scoreonly` cannot be combined with `--zam`, `--pretty`, `--colour` or `--printmatrices`; `--zam` cannot be combined with `--printscores`, `--printfasta`, `--pretty` or `--colour`.
-- **`--linear` refusals:** `--linear` exits with an error if combined with `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches`, `--printmatrices`, or a positive `--gapopen`. Use `--linearabove` or `--scoreonly` if you want automatic fallback to the matrices.
+- **Setting only `--match` or only `--mismatch`:** Pass both flags together or neither flag (except `--match` alone is permitted with `--nomismatches`).
+- **Undefined character pair:** When you use `--substitution_matrix` or `--substitution_pairs`, any letter that is absent from the table (such as `U` or `J` with `scoring/BLOSUM62.txt`, or `X` with `scoring/NUC.4.4.txt`) causes the tool to exit with an error unless you add `--wildcard <char> <score>` or fallback `--match` and `--mismatch` scores. In contrast, the built-in `--scoring` presets assign a fallback mismatch penalty to unknown letters (`-4` for `BLOSUM62`, `-17` for `PAM30`) instead of exiting with an error.
+- **Conflicting output flags:** Do not combine `--scoreonly` with `--zam`, `--pretty`, `--colour`, or `--printmatrices`. Do not combine `--zam` with `--printscores`, `--printfasta`, `--pretty`, or `--colour`.
+- **Unsupported `--linear` combinations:** `--linear` exits with an error if combined with `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches`, `--printmatrices`, or a positive `--gapopen`. Use `--linearabove` or `--scoreonly` if you need automatic fallback to matrix alignment.
 
 ## Longest common substrings (`lcs`)
 
