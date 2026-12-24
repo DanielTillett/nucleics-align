@@ -130,7 +130,7 @@ typedef struct {
   score_t *col0; // column 0, 3 x score_height, for strips that reach it
   score_t *top; // 3 x score_width: a strip's top row by column
   score_t *lcol; // 3 x (strip + 1): its left column
-  size_t loaded, loaded_y, loaded_x; // the strip in trace, to row, column
+  size_t loaded, loaded_y, loaded_c0, loaded_x; // the strip in trace, to row, columns
   sub_table_t table; // the pair's scores, built on the first reload
   bool has_table;
 } trace_strips_t;
@@ -345,26 +345,21 @@ static bool band_fill_strip(aligner_t *aligner, const sub_table_t *table,
 }
 
 // Fill strip s of a band again, rows y0 .. y (y in the strip) and its
-// columns up to x, into trace from its kept top row
+// columns up to x, into trace from its kept top row. When have_target is
+// set, narrow the left edge to the first column whose upper bound to (x, y)
+// can reach target_score (minus one for its left boundary).
 static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
-                              size_t s, size_t y, size_t x)
+                              size_t s, size_t y, size_t x,
+                              bool have_target, long long target_score)
 {
   const size_t w = aligner->score_width, h = aligner->score_height;
   const size_t len_i = w - 1, len_j = h - 1;
   const size_t y0 = ts->y0s[s], span = ts->off[s+1] - ts->off[s];
+  const size_t row_span = span / 3;
   const size_t c0 = ts->c0[s];
   if(x <= c0) return false;
-  const size_t c1 = MIN2(c0 + span / 3 - 1, x);
-  const size_t width = c1 - c0;
+  const size_t c1 = MIN2(c0 + row_span - 1, x);
   size_t r, m;
-  // Its top row, by column (the kept columns run to the strip's own c1)
-  for(m = 0; m < 3; m++)
-    memcpy(ts->top + m*w + c0, ts->rows + ts->off[s] + m * (span / 3),
-           (width + 1) * sizeof(score_t));
-  score_t *top[3] = {ts->top, ts->top + w, ts->top + 2*w};
-  for(r = y0; r <= y; r++)
-    aligner->trace_rows[r] = (ptrdiff_t)((r - y0) * width) -
-                             (ptrdiff_t)(c0 + 1);
   // The scores table once, not per strip (building it scans both whole
   // sequences, and a 1 Mb traceback reloads hundreds of strips)
   if(!ts->has_table) {
@@ -372,14 +367,72 @@ static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
                         aligner->seq_b, len_j)) return false;
     ts->has_table = true;
   }
+  size_t c_start = c0;
+  const scoring_t *scoring = aligner->scoring;
+  if(have_target && scoring->gap_open <= 0 && scoring->gap_extend <= 0 &&
+     !scoring->no_start_gap_penalty && !scoring->no_end_gap_penalty) {
+    const long long smax = ts->table.smax;
+    const long long ext = scoring->gap_extend;
+    const score_t min_sc = ts->min;
+    bool col0_needed = false;
+    if(c0 == 0) {
+      const score_t *c0M = ts->col0;
+      const score_t *c0A = c0M + h;
+      const score_t *c0B = c0A + h;
+      for(r = y0; r <= y; r++) {
+        const score_t v = MAX3(c0M[r], c0A[r], c0B[r]);
+        if(v <= min_sc) continue;
+        const size_t rx = x, ry = y - r;
+        const size_t mn = MIN2(rx, ry);
+        const size_t diff = rx > ry ? rx - ry : ry - rx;
+        if((long long)v + smax * (long long)mn + ext * (long long)diff >=
+           target_score) {
+          col0_needed = true;
+          break;
+        }
+      }
+    }
+    if(!col0_needed) {
+      const score_t *rM = ts->rows + ts->off[s];
+      const score_t *rA = rM + row_span;
+      const score_t *rB = rA + row_span;
+      const size_t ry = y - y0 + 1;
+      size_t c_first = c1 + 1;
+      for(size_t c = c0; c <= c1; c++) {
+        const size_t idx = c - c0;
+        const score_t v = MAX3(rM[idx], rA[idx], rB[idx]);
+        if(v <= min_sc) continue;
+        const size_t rx = x - c;
+        const size_t mn = MIN2(rx, ry);
+        const size_t diff = rx > ry ? rx - ry : ry - rx;
+        if((long long)v + smax * (long long)mn + ext * (long long)diff >=
+           target_score) {
+          c_first = c;
+          break;
+        }
+      }
+      if(c_first <= c1 && c_first > c0 + 1)
+        c_start = c_first - 1;
+    }
+  }
+  const size_t width = c1 - c_start;
+  // Its top row, by column (the kept columns run to the strip's own c1)
+  for(m = 0; m < 3; m++)
+    memcpy(ts->top + m*w + c_start,
+           ts->rows + ts->off[s] + m * row_span + (c_start - c0),
+           (width + 1) * sizeof(score_t));
+  score_t *top[3] = {ts->top, ts->top + w, ts->top + 2*w};
+  for(r = y0; r <= y; r++)
+    aligner->trace_rows[r] = (ptrdiff_t)((r - y0) * width) -
+                             (ptrdiff_t)(c_start + 1);
   score_t *lc[3];
   size_t ly0 = 0;
   for(m = 0; m < 3; m++) {
-    if(c0 == 0) lc[m] = ts->col0 + m*h;
+    if(c_start == 0) lc[m] = ts->col0 + m*h;
     else {
       // As the fill set it: the cell above the strip, then min
       score_t *lcm = ts->lcol + m * (ts->strip + 1);
-      lcm[0] = top[m][c0];
+      lcm[0] = top[m][c_start];
       for(r = 1; r <= y - y0 + 1; r++) lcm[r] = ts->min;
       lc[m] = lcm;
       ly0 = y0 - 1;
@@ -390,24 +443,26 @@ static bool trace_strips_fill(aligner_t *aligner, trace_strips_t *ts,
                   ? alignment_band_diff_bits(&ts->table, aligner->scoring,
                                              &dfloor, &dceiling)
                   : 0;
-  bool filled = band_fill_strip(aligner, &ts->table, ts->min, c0, width,
+  bool filled = band_fill_strip(aligner, &ts->table, ts->min, c_start, width,
                                 y0, y, top, lc, ly0, true, NULL,
                                 diff_bits, dfloor, dceiling);
   if(filled) {
     ts->loaded = s;
     ts->loaded_y = y;
+    ts->loaded_c0 = c_start;
     ts->loaded_x = c1;
   }
   else ts->loaded = ts->nstrips; // none
   return filled;
 }
 
-bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
+static bool trace_strips_load(aligner_t *aligner, size_t x, size_t y,
+                              bool have_target, long long target_score)
 {
   trace_strips_t *ts = aligner->trace_strips;
   if(ts == NULL || y == 0) return true;
   if(ts->loaded < ts->nstrips && y >= ts->y0s[ts->loaded] &&
-     y <= ts->loaded_y && x <= ts->loaded_x)
+     y <= ts->loaded_y && x > ts->loaded_c0 && x <= ts->loaded_x)
     return true;
   // The strip holding row y: the last starting at or above it
   size_t lo = 0, hi = ts->nstrips - 1;
@@ -416,8 +471,21 @@ bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
     if(ts->y0s[mid] <= y) lo = mid; else hi = mid - 1;
   }
   const size_t s = lo;
-  if(s == ts->loaded && y <= ts->loaded_y && x <= ts->loaded_x) return true;
-  return trace_strips_fill(aligner, ts, s, y, x);
+  if(s == ts->loaded && y <= ts->loaded_y &&
+     x > ts->loaded_c0 && x <= ts->loaded_x)
+    return true;
+  return trace_strips_fill(aligner, ts, s, y, x, have_target, target_score);
+}
+
+bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
+{
+  return trace_strips_load(aligner, x, y, false, 0);
+}
+
+bool alignment_trace_load_scored(aligner_t *aligner, size_t x, size_t y,
+                                 long long target_score)
+{
+  return trace_strips_load(aligner, x, y, true, target_score);
 }
 
 // The diagonals x - y the strips below row y need, from row y's cells
@@ -969,6 +1037,7 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
         ts->y0s[strips] = cost.len_j + 1;
         ts->loaded = strips - 1;
         ts->loaded_y = cost.len_j;
+        ts->loaded_c0 = ts->c0[strips - 1];
         ts->loaded_x = cost.len_i;
         aligner->trace_strips = ts;
         f.bufs.ts = NULL;
@@ -994,6 +1063,12 @@ void trace_strips_free(void *ts_ptr) { (void)ts_ptr; }
 bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
 {
   (void)aligner; (void)x; (void)y;
+  return false;
+}
+bool alignment_trace_load_scored(aligner_t *aligner, size_t x, size_t y,
+                                 long long target_score)
+{
+  (void)aligner; (void)x; (void)y; (void)target_score;
   return false;
 }
 #endif

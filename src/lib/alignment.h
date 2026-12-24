@@ -461,6 +461,17 @@ bool alignment_sw_trace_rows(const char *a, size_t len_a,
                              score_t max_score,
                              const score_t *row, size_t y0, size_t y1,
                              size_t xmax, uint8_t *trace);
+// As alignment_sw_trace_rows(), but only for columns c0 + 1 .. xmax (width
+// xmax - c0): cell (x, y) at trace[(y - y0) * (xmax - c0) + (x - c0 - 1)],
+// with column c0 set to row[c0] at y0 - 1 and 0 on rows y0 .. y1
+bool alignment_sw_trace_rows_window(const char *a, size_t len_a,
+                                    const char *b, size_t len_b,
+                                    const scoring_t *scoring,
+                                    const sub_table_t *table,
+                                    const alignment_options_t *opts,
+                                    score_t max_score,
+                                    const score_t *row, size_t y0, size_t y1,
+                                    size_t c0, size_t xmax, uint8_t *trace);
 // Certified banded Smith-Waterman scan over diagonals [dlo, dhi] (x - y).
 // Returns exact best score and canonical endpoint (lowest x, then lowest y).
 bool alignment_sw_scan_banded(const char *a, size_t len_a,

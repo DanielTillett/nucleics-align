@@ -144,7 +144,7 @@ static void hb_block_pass_diff8(const hb_block_args_t *blk)
 
   v8_t *pV = blk->buf;
   v8_t *cV = pV + seg, *pOD = cV + seg, *cOD = pOD + seg;
-  v8_t *cH = cOD + seg, *cD = cH + seg, *prof = cD + seg;
+  v8_t *cH = cOD + seg, *prof = cH + seg;
   v8_t *tmp;
   size_t r, k, l, i, c;
 
@@ -211,14 +211,29 @@ static void hb_block_pass_diff8(const hb_block_args_t *blk)
     f0 = MIN2(MAX2(f0, (long long)HB8_NEG), (long long)U);
     v8_t vf = v8shift(vF, (int8_t)f0);
 
-    for(k = 0; k < seg; k++) {
+    // Fused pass: compute cH, cV, and cOD for k = 1..seg-1 in one sweep,
+    // deferring k = 0 until after the carry scan and lazy-F patch loop.
+    const v8_t pv0 = pV[0];
+    const v8_t vd0 = v8max(pOD[0], vg) + vh;
+    const v8_t vm0 = pr[0] - pv0;
+    const v8_t x0 = v8max(vd0, vm0);
+    const v8_t vp0 = vf - pv0;
+    v8_t hleft = v8max(x0, vp0);
+    cH[0] = hleft;
+    vf = v8max(vp0, x0 + vg) + vh;
+
+    for(k = 1; k < seg; k++) {
+      const v8_t pv = pV[k];
       const v8_t vd = v8max(pOD[k], vg) + vh;
-      const v8_t vm = pr[k] - pV[k];
-      const v8_t vfc = v8max(vf - pV[k], vF);
-      const v8_t vc = v8max(v8max(vd, vfc), vm);
-      cD[k] = vd;
-      cH[k] = vc;
-      vf = v8max(vfc, vc + vg) + vh;
+      const v8_t vm = pr[k] - pv;
+      const v8_t x = v8max(vd, vm);
+      const v8_t vp = vf - pv;
+      const v8_t hk = v8max(x, vp);
+      cH[k] = hk;
+      cV[k] = pv + hk - hleft;
+      cOD[k] = v8max(vd - hk, vF);
+      hleft = hk;
+      vf = v8max(vp, x + vg) + vh;
     }
 
     const long long none = LLONG_MIN / 4;
@@ -246,18 +261,23 @@ static void hb_block_pass_diff8(const hb_block_args_t *blk)
 
     k = 0;
     while(v8any(vcarry > cH[k] + vg)) {
-      cH[k] = v8max(cH[k], vcarry);
+      const v8_t hk = v8max(cH[k], vcarry);
+      cH[k] = hk;
+      if(k > 0) {
+        const v8_t vd = v8max(pOD[k], vg) + vh;
+        cV[k] = pV[k] + hk - cH[k - 1];
+        cOD[k] = v8max(vd - hk, vF);
+      }
       if(++k == seg) break;
       vcarry = v8max(v8max(vcarry + vh, vF) - pV[k], vF);
     }
+    if(k > 0 && k < seg) {
+      cV[k] = pV[k] + cH[k] - cH[k - 1];
+    }
 
     const score_t h0 = (score_t)((long long)col0 - (long long)col0_prev);
-    v8_t hleft = v8shift(cH[seg - 1], (int8_t)h0);
-    for(k = 0; k < seg; k++) {
-      cV[k] = pV[k] + cH[k] - hleft;
-      cOD[k] = v8max(cD[k] - cH[k], vF);
-      hleft = cH[k];
-    }
+    cV[0] = pV[0] + cH[0] - v8shift(cH[seg - 1], (int8_t)h0);
+    cOD[0] = v8max(vd0 - cH[0], vF);
 
     hfirst += (score_t)cH[0][0];
     hlast += (score_t)cH[kl][ll];
@@ -706,12 +726,12 @@ void hb_pass_striped(const hb_block_args_t *pass, int threads)
   size_t seg8 = (n - width * (nblocks-1) + HB_VL8 - 1) / HB_VL8;
   size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
   if(seg > SIZE_MAX / sizeof(vscore_t) / (3 + st->table.n) ||
-     seg8 > SIZE_MAX / (size_t)HB_VL8 / (6 + st->table.n)) {
+     seg8 > SIZE_MAX / (size_t)HB_VL8 / (5 + st->table.n)) {
     hb_nomem(st);
     return;
   }
   size_t bufsize = MAX2((3 + st->table.n) * seg * sizeof(vscore_t),
-                        (6 + st->table.n) * seg8 * (size_t)HB_VL8);
+                        (5 + st->table.n) * seg8 * (size_t)HB_VL8);
   if(bufsize > SIZE_MAX - valign) {
     hb_nomem(st);
     return;

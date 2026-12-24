@@ -68,9 +68,13 @@ int sw_follow_strips(sw_aligner_t *sw, alignment_t *result)
   const size_t w = aligner->score_width, k = sw->strip_rows;
   const char *a = aligner->seq_a, *b = aligner->seq_b;
   const size_t end_x = aligner->best_index % w, end_y = aligner->best_index / w;
-  size_t x = end_x, y = end_y, n = 0, s0 = 0, xs = 0;
+  size_t x = end_x, y = end_y, n = 0, s0 = 0, c0 = 0, width = 0;
   enum Matrix m = MATCH;
   score_t score = aligner->best_score;
+  const bool can_window = t->smax > 0 &&
+                          scoring->gap_open <= 0 && scoring->gap_extend <= 0 &&
+                          !scoring->no_start_gap_penalty &&
+                          !scoring->no_end_gap_penalty;
 
   uint8_t *ops = aln_malloc(end_x + end_y + 1); // the matrix of each step
   uint8_t *trace = aln_malloc(k * end_x);
@@ -81,22 +85,54 @@ int sw_follow_strips(sw_aligner_t *sw, alignment_t *result)
   }
 
   while(score > 0) {
-    if(n == 0 || y < s0) {
+    if(n == 0 || y < s0 || x <= c0) {
       // The strip holding row y, from the row kept above it
+      const bool force_full = (n != 0 && y >= s0 && x <= c0);
       const size_t kept = (y - 1) / k;
       s0 = kept * k + 1;
-      xs = x;
-      if(!alignment_sw_trace_rows(a, w - 1, b, aligner->score_height - 1,
-                                  scoring, t, &aligner->opts,
-                                  aligner->best_score,
-                                  sw->ckpt + kept * 3 * w, s0, y, xs, trace)) {
+      const size_t xs = x;
+      const score_t *ckpt_row = sw->ckpt + kept * 3 * w;
+      c0 = 0;
+      if(can_window && !force_full) {
+        const long long smax = t->smax;
+        const long long ext = scoring->gap_extend;
+        const long long target = score;
+        const score_t *rM = ckpt_row;
+        const score_t *rA = rM + w;
+        const score_t *rB = rA + w;
+        const size_t ry = y - s0 + 1;
+        size_t c_first = xs + 1;
+        for(size_t c = 0; c <= xs; c++) {
+          const size_t rx = xs - c;
+          const size_t mn = MIN2(rx, ry);
+          const size_t diff = rx > ry ? rx - ry : ry - rx;
+          // Column 0 of ckpt is never written for kept > 0 (always 0 in SW)
+          const score_t v = c == 0 ? 0 : MAX3(rM[c], rA[c], rB[c]);
+          const long long u_top = (long long)v + smax * (long long)mn +
+                                  ext * (long long)diff;
+          const long long u_zero = rx <= ry
+            ? smax * (long long)rx
+            : smax * (long long)ry + ext * (long long)(rx - ry);
+          if(u_top >= target || u_zero >= target) {
+            c_first = c;
+            break;
+          }
+        }
+        if(c_first <= xs && c_first > 1)
+          c0 = c_first - 1;
+      }
+      width = xs - c0;
+      if(!alignment_sw_trace_rows_window(a, w - 1, b, aligner->score_height - 1,
+                                         scoring, t, &aligner->opts,
+                                         aligner->best_score, ckpt_row, s0, y,
+                                         c0, xs, trace)) {
         free(ops);
         free(trace);
         return -1;
       }
     }
     // As _sw_reverse_move() steps on traceback bytes
-    const int next = (trace[(y - s0) * xs + x - 1] >> (2 * (int)m)) & 3;
+    const int next = (trace[(y - s0) * width + (x - c0 - 1)] >> (2 * (int)m)) & 3;
     ops[n++] = (uint8_t)m;
     sw_trace_step(t, scoring, a, b, next, &m, &x, &y, &score,
                   "_follow_strips");

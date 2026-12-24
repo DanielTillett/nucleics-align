@@ -458,17 +458,36 @@ static int _nw_follow_trace(nw_aligner_t *nw, alignment_t *result)
   }
   result->score = curr_score;
 
+  const bool track_score = nw->trace_strips != NULL;
+  const scoring_t *scoring = nw->scoring;
+  const score_t open = scoring->gap_open + scoring->gap_extend;
+  const score_t ext = scoring->gap_extend;
+  long long rem_score = curr_score;
+
   size_t score_x = w-1, score_y = nw->score_height-1;
   for(; score_x > 0 && score_y > 0; next_char--)
   {
     result->result_a[next_char] = curr_matrix == GAP_A ? '-' : nw->seq_a[score_x-1];
     result->result_b[next_char] = curr_matrix == GAP_B ? '-' : nw->seq_b[score_y-1];
 
-    if(!alignment_trace_load(nw, score_x, score_y)) return -1;
+    if(track_score &&
+       !alignment_trace_load_scored(nw, score_x, score_y, rem_score))
+      return -1;
     int next = alignment_trace_next(nw,
                                     alignment_trace_index(nw, score_x, score_y),
                                     curr_matrix);
     if(next == ALN_TRACE_NONE) return 0;
+    if(track_score) {
+      if(curr_matrix == MATCH) {
+        int sub;
+        bool is_match;
+        scoring_lookup(scoring, nw->seq_a[score_x-1], nw->seq_b[score_y-1],
+                       &sub, &is_match);
+        rem_score -= sub;
+      } else {
+        rem_score -= (next == (int)curr_matrix ? ext : open);
+      }
+    }
     if(curr_matrix != GAP_A) score_x--;
     if(curr_matrix != GAP_B) score_y--;
     curr_matrix = (enum Matrix)next;
