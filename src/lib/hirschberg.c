@@ -362,7 +362,7 @@ static bool hb_diff_parallel(hb_state_t *st,
     const size_t seg8 = (n2 + HB_VL8 - 1) / HB_VL8 + 1;
     const size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
     const size_t bytes32 = (3 + st->table.n) * seg * sizeof(vscore_t);
-    const size_t bytes8 = (6 + st->table.n) * seg8 * (size_t)HB_VL8;
+    const size_t bytes8 = (5 + st->table.n) * seg8 * (size_t)HB_VL8;
     const size_t vbytes = MAX2(bytes32, bytes8);
     task.st.vbuf_bytes = (vbytes + valign - 1) / valign * valign;
   }
@@ -678,14 +678,14 @@ static bool hb_state_init(hb_state_t *st, const char *a, const char *b,
   size_t seg8 = (len_b + HB_VL8 - 1) / HB_VL8 + 1;
   size_t valign = MAX2(sizeof(vscore_t), (size_t)HB_VL8);
   if(seg > SIZE_MAX / sizeof(vscore_t) / (3 + st->table.n) ||
-     seg8 > SIZE_MAX / (size_t)HB_VL8 / (6 + st->table.n)) {
+     seg8 > SIZE_MAX / (size_t)HB_VL8 / (5 + st->table.n)) {
     sub_table_free(&st->table);
     free(st->row_b);
     free(rows);
     return false;
   }
   size_t bytes32 = (3 + st->table.n) * seg * sizeof(vscore_t);
-  size_t bytes8 = (6 + st->table.n) * seg8 * (size_t)HB_VL8;
+  size_t bytes8 = (5 + st->table.n) * seg8 * (size_t)HB_VL8;
   size_t vbytes = MAX2(bytes32, bytes8);
   if(vbytes > SIZE_MAX - valign) {
     sub_table_free(&st->table);
