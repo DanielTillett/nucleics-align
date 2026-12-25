@@ -19,8 +19,8 @@
   <path d="M 112 372 H 150" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
   <path d="M 112 468 H 150" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
   <path d="M 112 276 H 350" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
-  <rect x="193.7" y="257.0" width="76.5" height="12" fill="#FFFFFF"/>
-  <text x="232.0" y="266.0" class="edge" text-anchor="middle">OTHER SCORING</text>
+  <rect x="170.0" y="257.0" width="123.9" height="12" fill="#FFFFFF"/>
+  <text x="232.0" y="266.0" class="edge" text-anchor="middle">NA_METHOD_FULL / DEBUG</text>
   <path d="M 232 104 V 134" fill="none" stroke="#4A607A" stroke-width="1.25" marker-end="url(#arrow)"/>
   <rect x="240.0" y="114.0" width="66.0" height="12" fill="#FFFFFF"/>
   <text x="244.0" y="123.0" class="edge" text-anchor="start">OVER BUDGET</text>
@@ -54,7 +54,7 @@
   <rect x="352" y="136" width="180" height="72" rx="6" fill="#EDF3F9" stroke="#1E3A5F" stroke-width="1.6"/>
   <text x="442.0" y="156" class="name" text-anchor="middle">Striped compact fill</text>
   <text x="442.0" y="170" class="sub" text-anchor="middle">fused peeled-edge 8/16-bit diff</text>
-  <text x="442.0" y="182" class="sub" text-anchor="middle">1 B/cell; 256 MiB window replay</text>
+  <text x="442.0" y="182" class="sub" text-anchor="middle">1 B/cell; checkpoint trigger &lt;=256 MiB</text>
   <rect x="352" y="240" width="180" height="72" rx="6" fill="#FFFFFF"/>
   <rect x="352" y="240" width="180" height="72" rx="6" fill="#F5F7FA" stroke="#2A2F36" stroke-width="1.0"/>
   <text x="442.0" y="260" class="name" text-anchor="middle">Scalar three-matrix fill</text>

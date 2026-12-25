@@ -1,41 +1,43 @@
-# Nucleics Align v2.3.0 Waypoint-protocol benchmark (0,-4,-6,-2, reps=3, WFA2 BiWFA wf_heuristic_none)
-Bucket    Case               |  BiWFA_ex |    def_1T |    wfa_1T |    lin_1T |    def_8T |    lin_8T |    Score
-OrigHiFi  hifi_15k_0.2%      |    0.12ms |    0.46ms |    0.39ms |    0.41ms |    0.35ms |    0.38ms |     -172
-OrigHiFi  hifi_18k_0.5%      |    0.39ms |    0.75ms |    0.56ms |    1.29ms |    0.71ms |    1.35ms |     -556
-OrigHiFi  hifi_20k_1.0%      |    0.96ms |    1.00ms |    0.86ms |    1.34ms |    1.02ms |    1.41ms |    -1068
-OrigHiFi  hifi_22k_1.2%      |    1.54ms |    1.40ms |    1.25ms |    1.91ms |    1.40ms |    1.72ms |    -1344
-OrigHiFi  hifi_25k_1.5%      |    3.51ms |    2.11ms |    1.72ms |    2.79ms |    1.94ms |    2.80ms |    -2204
-ExtRevio  revio_16k_0.8%     |    0.46ms |    0.74ms |    0.68ms |    0.89ms |    0.74ms |    0.95ms |     -652
-ExtRevio  revio_20k_1.0%     |    1.31ms |    1.20ms |    1.03ms |    1.49ms |    1.16ms |    1.49ms |    -1240
-ExtRevio  revio_24k_1.5%     |    3.04ms |    1.81ms |    1.51ms |    2.54ms |    1.79ms |    2.81ms |    -2080
-ExtRevio  revio_28k_1.8%     |    4.79ms |    2.39ms |    1.99ms |    3.75ms |    2.47ms |    3.31ms |    -2582
-ExtRevio  revio_30k_2.0%     |    7.19ms |    3.04ms |    2.36ms |    4.38ms |    3.03ms |    4.77ms |    -3410
-ExtRevio  revio_32k_1.0%     |    2.42ms |    1.87ms |    1.74ms |    2.41ms |    1.90ms |    2.35ms |    -1844
-CompHiFi  comp_50k_0.8%      |    4.48ms |    3.04ms |    2.57ms |    3.77ms |    2.76ms |    3.46ms |    -2496
-CompHiFi  comp_100k_1.0%     |   18.43ms |    6.50ms |    5.39ms |   10.43ms |    7.99ms |   10.43ms |    -5544
-CompHiFi  comp_250k_0.8%     |  118.55ms |   41.25ms |   23.82ms |   34.55ms |   19.39ms |   31.36ms |   -11682
-CompHiFi  comp_500k_0.5%     |  217.57ms |   40.41ms |   52.98ms |   71.49ms |   63.98ms |   70.06ms |   -13640
-SynthLng  synth_30k_3%       |   13.88ms |    4.10ms |    2.61ms |    7.45ms |    4.30ms |    7.52ms |    -5024
-SynthLng  synth_50k_4%       |  110.91ms |   16.84ms |    5.29ms |   55.19ms |   11.20ms |   20.96ms |   -10580
-SynthLng  synth_80k_3%       |  189.52ms |   22.02ms |    7.72ms |   34.91ms |   16.00ms |   45.62ms |   -12904
-SynthLng  synth_100k_5%      |  804.17ms |  150.00ms |   30.19ms |  184.54ms |  147.62ms |  132.94ms |   -26894
-ONTlong   ont_20k_6%         |   19.97ms |   12.63ms |    2.86ms |   16.97ms |   14.67ms |   18.34ms |    -6012
-ONTlong   ont_25k_7%         |  101.32ms |   96.68ms |   22.07ms |  111.01ms |  104.74ms |   31.27ms |    -9156
-ONTlong   ont_30k_8%         |  196.56ms |  295.29ms |  384.62ms |  309.31ms |   98.41ms |   33.56ms |   -12610
-ONTlong   ont_35k_8%+SV      |  292.87ms |  327.56ms |  472.62ms |  450.19ms |  234.78ms |   88.03ms |   -15896
-ONTlong   ont_40k_9%         |  389.88ms |  352.68ms |  429.19ms |  497.45ms |  193.08ms |   78.71ms |   -19128
-ONTlong   ont_50k_10%        |  778.76ms |  521.25ms |  657.16ms |  834.01ms |  249.81ms |  127.49ms |   -26912
-ONTlong   ont_50k_10%+SV     |  909.02ms |  617.14ms |  758.09ms |  897.63ms |  313.85ms |  142.56ms |   -27006
-ONTlong   ont_60k_8%         |  956.46ms |  664.10ms |  980.70ms | 1175.47ms |  414.90ms |  183.90ms |   -25422
-ONTlong   ont_80k_9%         | 1353.45ms | 1001.00ms | 1303.72ms | 1701.94ms |  449.44ms |  207.28ms |   -37176
-ONTlong   ont_100k_10%       | 3120.46ms | 1824.05ms | 2052.55ms | 2979.46ms |  696.85ms |  374.89ms |   -51974
-ONTlong   ont_100k_10%+SV    | 3017.59ms | 1601.49ms | 1769.09ms | 2661.07ms |  698.35ms |  350.62ms |   -52822
-Tandem    tandem_60k_p7_2%   |   28.33ms |  247.43ms |   58.45ms |  344.78ms |  147.09ms |  109.31ms |    -6424
-Tandem    tandem_60k_p7_8%   |  443.87ms |  361.75ms |  486.22ms |  588.09ms |  196.99ms |  111.30ms |   -24650
-Tandem    tandem_100k_p7_2%  |   91.79ms |  339.10ms |  147.38ms |  628.98ms |  246.56ms |  143.15ms |   -10740
-Tandem    tandem_100k_p7_5%  |  568.70ms |  684.63ms |  919.69ms | 1168.37ms |  357.06ms |  181.72ms |   -26948
+# Nucleics Align v2.3.0 Waypoint-inspired benchmark (0,-4,-6,-2, reps=5, WFA2 BiWFA wf_heuristic_none)
+# Host: Darwin MacBook-Pro.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:59:30 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T6050 arm64
+# Compiler: Apple clang version 21.0.0 (clang-2100.5.3.3) | Commit: 3b7a2f5 | Load: 10:01  up 5 days,  2:24, 1 user, load averages: 6.45 7.73 6.04
+Bucket    Case               |  BiWFA_ex |    def_1T |    wfa_1T |    lin_1T |    def_8T |    lin_8T |    Score |  BiWFA[min-max]    def[min-max]
+OrigHiFi  hifi_15k_0.2%      |    0.03ms |    0.19ms |    0.18ms |    0.22ms |    0.19ms |    0.22ms |     -172 | [  0.03-  0.09] [  0.18-  0.32]
+OrigHiFi  hifi_18k_0.5%      |    0.23ms |    0.46ms |    0.34ms |    0.83ms |    0.45ms |    0.81ms |     -556 | [  0.18-  0.35] [  0.43-  0.64]
+OrigHiFi  hifi_20k_1.0%      |    0.51ms |    0.55ms |    0.49ms |    0.85ms |    0.56ms |    0.83ms |    -1068 | [  0.50-  0.57] [  0.52-  0.69]
+OrigHiFi  hifi_22k_1.2%      |    0.78ms |    0.77ms |    0.70ms |    1.12ms |    0.80ms |    1.07ms |    -1344 | [  0.71-  0.86] [  0.73-  0.91]
+OrigHiFi  hifi_25k_1.5%      |    1.72ms |    1.13ms |    0.96ms |    1.70ms |    0.98ms |    1.62ms |    -2204 | [  1.69-  1.86] [  1.00-  1.25]
+ExtRevio  revio_16k_0.8%     |    0.21ms |    0.39ms |    0.40ms |    0.55ms |    0.40ms |    0.52ms |     -652 | [  0.20-  0.27] [  0.38-  0.52]
+ExtRevio  revio_20k_1.0%     |    0.66ms |    0.66ms |    0.61ms |    0.98ms |    0.64ms |    0.93ms |    -1240 | [  0.60-  0.72] [  0.62-  0.73]
+ExtRevio  revio_24k_1.5%     |    1.59ms |    1.15ms |    0.91ms |    1.72ms |    1.09ms |    1.75ms |    -2080 | [  1.53-  1.64] [  0.98-  1.16]
+ExtRevio  revio_28k_1.8%     |    2.30ms |    1.29ms |    1.03ms |    2.04ms |    1.21ms |    1.98ms |    -2582 | [  2.16-  2.41] [  1.22-  1.41]
+ExtRevio  revio_30k_2.0%     |    3.73ms |    1.71ms |    1.35ms |    2.81ms |    1.63ms |    2.73ms |    -3410 | [  3.59-  3.83] [  1.61-  1.79]
+ExtRevio  revio_32k_1.0%     |    1.26ms |    1.00ms |    0.96ms |    1.44ms |    0.94ms |    1.25ms |    -1844 | [  1.17-  1.34] [  0.93-  1.17]
+CompHiFi  comp_50k_0.8%      |    2.19ms |    1.63ms |    1.51ms |    2.27ms |    1.56ms |    2.14ms |    -2496 | [  2.14-  2.38] [  1.53-  1.80]
+CompHiFi  comp_100k_1.0%     |    9.75ms |    3.68ms |    3.20ms |    5.56ms |    3.82ms |    5.56ms |    -5544 | [  9.59- 10.12] [  3.56-  3.83]
+CompHiFi  comp_250k_0.8%     |   41.33ms |    9.38ms |    8.80ms |   12.92ms |    9.24ms |   12.77ms |   -11682 | [ 40.94- 42.00] [  9.24- 10.06]
+CompHiFi  comp_500k_0.5%     |   61.42ms |   15.99ms |   15.37ms |   18.57ms |   15.47ms |   19.00ms |   -13640 | [ 60.79- 61.83] [ 15.32- 17.02]
+SynthLng  synth_30k_3%       |    7.42ms |    2.33ms |    1.49ms |    4.25ms |    2.22ms |    4.19ms |    -5024 | [  7.33-  7.47] [  2.15-  2.58]
+SynthLng  synth_50k_4%       |   31.51ms |    6.04ms |    2.75ms |   11.68ms |    5.97ms |   11.83ms |   -10580 | [ 30.56- 31.66] [  5.99-  6.23]
+SynthLng  synth_80k_3%       |   47.00ms |    7.35ms |    3.96ms |   13.79ms |    7.46ms |   13.80ms |   -12904 | [ 45.96- 47.53] [  7.13-  7.93]
+SynthLng  synth_100k_5%      |  197.78ms |   33.97ms |    7.84ms |   50.02ms |   34.27ms |   46.41ms |   -26894 | [197.03-199.77] [ 33.71- 34.31]
+ONTlong   ont_20k_6%         |   10.38ms |    6.73ms |    1.69ms |    9.81ms |    6.70ms |    9.41ms |    -6012 | [ 10.35- 10.55] [  6.65-  7.06]
+ONTlong   ont_25k_7%         |   23.85ms |   25.01ms |   10.67ms |   29.95ms |   24.36ms |   12.21ms |    -9156 | [ 23.29- 25.13] [ 24.72- 26.57]
+ONTlong   ont_30k_8%         |   44.88ms |   82.71ms |  102.18ms |   78.47ms |   34.53ms |   18.02ms |   -12610 | [ 44.25- 45.18] [ 81.76- 89.60]
+ONTlong   ont_35k_8%+SV      |   74.87ms |   79.13ms |  101.88ms |  107.83ms |   55.35ms |   23.48ms |   -15896 | [ 73.83- 75.83] [ 77.29- 80.51]
+ONTlong   ont_40k_9%         |  101.07ms |   86.35ms |  112.18ms |  136.41ms |   53.26ms |   26.03ms |   -19128 | [100.40-101.95] [ 85.38- 87.73]
+ONTlong   ont_50k_10%        |  195.83ms |  133.20ms |  165.28ms |  213.01ms |   73.61ms |   39.06ms |   -26912 | [193.54-196.85] [131.47-141.16]
+ONTlong   ont_50k_10%+SV     |  206.16ms |  149.68ms |  185.09ms |  216.35ms |   89.71ms |   40.83ms |   -27006 | [205.22-206.98] [149.38-152.86]
+ONTlong   ont_60k_8%         |  176.16ms |  161.19ms |  204.63ms |  252.57ms |   93.44ms |   47.85ms |   -25422 | [174.70-182.49] [159.80-179.58]
+ONTlong   ont_80k_9%         |  374.96ms |  276.57ms |  327.43ms |  440.06ms |  136.42ms |   76.49ms |   -37176 | [372.68-377.14] [274.93-278.45]
+ONTlong   ont_100k_10%       |  740.06ms |  448.62ms |  507.10ms |  730.61ms |  194.61ms |  121.00ms |   -51974 | [736.44-810.81] [441.95-475.24]
+ONTlong   ont_100k_10%+SV    |  777.90ms |  475.80ms |  534.97ms |  747.49ms |  229.36ms |  128.96ms |   -52822 | [773.61-828.13] [468.26-506.61]
+Tandem    tandem_60k_p7_2%   |   13.66ms |   84.70ms |   18.45ms |  122.70ms |   57.37ms |   35.03ms |    -6424 | [ 13.40- 14.37] [ 82.23- 91.13]
+Tandem    tandem_60k_p7_8%   |  175.55ms |  136.04ms |  174.84ms |  237.83ms |   81.92ms |   45.23ms |   -24650 | [174.38-182.00] [134.98-137.32]
+Tandem    tandem_100k_p7_2%  |   36.64ms |  137.33ms |   47.65ms |  254.17ms |  100.41ms |   55.03ms |   -10740 | [ 36.36- 38.50] [137.07-147.30]
+Tandem    tandem_100k_p7_5%  |  212.45ms |  242.83ms |  308.07ms |  428.15ms |  137.70ms |   79.28ms |   -26948 | [210.53-213.25] [242.22-245.65]
 # POOLED 30-pair long-read 1T median vs EXACT BiWFA (wf_heuristic_none):
-#   default 1T: 1.48x (24/30 wins)
-#   --wfa   1T: 1.61x (23/30 wins)
-#   --linear1T: 1.03x (17/30 wins)
-#   oracle best(def,wfa,lin) 1T: 1.73x
+#   default 1T: 1.38x (22/30 wins)
+#   --wfa   1T: 1.45x (23/30 wins)
+#   --linear1T: 0.94x (13/30 wins)
+#   oracle best(def,wfa,lin) 1T: 1.55x

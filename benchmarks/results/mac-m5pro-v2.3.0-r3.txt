@@ -1,30 +1,33 @@
-=== Nucleics Align v2.3.0 Round-3 Benchmarks on Apple M5 Pro (Arm64 NEON) ===
+=== Human/Chimp mtDNA Rotation & Strict-Cut Ablation (v2.3.0) ===
 Host: Darwin MacBook-Pro.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:59:30 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T6050 arm64
+Load: 10:04  up 5 days,  2:26, 1 user, load averages: 2.99 6.04 5.65
+Circular origin shift: 15972 bp (= -582 bp, 15-mer votes=632)
+SHA256 NC_012920.1=f156ff3f65bbcc80 NC_001643.1=279209d8e2d60141
 
-=== PART A: Human/Chimp mtDNA as-deposited vs origin-rotated (shift=15972 bp = -582 bp, votes=632) ===
+=== PART A: Cuts-off vs Cuts-on Banding Ablation (ablation_cuts banded 1T, median of 5) ===
+  as_deposited_cuts0  : score= 10632  median=130.39 ms [127.45-135.19]  rss=269.05 MiB
+  as_deposited_cuts1  : score= 10632  median=129.07 ms [127.39-132.80]  rss=269.17 MiB
+  rotated_cuts0       : score= 12051  median= 28.09 ms [27.80-28.27]  rss= 44.19 MiB
+  rotated_cuts1       : score= 12051  median= 22.49 ms [22.36-23.06]  rss= 33.89 MiB
+
+=== PART B: End-to-End 1T & 8T CLI vs Exact WFA2 BiWFA ===
   [as_deposited] score=10632, identity=85.19%
-    default_1T  : median= 137.54 ms  rss=269.17 MiB
-    wfa_1T      : median= 145.74 ms  rss=273.34 MiB
-    linear_1T   : median=  60.82 ms  rss=  5.52 MiB
-    linear_8T   : median=  17.26 ms  rss=  6.84 MiB
-    BiWFA_1T    : median=  48.41 ms  rss=  8.16 MiB
+    default_1T  : median= 137.93 ms  rss=269.17 MiB
+    wfa_1T      : median= 147.11 ms  rss=273.28 MiB
+    linear_1T   : median=  61.71 ms  rss=  5.55 MiB
+    linear_8T   : median=  16.39 ms  rss=  6.83 MiB
+    BiWFA_1T    : median=  47.65 ms  rss=  8.16 MiB
   [origin_rotated] score=12051, identity=90.93%
-    default_1T  : median=  28.05 ms  rss= 34.17 MiB
-    wfa_1T      : median=  35.44 ms  rss= 38.27 MiB
-    linear_1T   : median=  28.32 ms  rss=  5.11 MiB
-    linear_8T   : median=  13.29 ms  rss=  6.34 MiB
-    BiWFA_1T    : median=  29.40 ms  rss=  6.19 MiB
+    default_1T  : median=  27.96 ms  rss= 34.14 MiB
+    wfa_1T      : median=  34.81 ms  rss= 38.25 MiB
+    linear_1T   : median=  27.83 ms  rss=  5.05 MiB
+    linear_8T   : median=  13.37 ms  rss=  6.25 MiB
+    BiWFA_1T    : median=  29.29 ms  rss=  6.20 MiB
 
-=== PART B: Strict vs non-strict cut certification ablation (architecture-independent counts) ===
-  20k_1%    : strict=0 ok=1 interior_cuts=411 max_seg=380 find_ms=0.298
-strict=1 ok=1 interior_cuts=402 max_seg=380 find_ms=0.197
-  50k_1%    : strict=0 ok=1 interior_cuts=990 max_seg=580 find_ms=0.760
-strict=1 ok=1 interior_cuts=966 max_seg=580 find_ms=0.576
-  1M_1%     : strict=0 ok=1 interior_cuts=17836 max_seg=702 find_ms=20.542
-strict=1 ok=1 interior_cuts=17517 max_seg=702 find_ms=16.840
-  Mgen_580k : strict=0 ok=1 interior_cuts=1919 max_seg=31764 find_ms=11.570
-strict=1 ok=1 interior_cuts=1827 max_seg=31764 find_ms=9.650
-  HC_mt_dep : strict=0 ok=0 interior_cuts=0 max_seg=0 find_ms=0.343
-strict=1 ok=0 interior_cuts=0 max_seg=0 find_ms=0.248
-  HC_mt_rot : strict=0 ok=1 interior_cuts=32 max_seg=13925 find_ms=0.335
-strict=1 ok=1 interior_cuts=25 max_seg=13925 find_ms=0.260
+=== PART C: Strict vs Non-Strict Cut Certification (architecture-independent) ===
+  20k_1%    : strict=0 ok=1 interior_cuts=411 max_seg=380 find_ms=0.276 | strict=1 ok=1 interior_cuts=402 max_seg=380 find_ms=0.178
+  50k_1%    : strict=0 ok=1 interior_cuts=990 max_seg=580 find_ms=0.675 | strict=1 ok=1 interior_cuts=966 max_seg=580 find_ms=0.532
+  1M_1%     : strict=0 ok=1 interior_cuts=17836 max_seg=702 find_ms=19.210 | strict=1 ok=1 interior_cuts=17517 max_seg=702 find_ms=16.417
+  Mgen_580k : strict=0 ok=1 interior_cuts=1919 max_seg=31764 find_ms=10.817 | strict=1 ok=1 interior_cuts=1827 max_seg=31764 find_ms=8.786
+  HC_mt_dep : strict=0 ok=0 interior_cuts=0 max_seg=0 find_ms=0.336 | strict=1 ok=0 interior_cuts=0 max_seg=0 find_ms=0.246
+  HC_mt_rot : strict=0 ok=1 interior_cuts=32 max_seg=13925 find_ms=0.342 | strict=1 ok=1 interior_cuts=25 max_seg=13925 find_ms=0.255

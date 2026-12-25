@@ -2,21 +2,20 @@
 # Copyright (c) 2026, Daniel Tillett
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# Reproducible comparator benchmarks addressing Council Round-2 items:
-#   1. Table 2 (real biological DNA genomes): 1T comparators (WFA2 exact BiWFA
-#      with wf_heuristic_none, unbanded ksw2) + N/ambiguous base counts +
-#      exact mode-to-mode path/identity differences on all 6 genomes & 5 proteins.
-#   2. Table 4 / Abstract (1 Mb 1% DNA): matched 3-repetition interleaved 1T
+# Reproducible comparator benchmarks for Table 2 and Table 3 (1 Mb 1%):
+#   1. Table 2 (real biological DNA genomes): 1T exact WFA2 BiWFA
+#      (wf_heuristic_none) comparator + N/ambiguous base counts +
+#      exact mode-to-mode path/identity differences on all 6 genomes.
+#   2. Table 3 / Abstract (1 Mb 1% DNA): matched 3-repetition interleaved 1T
 #      benchmark across 3 seeds (11, 12, 13) for exact WFA2 BiWFA, default,
-#      --wfa, and --linear.
+#      --wfa, and --linear (with wall time and peak RSS logging).
 #
-# Usage: bash benchmarks/real_and_1mb_comparators.sh <wfa2_dir> <ksw2_dir> <real_data_dir>
+# Usage: bash benchmarks/real_and_1mb_comparators.sh <wfa2_dir> <real_data_dir>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WFA2="$1"
-KSW2="$2"
-RDIR="$3"
+RDIR="$2"
 NW="$ROOT/bin/needleman_wunsch"
 TD="$(mktemp -d)"
 trap 'rm -rf "$TD"' EXIT
@@ -64,7 +63,9 @@ int main(int argc, char **argv) {
   attr.heuristic.strategy = wf_heuristic_none; /* EXACT BiWFA */
   attr.alignment_scope = compute_alignment;
   wavefront_aligner_t *wf = wavefront_aligner_new(&attr);
-  wavefront_align(wf, a, la, b, lb);
+  if (!wf) { fprintf(stderr, "WFA2 alloc failed\n"); return 1; }
+  int status = wavefront_align(wf, a, la, b, lb);
+  if (status != 0 || !wf->cigar) { fprintf(stderr, "WFA2 align failed status=%d\n", status); return 1; }
   int score = (la + lb + wf->cigar->score) / 2; /* cigar->score is negative penalty */
   printf("score: %d\n", score);
   wavefront_aligner_delete(wf);
@@ -164,6 +165,7 @@ for seed in (11, 12, 13):
             scores.add(sc)
     assert len(scores) == 1, f"1 Mb score mismatch seed {seed}: {scores}"
     mw, md, ml, mb = [statistics.median(times[k]) for k in ("wfa", "def", "lin", "biwfa")]
-    print(f"seed={seed} (score={next(iter(scores))}): wfa={mw:.1f}ms ({mb/mw:.1f}x)  def={md:.1f}ms ({mb/md:.1f}x)  lin={ml:.1f}ms ({mb/ml:.1f}x)  BiWFA_exact={mb:.1f}ms [min={min(times['biwfa']):.1f}, max={max(times['biwfa']):.1f}]")
+    rw, rd, rl, rb = [statistics.median(rss[k]) for k in ("wfa", "def", "lin", "biwfa")]
+    print(f"seed={seed} (score={next(iter(scores))}): wfa={mw:.1f}ms/{rw:.1f}MiB ({mb/mw:.1f}x)  def={md:.1f}ms/{rd:.1f}MiB ({mb/md:.1f}x)  lin={ml:.1f}ms/{rl:.1f}MiB ({mb/ml:.1f}x)  BiWFA_exact={mb:.1f}ms/{rb:.1f}MiB [min={min(times['biwfa']):.1f}, max={max(times['biwfa']):.1f}]")
     sys.stdout.flush()
 PY

@@ -115,9 +115,14 @@ static double run_biwfa(const char *a, size_t la, const char *b, size_t lb, int 
   attr.heuristic.strategy = wf_heuristic_none; /* EXACT BiWFA: no adaptive pruning */
   attr.alignment_scope = compute_alignment;
   wavefront_aligner_t *wf = wavefront_aligner_new(&attr);
+  if (!wf) { fprintf(stderr, "WFA2 alloc failed\n"); exit(1); }
   double t0 = now_ms();
-  wavefront_align(wf, a, (int)la, b, (int)lb);
+  int status = wavefront_align(wf, a, (int)la, b, (int)lb);
   double t1 = now_ms();
+  if (status != 0 || !wf->cigar) {
+    fprintf(stderr, "WFA2 align failed status=%d\n", status);
+    exit(1);
+  }
   *out_score = wf->cigar->score;
   wavefront_aligner_delete(wf);
   return t1 - t0;
@@ -154,20 +159,35 @@ int main(int argc, char **argv) {
   double t_bi[32], t_def1[32], t_wfa1[32], t_lin1[32], t_def8[32], t_lin8[32];
   if (reps > 32) reps = 32;
   int score_ref = 0;
+  /* Phase 1: 1T interleaved pass (alternating order across reps to limit thermal/order bias) */
   for (int r = 0; r < reps; r++) {
-    int s0, s1, s2, s3, s4, s5;
-    t_bi[r]   = run_biwfa(a, la, b, lb, &s0);
-    t_def1[r] = run_na(a, la, b, lb, sc, 0, 1, &s1);
-    t_wfa1[r] = run_na(a, la, b, lb, sc, 1, 1, &s2);
-    t_lin1[r] = run_na(a, la, b, lb, sc, 2, 1, &s3);
-    t_def8[r] = run_na(a, la, b, lb, sc, 0, 8, &s4);
-    t_lin8[r] = run_na(a, la, b, lb, sc, 2, 8, &s5);
-    if (s0 != s1 || s0 != s2 || s0 != s3 || s0 != s4 || s0 != s5) {
-      fprintf(stderr, "SCORE MISMATCH: biwfa=%d def1=%d wfa1=%d lin1=%d def8=%d lin8=%d\n",
-              s0, s1, s2, s3, s4, s5);
+    int s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    if ((r & 1) == 0) {
+      t_bi[r]   = run_biwfa(a, la, b, lb, &s0);
+      t_def1[r] = run_na(a, la, b, lb, sc, 0, 1, &s1);
+      t_wfa1[r] = run_na(a, la, b, lb, sc, 1, 1, &s2);
+      t_lin1[r] = run_na(a, la, b, lb, sc, 2, 1, &s3);
+    } else {
+      t_lin1[r] = run_na(a, la, b, lb, sc, 2, 1, &s3);
+      t_wfa1[r] = run_na(a, la, b, lb, sc, 1, 1, &s2);
+      t_def1[r] = run_na(a, la, b, lb, sc, 0, 1, &s1);
+      t_bi[r]   = run_biwfa(a, la, b, lb, &s0);
+    }
+    if (s0 != s1 || s0 != s2 || s0 != s3) {
+      fprintf(stderr, "SCORE MISMATCH (1T): biwfa=%d def1=%d wfa1=%d lin1=%d\n", s0, s1, s2, s3);
       return 1;
     }
     score_ref = s0;
+  }
+  /* Phase 2: separate 8T pass so multi-thread heat/contention cannot perturb 1T runs */
+  for (int r = 0; r < reps; r++) {
+    int s4 = 0, s5 = 0;
+    t_def8[r] = run_na(a, la, b, lb, sc, 0, 8, &s4);
+    t_lin8[r] = run_na(a, la, b, lb, sc, 2, 8, &s5);
+    if (s4 != score_ref || s5 != score_ref) {
+      fprintf(stderr, "SCORE MISMATCH (8T): ref=%d def8=%d lin8=%d\n", score_ref, s4, s5);
+      return 1;
+    }
   }
   qsort(t_bi,   (size_t)reps, sizeof(double), cmp_dbl);
   qsort(t_def1, (size_t)reps, sizeof(double), cmp_dbl);
@@ -176,8 +196,9 @@ int main(int argc, char **argv) {
   qsort(t_def8, (size_t)reps, sizeof(double), cmp_dbl);
   qsort(t_lin8, (size_t)reps, sizeof(double), cmp_dbl);
   int m = reps / 2;
-  printf("%.2f %.2f %.2f %.2f %.2f %.2f %d\n",
-         t_bi[m], t_def1[m], t_wfa1[m], t_lin1[m], t_def8[m], t_lin8[m], score_ref);
+  printf("%.2f %.2f %.2f %.2f %.2f %.2f %d %.2f %.2f %.2f %.2f\n",
+         t_bi[m], t_def1[m], t_wfa1[m], t_lin1[m], t_def8[m], t_lin8[m], score_ref,
+         t_bi[0], t_bi[reps - 1], t_def1[0], t_def1[reps - 1]);
 
   na_scoring_free(sc);
   free(a); free(b);
@@ -259,8 +280,14 @@ def main():
         ]
         subprocess.run(cmd, check=True)
 
-        print(f"# Nucleics Align v2.3.0 Waypoint-protocol benchmark (0,-4,-6,-2, reps={args.reps}, WFA2 BiWFA wf_heuristic_none)")
-        print(f"{'Bucket':9s} {'Case':18s} | {'BiWFA_ex':>9s} | {'def_1T':>9s} | {'wfa_1T':>9s} | {'lin_1T':>9s} | {'def_8T':>9s} | {'lin_8T':>9s} | {'Score':>8s}")
+        uname_s = subprocess.check_output(["uname", "-a"], text=True).strip()
+        cc_s = subprocess.check_output(["cc", "--version"], text=True).splitlines()[0].strip()
+        uptime_s = subprocess.check_output(["uptime"], text=True).strip()
+        commit_s = subprocess.check_output(["git", "-C", root, "rev-parse", "--short", "HEAD"], text=True).strip()
+        print(f"# Nucleics Align v2.3.0 Waypoint-inspired benchmark (0,-4,-6,-2, reps={args.reps}, WFA2 BiWFA wf_heuristic_none)")
+        print(f"# Host: {uname_s}")
+        print(f"# Compiler: {cc_s} | Commit: {commit_s} | Load: {uptime_s}")
+        print(f"{'Bucket':9s} {'Case':18s} | {'BiWFA_ex':>9s} | {'def_1T':>9s} | {'wfa_1T':>9s} | {'lin_1T':>9s} | {'def_8T':>9s} | {'lin_8T':>9s} | {'Score':>8s} | {'BiWFA[min-max]':>15s} {'def[min-max]':>15s}")
 
         lr_ratios_def, lr_ratios_wfa, lr_ratios_lin, lr_ratios_best = [], [], [], []
         wins_def = wins_wfa = wins_lin = 0
@@ -274,9 +301,11 @@ def main():
             with open(fb, "w") as f:
                 f.write(b)
             out = subprocess.check_output([exe, fa, fb, str(args.reps)], text=True).strip()
-            bi, d1, w1, l1, d8, l8, sc = out.split()
-            bi, d1, w1, l1, d8, l8 = map(float, (bi, d1, w1, l1, d8, l8))
-            print(f"{bucket:9s} {name:18s} | {bi:7.2f}ms | {d1:7.2f}ms | {w1:7.2f}ms | {l1:7.2f}ms | {d8:7.2f}ms | {l8:7.2f}ms | {sc:>8s}")
+            parts = out.split()
+            bi, d1, w1, l1, d8, l8 = map(float, parts[:6])
+            sc = parts[6]
+            bi_lo, bi_hi, d_lo, d_hi = map(float, parts[7:11])
+            print(f"{bucket:9s} {name:18s} | {bi:7.2f}ms | {d1:7.2f}ms | {w1:7.2f}ms | {l1:7.2f}ms | {d8:7.2f}ms | {l8:7.2f}ms | {sc:>8s} | [{bi_lo:6.2f}-{bi_hi:6.2f}] [{d_lo:6.2f}-{d_hi:6.2f}]")
             sys.stdout.flush()
             if bucket != "Tandem":
                 lr_ratios_def.append(bi / d1)
