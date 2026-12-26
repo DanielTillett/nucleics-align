@@ -823,8 +823,9 @@ typedef struct {
     pthread_cond_t work, space; // a pair to take (or the end); a pair written
     cmd_job_t* jobs;
     size_t cap, read, taken, written;
-    bool end;   // no more pairs
-    int status; // a pair's non-zero status: stop after its output
+    bool streaming; // the reader can block waiting for more input
+    bool end;       // no more pairs
+    int status;     // a pair's non-zero status: stop after its output
     cmd_run_t run;
     const alignment_options_t* opts; // for pairs aligned beside others
 } cmd_batch_t;
@@ -893,9 +894,9 @@ static void cmd_write_done(cmd_batch_t* b) {
         job->done = false;
         b->status = job->status;
         b->written++;
-        // As one pair at a time, end here: this thread may be the only one free,
-        // with the reader waiting for more input (e.g. on a pipe kept open)
-        if (b->status != 0) exit(b->status);
+        // Let the reader join all workers unless it may be blocked on an
+        // open stream. In that case this worker must report the failure.
+        if (b->status != 0 && b->streaming && !b->end) exit(b->status);
     }
     pthread_cond_broadcast(&b->space);
 }
@@ -968,6 +969,12 @@ static void cmd_stop_workers(cmd_batch_t* b, cmd_worker_t* workers, size_t nwork
     }
 }
 
+static bool path_is_regular_file(const char* path) {
+    if (path == NULL || strcmp(path, "-") == 0) return false;
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
 bool align_from_file_threaded(const char* path1, const char* path2, bool use_zlib, unsigned int threads,
                               size_t (*number)(read_t* r1, read_t* r2), const alignment_options_t* opts,
                               int (*run)(void* worker, read_t* r1, read_t* r2, size_t number,
@@ -991,6 +998,7 @@ bool align_from_file_threaded(const char* path1, const char* path2, bool use_zli
     // pairs arrive, so no more than there are pairs
     cmd_batch_t b;
     cmd_batch_init(&b, 8 * (size_t)threads, run, &one);
+    b.streaming = !path_is_regular_file(path1) || (path2 != NULL && !path_is_regular_file(path2));
     cmd_worker_t* workers = calloc(threads, sizeof(cmd_worker_t));
     if (workers == NULL) {
         fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
@@ -1134,12 +1142,6 @@ static void* batch_fb_worker_fn(void* arg) {
     }
     w->free_worker(wk);
     return NULL;
-}
-
-static bool path_is_regular_file(const char* path) {
-    if (path == NULL || strcmp(path, "-") == 0) return false;
-    struct stat st;
-    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
 static bool align_from_file_scoreonly_batch(const char* path1, const char* path2, bool use_zlib, unsigned int threads,
@@ -1379,7 +1381,7 @@ int cmdline_run_tool(cmdline_t* cmd, const cmd_tool_t* tool) {
             file1 = "-";
             if (tool->on_stdin != NULL) tool->on_stdin();
         }
-        // Interactive input, pipes/FIFOs, and printed matrices stream one pair at a time
+        // Only regular files support reading ahead in score-only chunks.
         bool ok;
         if (cmd->score_only && tool->batch_score_scoring != NULL && !cmd->interactive && !cmd->print_matrices &&
             path_is_regular_file(file1) && (file2 == NULL || path_is_regular_file(file2)))

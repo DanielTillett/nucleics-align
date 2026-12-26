@@ -40,6 +40,27 @@ def random_pairs(n, seed=1, alphabet="ACGT"):
     return pairs
 
 
+class StreamingTest(unittest.TestCase):
+    def test_pair_failure_with_open_pipe(self):
+        for name in ("needleman_wunsch", "smith_waterman"):
+            with self.subTest(tool=name):
+                args = [os.path.join(ROOT, "bin", name), "--threads", "4",
+                        "--substitution_pairs", os.path.join(INPUT, "ac_pairs.txt"),
+                        "--file", "-"]
+                with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE) as proc:
+                    try:
+                        # Fill zlib's input buffer but leave the writer open.
+                        proc.stdin.write(b"ACGA\nACA\n".ljust(8192, b"\n"))
+                        proc.stdin.flush()
+                        self.assertEqual(proc.wait(timeout=10), 1)
+                        self.assertIn(b"Unknown character pair", proc.stderr.read())
+                        self.assertEqual(proc.stdout.read(), b"")
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+
+
 class NeedlemanWunschTest(unittest.TestCase):
     def test_one_pair(self):
         aln = na.NeedlemanWunsch().align("ACGT", "AGT")
