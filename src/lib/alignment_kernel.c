@@ -838,6 +838,57 @@ bool alignment_sw_trace_rows(const char* a, size_t len_a, const char* b, size_t 
                                           trace);
 }
 
+typedef struct {
+    aligner_t* aligner;
+    const sub_table_t* table;
+    score_t **top, **lcol;
+    size_t right, bx, by;
+    score_t best;
+} sw_band_scan_t;
+
+// Traceback saves the prepared top row before the fill overwrites it.
+static void sw_prepare_strip(sw_band_scan_t* scan, size_t c0, size_t c1, size_t height) {
+    for (size_t m = 0; m < 3; m++) {
+        for (size_t x = scan->right + 1; x <= c1; x++) scan->top[m][x] = 0;
+        scan->lcol[m][0] = c0 == 0 ? 0 : scan->top[m][c0];
+        for (size_t r = 1; r <= height; r++) scan->lcol[m][r] = 0;
+    }
+    scan->right = MAX2(scan->right, c1);
+}
+
+static bool sw_fill_strip(sw_band_scan_t* scan, size_t c0, size_t c1, size_t y0, size_t y1) {
+    score_t **top = scan->top, **lcol = scan->lcol;
+    aligner_t* tmp = scan->aligner;
+    alignment_block_t tmpl = {.aligner = tmp,
+                              .table = scan->table,
+                              .min = 0,
+                              .c0 = c0,
+                              .width = c1 - c0,
+                              .y0 = y0,
+                              .y1 = y1,
+                              .ly0 = y0 - 1,
+                              .lstride = 1,
+                              .r0 = {top[MATCH], top[GAP_A], top[GAP_B]},
+                              .lc = {lcol[MATCH], lcol[GAP_A], lcol[GAP_B]},
+                              .band = true,
+                              .score_only = true,
+                              .track_best = true,
+                              .lastrow = {top[MATCH], top[GAP_A], top[GAP_B]}};
+
+    if (!alignment_fill_blocks(&tmpl)) return false;
+    if (tmp->best_score > 0) {
+        const size_t x = tmp->best_index % tmp->score_width, y = tmp->best_index / tmp->score_width;
+        if (tmp->best_score > scan->best ||
+            (tmp->best_score == scan->best && (x < scan->bx || (x == scan->bx && y < scan->by)))) {
+            scan->best = tmp->best_score;
+            scan->bx = x;
+            scan->by = y;
+        }
+    }
+    if (c0 > 0) top[MATCH][c0] = top[GAP_A][c0] = top[GAP_B][c0] = 0;
+    return true;
+}
+
 bool alignment_sw_scan_banded(const char* a, size_t len_a, const char* b, size_t len_b, const scoring_t* scoring,
                               const sub_table_t* table, ptrdiff_t dlo, ptrdiff_t dhi, const alignment_options_t* opts,
                               score_t* best_out, size_t* bx_out, size_t* by_out) {
@@ -877,8 +928,7 @@ bool alignment_sw_scan_banded(const char* a, size_t len_a, const char* b, size_t
     tmp.score_width = w;
     tmp.score_height = len_b + 1;
 
-    score_t best = 0;
-    size_t bx = 0, by = 0, jr_prev = 0;
+    sw_band_scan_t scan = {.aligner = &tmp, .table = use_table, .top = top, .lcol = lcol};
     bool ok = true;
 
     for (size_t y0 = 1; y0 <= len_b;) {
@@ -889,41 +939,12 @@ bool alignment_sw_scan_banded(const char* a, size_t len_a, const char* b, size_t
             const size_t c0 = lo <= 1 ? 0 : (size_t)(lo - 1);
             const size_t c1 = hi >= (ptrdiff_t)len_a ? len_a : (size_t)hi;
             if (c1 > c0) {
-                for (size_t m = 0; m < 3; m++) {
-                    for (size_t x = jr_prev + 1; x <= c1; x++) top[m][x] = 0;
-                    lcol[m][0] = c0 == 0 ? 0 : top[m][c0];
-                    for (size_t r = 1; r <= y1 - y0 + 1; r++) lcol[m][r] = 0;
-                }
-                jr_prev = MAX2(jr_prev, c1);
+                sw_prepare_strip(&scan, c0, c1, y1 - y0 + 1);
 
-                alignment_block_t tmpl = {.aligner = &tmp,
-                                          .table = use_table,
-                                          .min = 0,
-                                          .c0 = c0,
-                                          .width = c1 - c0,
-                                          .y0 = y0,
-                                          .y1 = y1,
-                                          .ly0 = y0 - 1,
-                                          .lstride = 1,
-                                          .r0 = {top[MATCH], top[GAP_A], top[GAP_B]},
-                                          .lc = {lcol[MATCH], lcol[GAP_A], lcol[GAP_B]},
-                                          .band = true,
-                                          .score_only = true,
-                                          .track_best = true,
-                                          .lastrow = {top[MATCH], top[GAP_A], top[GAP_B]}};
-                if (!alignment_fill_blocks(&tmpl)) {
+                if (!sw_fill_strip(&scan, c0, c1, y0, y1)) {
                     ok = false;
                     break;
                 }
-                if (tmp.best_score > 0) {
-                    const size_t sx = tmp.best_index % w, sy = tmp.best_index / w;
-                    if (tmp.best_score > best || (tmp.best_score == best && (sx < bx || (sx == bx && sy < by)))) {
-                        best = tmp.best_score;
-                        bx = sx;
-                        by = sy;
-                    }
-                }
-                if (c0 > 0) top[MATCH][c0] = top[GAP_A][c0] = top[GAP_B][c0] = 0;
             }
         }
         y0 = y1 + 1;
@@ -934,9 +955,9 @@ bool alignment_sw_scan_banded(const char* a, size_t len_a, const char* b, size_t
     free(top_buf);
     free(lcol_buf);
     if (!ok) return false;
-    *best_out = best;
-    *bx_out = bx;
-    *by_out = by;
+    *best_out = scan.best;
+    *bx_out = scan.bx;
+    *by_out = scan.by;
     return true;
 }
 
@@ -1006,8 +1027,8 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
     tmp.score_width = w;
     tmp.score_height = len_b + 1;
 
-    score_t best = 0;
-    size_t bx = 0, by = 0, jr_prev = 0, nstrips = 0, max_strip_cells = 0;
+    sw_band_scan_t scan = {.aligner = &tmp, .table = use_table, .top = top, .lcol = lcol};
+    size_t nstrips = 0, max_strip_cells = 0;
     ckpt_off[0] = 0;
     bool ok = true;
 
@@ -1020,12 +1041,7 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
             const size_t c1 = hi >= (ptrdiff_t)len_a ? len_a : (size_t)hi;
             if (c1 > c0) {
                 const size_t span = c1 - c0 + 1;
-                for (size_t m = 0; m < 3; m++) {
-                    for (size_t x = jr_prev + 1; x <= c1; x++) top[m][x] = 0;
-                    lcol[m][0] = c0 == 0 ? 0 : top[m][c0];
-                    for (size_t r = 1; r <= y1 - y0 + 1; r++) lcol[m][r] = 0;
-                }
-                jr_prev = MAX2(jr_prev, c1);
+                sw_prepare_strip(&scan, c0, c1, y1 - y0 + 1);
 
                 // Save top row for replay during traceback
                 if (ckpt_off[nstrips] + 3 * span > rows_cap) {
@@ -1047,39 +1063,17 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
                 nstrips++;
                 max_strip_cells = MAX2(max_strip_cells, (y1 - y0 + 1) * (c1 - c0));
 
-                alignment_block_t tmpl = {.aligner = &tmp,
-                                          .table = use_table,
-                                          .min = 0,
-                                          .c0 = c0,
-                                          .width = c1 - c0,
-                                          .y0 = y0,
-                                          .y1 = y1,
-                                          .ly0 = y0 - 1,
-                                          .lstride = 1,
-                                          .r0 = {top[MATCH], top[GAP_A], top[GAP_B]},
-                                          .lc = {lcol[MATCH], lcol[GAP_A], lcol[GAP_B]},
-                                          .band = true,
-                                          .score_only = true,
-                                          .track_best = true,
-                                          .lastrow = {top[MATCH], top[GAP_A], top[GAP_B]}};
-                if (!alignment_fill_blocks(&tmpl)) {
+                if (!sw_fill_strip(&scan, c0, c1, y0, y1)) {
                     ok = false;
                     break;
                 }
-                if (tmp.best_score > 0) {
-                    const size_t sx = tmp.best_index % w, sy = tmp.best_index / w;
-                    if (tmp.best_score > best || (tmp.best_score == best && (sx < bx || (sx == bx && sy < by)))) {
-                        best = tmp.best_score;
-                        bx = sx;
-                        by = sy;
-                    }
-                }
-                if (c0 > 0) top[MATCH][c0] = top[GAP_A][c0] = top[GAP_B][c0] = 0;
             }
         }
         y0 = y1 + 1;
     }
 
+    const score_t best = scan.best;
+    const size_t bx = scan.bx, by = scan.by;
     if (!ok || best < min_expected) {
         aln_pool_free(tmp.pool);
         if (table == NULL) sub_table_free(&local_table);

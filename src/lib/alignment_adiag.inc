@@ -40,7 +40,7 @@ ALN_INLINE adiag_v8 adiag_splat(int8_t x) {
 }
 
 ALN_INLINE adiag_v8 adiag_max(adiag_v8 a, adiag_v8 b) {
-    adiag_v8 r;
+    adiag_v8 r = {0};
     for (int i = 0; i < ADIAG_VL; i++) r[i] = a[i] > b[i] ? a[i] : b[i];
     return r;
 }

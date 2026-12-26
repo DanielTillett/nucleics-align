@@ -382,6 +382,7 @@ static void simd_test_diff(void) {
     ASSERT(traced > 250);                         // the traceback bytes come from the striped fill
     ASSERT(alignment_diff_count() - fills > 150); // the 8- and 16-bit fills
 #else
+    ASSERT(traced == 0);
     ASSERT(alignment_diff_count() == fills);
 #endif
     aligner_destroy(&al_on);

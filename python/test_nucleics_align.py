@@ -94,6 +94,27 @@ class NeedlemanWunschTest(unittest.TestCase):
         self.assertEqual(one, many)
         self.assertEqual([(a.seq_a, a.seq_b) for a in many], pairs)
 
+    def test_score_chunks_keep_output_order(self):
+        import tempfile
+        # Reuse slots across two full chunks and a short final chunk.
+        # Pairs over 2,048 letters use the fallback scorer.
+        records = []
+        for i in range(2051):
+            text = "0123" * (513 if i % 31 == 0 else 4)
+            records.append(f">a{i}\n{text}\n>b{i}\n012\n")
+        data = "".join(records)
+        args = ["--scoreonly", "--printfasta"]
+        want = tool_output("needleman_wunsch", *args, "--threads", "1",
+                           "--file", "-", stdin=data)
+        self.assertEqual(want.count("score:"), len(records))
+        with tempfile.NamedTemporaryFile(mode="w") as source:
+            source.write(data)
+            source.flush()
+            got = subprocess.check_output(
+                [os.path.join(ROOT, "bin", "needleman_wunsch"), *args,
+                 "--threads", "4", "--file", source.name], text=True)
+        self.assertEqual(got, want)
+
     def test_scores(self):
         pairs = random_pairs(40, seed=3)
         nw = na.NeedlemanWunsch()

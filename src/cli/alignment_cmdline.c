@@ -303,7 +303,7 @@ static void opt_colour(parse_ctx_t* c, char* const* v) {
 }
 static void opt_zam(parse_ctx_t* c, char* const* v) {
     (void)v;
-    c->cmd->zam_stle_output = true;
+    c->cmd->zam_style_output = true;
 }
 static void opt_scoreonly(parse_ctx_t* c, char* const* v) {
     (void)v;
@@ -531,12 +531,12 @@ static void validate(parse_ctx_t* c, bool options_ended) {
         ctx_usage(c, "No input specified");
     }
 
-    if (cmd->zam_stle_output && (cmd->print_pretty || cmd->print_scores || cmd->print_colour || cmd->print_fasta)) {
+    if (cmd->zam_style_output && (cmd->print_pretty || cmd->print_scores || cmd->print_colour || cmd->print_fasta)) {
         ctx_usage(c, "Cannot use --printscore, --printfasta, --pretty or --colour "
                      "with --zam");
     }
 
-    if (cmd->score_only && (cmd->zam_stle_output || cmd->print_pretty || cmd->print_colour || cmd->print_matrices)) {
+    if (cmd->score_only && (cmd->zam_style_output || cmd->print_pretty || cmd->print_colour || cmd->print_matrices)) {
         ctx_usage(c, "--scoreonly cannot be used with --zam, --pretty, --colour or "
                      "--printmatrices");
     }
@@ -879,16 +879,32 @@ static bool cmd_wait_written(cmd_batch_t* b, size_t n) {
     return ok;
 }
 
+static void cmd_buffer_job(cmd_job_t* job, void* worker, const alignment_options_t* opts, cmd_run_t run) {
+    FILE* out = open_memstream(&job->out, &job->out_len);
+    FILE* err = open_memstream(&job->err, &job->err_len);
+    if (out == NULL || err == NULL) {
+        fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
+        exit(EXIT_FAILURE);
+    }
+    job->status = run(worker, &job->r1, &job->r2, job->number, opts, out, err);
+    fclose(out);
+    fclose(err);
+}
+
+static void cmd_write_job(const cmd_job_t* job) {
+    fwrite(job->out, 1, job->out_len, stdout);
+    fflush(stdout);
+    fwrite(job->err, 1, job->err_len, stderr);
+    fflush(stderr);
+}
+
 // Write the finished pairs next in order, up to one that failed. Called
 // holding the lock
 static void cmd_write_done(cmd_batch_t* b) {
     while (b->status == 0 && b->written < b->taken) {
         cmd_job_t* job = &b->jobs[b->written % b->cap];
         if (!job->done) break;
-        fwrite(job->out, 1, job->out_len, stdout);
-        fflush(stdout);
-        fwrite(job->err, 1, job->err_len, stderr);
-        fflush(stderr);
+        cmd_write_job(job);
         free(job->out);
         free(job->err);
         job->done = false;
@@ -911,15 +927,7 @@ static void* cmd_worker_thread(void* ptr) {
         cmd_job_t* job = &b->jobs[b->taken++ % b->cap];
         pthread_mutex_unlock(&b->lock);
 
-        FILE* out = open_memstream(&job->out, &job->out_len);
-        FILE* err = open_memstream(&job->err, &job->err_len);
-        if (out == NULL || err == NULL) {
-            fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
-            exit(EXIT_FAILURE);
-        }
-        job->status = b->run(wk->worker, &job->r1, &job->r2, job->number, b->opts, out, err);
-        fclose(out);
-        fclose(err);
+        cmd_buffer_job(job, wk->worker, b->opts, b->run);
 
         pthread_mutex_lock(&b->lock);
         job->done = true;
@@ -1109,243 +1117,185 @@ static void tool_pair_from_file(read_t* read1, read_t* read2) {
     if (status != 0) exit(status);
 }
 
+// The SIMD scorer takes contiguous input and result arrays. Keep the reads
+// and any buffered fallback output together in the original input order.
 typedef struct {
-    read_t *r1, *r2;
-    const size_t* unh;
-    size_t lo, hi;
-    size_t base_num;
-    const alignment_options_t* opts;
-    int (*run)(void* worker, read_t* r1, read_t* r2, size_t number, const alignment_options_t* opts, FILE* out,
-               FILE* err);
-    void* (*new_worker)(void);
-    void (*free_worker)(void* worker);
-    char **outs, **errs;
-    size_t *out_lens, *err_lens;
-    int* statuses;
-} batch_fb_worker_t;
+    size_t capacity, allocated;
+    cmd_job_t* jobs;
+    aln_batch_pair_t* pairs;
+    score_t* scores;
+    bool* handled;
+    cmd_job_t** fallback;
+} score_chunk_t;
 
-static void* batch_fb_worker_fn(void* arg) {
-    batch_fb_worker_t* w = arg;
-    if (w->lo >= w->hi) return NULL;
-    void* wk = w->new_worker();
-    for (size_t u = w->lo; u < w->hi; u++) {
-        const size_t k = w->unh[u];
-        FILE* out = open_memstream(&w->outs[u], &w->out_lens[u]);
-        FILE* err = open_memstream(&w->errs[u], &w->err_lens[u]);
-        if (out == NULL || err == NULL) {
-            fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
-            exit(EXIT_FAILURE);
-        }
-        w->statuses[u] = w->run(wk, &w->r1[k], &w->r2[k], w->base_num + k, w->opts, out, err);
-        fclose(out);
-        fclose(err);
-    }
-    w->free_worker(wk);
-    return NULL;
-}
-
-static bool align_from_file_scoreonly_batch(const char* path1, const char* path2, bool use_zlib, unsigned int threads,
-                                            const scoring_t* scoring, const alignment_options_t* opts, bool print_fasta,
-                                            int (*run)(void* worker, read_t* r1, read_t* r2, size_t number,
-                                                       const alignment_options_t* opts, FILE* out, FILE* err),
-                                            void* (*new_worker)(void), void (*free_worker)(void* worker)) {
-    seq_file_t *sf1, *sf2;
-    if (!open_seq_files(path1, path2, use_zlib, &sf1, &sf2)) return false;
-
-    threads = MAX2(threads, 1);
-    alignment_options_t all, one;
-    if (opts != NULL)
-        all = *opts;
-    else
-        alignment_options_default(&all);
-    all.max_threads = all.hb_max_threads = (int)threads;
-    one = all;
-    one.max_threads = one.hb_max_threads = 1;
-
-    size_t chunk = (size_t)threads * 256;
-    if (chunk < 256) chunk = 256;
-    if (chunk > 2048) chunk = 2048;
-
-    read_t* r1 = calloc(chunk, sizeof(read_t));
-    read_t* r2 = calloc(chunk, sizeof(read_t));
-    aln_batch_pair_t* pairs = malloc(chunk * sizeof(aln_batch_pair_t));
-    score_t* scores = malloc(chunk * sizeof(score_t));
-    bool* handled = malloc(chunk * sizeof(bool));
-    size_t* unh = malloc(chunk * sizeof(size_t));
-    size_t* unh_pos = malloc(chunk * sizeof(size_t));
-    char** fb_outs = calloc(chunk, sizeof(char*));
-    char** fb_errs = calloc(chunk, sizeof(char*));
-    size_t* fb_olens = calloc(chunk, sizeof(size_t));
-    size_t* fb_elens = calloc(chunk, sizeof(size_t));
-    int* fb_stats = calloc(chunk, sizeof(int));
-    if (r1 == NULL || r2 == NULL || pairs == NULL || scores == NULL || handled == NULL || unh == NULL ||
-        unh_pos == NULL || fb_outs == NULL || fb_errs == NULL || fb_olens == NULL || fb_elens == NULL ||
-        fb_stats == NULL) {
+static void score_chunk_init(score_chunk_t* c, unsigned int threads) {
+    const size_t cap = MIN2((size_t)threads * 256, (size_t)2048);
+    c->capacity = cap;
+    c->jobs = calloc(cap, sizeof(*c->jobs));
+    c->pairs = malloc(cap * sizeof(*c->pairs));
+    c->scores = malloc(cap * sizeof(*c->scores));
+    c->handled = malloc(cap * sizeof(*c->handled));
+    c->fallback = malloc(cap * sizeof(*c->fallback));
+    if (!c->jobs || !c->pairs || !c->scores || !c->handled || !c->fallback) {
         fprintf(stderr, "%s:%i: Out of memory\n", __FILE__, __LINE__);
         exit(EXIT_FAILURE);
     }
-    size_t alloc_reads = 0;
-    void* worker = NULL;
+}
 
-    size_t alignments = 0;
-    input_end_t how = INPUT_OK;
-    const char* msg = NULL;
-    int rc1 = 0;
-    int exit_status = 0;
+static void score_chunk_free(score_chunk_t* c) {
+    for (size_t k = 0; k < c->allocated; k++) {
+        seq_read_dealloc(&c->jobs[k].r1);
+        seq_read_dealloc(&c->jobs[k].r2);
+    }
+    free(c->jobs);
+    free(c->pairs);
+    free(c->scores);
+    free(c->handled);
+    free(c->fallback);
+}
 
-    while (exit_status == 0) {
-        size_t n = 0;
-        size_t chunk_bytes = 0;
-        const size_t max_chunk_bytes = (size_t)16 << 20;
-        while (n < chunk) {
-            if (n == alloc_reads) {
-                seq_read_alloc(&r1[n]);
-                seq_read_alloc(&r2[n]);
-                alloc_reads++;
-            }
-            rc1 = seq_read(sf1, &r1[n]);
-            if (rc1 <= 0) break;
-            if (!read_second(sf2, &r2[n], &how, &msg)) break;
-            pairs[n].a = r1[n].seq.b;
-            pairs[n].len_a = r1[n].seq.end;
-            pairs[n].b = r2[n].seq.b;
-            pairs[n].len_b = r2[n].seq.end;
-            chunk_bytes += pairs[n].len_a + pairs[n].len_b;
-            n++;
-            if (chunk_bytes >= max_chunk_bytes ||
-                (double)pairs[n - 1].len_a * (double)pairs[n - 1].len_b > (double)all.block_min_cells)
-                break;
+typedef struct {
+    seq_file_t *first, *second;
+    int rc;
+    input_end_t how;
+    const char* msg;
+} score_input_t;
+
+static bool score_pair_large(const aln_batch_pair_t* pair) {
+    return (double)pair->len_a * (double)pair->len_b > (double)main_opts.block_min_cells;
+}
+
+static size_t score_chunk_read(score_chunk_t* c, score_input_t* in, size_t base) {
+    size_t n = 0, bytes = 0;
+    while (n < c->capacity) {
+        cmd_job_t* job = &c->jobs[n];
+        if (n == c->allocated) {
+            seq_read_alloc(&job->r1);
+            seq_read_alloc(&job->r2);
+            c->allocated++;
         }
-        if (n == 0) break;
+        in->rc = seq_read(in->first, &job->r1);
+        if (in->rc <= 0 || !read_second(in->second, &job->r2, &in->how, &in->msg)) break;
+        job->number = base + n;
+        aln_batch_pair_t* pair = &c->pairs[n++];
+        *pair = (aln_batch_pair_t){job->r1.seq.b, job->r1.seq.end, job->r2.seq.b, job->r2.seq.end};
+        bytes += pair->len_a + pair->len_b;
+        if (bytes >= ((size_t)16 << 20) || score_pair_large(pair)) break;
+    }
+    return n;
+}
 
-        alignment_batch_score_global(pairs, n, scoring, scores, handled, threads);
+typedef struct {
+    cmd_job_t** jobs;
+    size_t lo, hi;
+    const alignment_options_t* opts;
+} batch_fb_worker_t;
 
-        // Collect unhandled small/medium pairs for parallel fallback when threads > 1
-        size_t nunh = 0;
-        for (size_t k = 0; k < n; k++) {
-            if (!handled[k] && (double)pairs[k].len_a * (double)pairs[k].len_b <= (double)all.block_min_cells) {
-                unh_pos[k] = nunh;
-                unh[nunh++] = k;
-            } else {
-                unh_pos[k] = SIZE_MAX;
-            }
-        }
-        if (nunh >= 2 && threads > 1) {
-            unsigned int nt = threads > 32 ? 32 : threads;
-            if ((size_t)nt > nunh) nt = (unsigned int)nunh;
-            batch_fb_worker_t fw[32] = {0};
-            pthread_t tids[32];
-            unsigned int spawned = 0;
-            for (unsigned int t = 0; t < nt; t++) {
-                fw[t] = (batch_fb_worker_t){.r1 = r1,
-                                            .r2 = r2,
-                                            .unh = unh,
-                                            .lo = (nunh * (size_t)t) / (size_t)nt,
-                                            .hi = (nunh * (size_t)(t + 1)) / (size_t)nt,
-                                            .base_num = alignments,
-                                            .opts = &one,
-                                            .run = run,
-                                            .new_worker = new_worker,
-                                            .free_worker = free_worker,
-                                            .outs = fb_outs,
-                                            .errs = fb_errs,
-                                            .out_lens = fb_olens,
-                                            .err_lens = fb_elens,
-                                            .statuses = fb_stats};
-            }
-            for (unsigned int t = 1; t < nt; t++) {
-                if (pthread_create(&tids[t], NULL, batch_fb_worker_fn, &fw[t]) == 0)
-                    spawned++;
-                else {
-                    for (unsigned int u = t; u < nt; u++) batch_fb_worker_fn(&fw[u]);
-                    break;
-                }
-            }
-            batch_fb_worker_fn(&fw[0]);
-            for (unsigned int t = 1; t <= spawned; t++) pthread_join(tids[t], NULL);
+static void* batch_fb_worker_fn(void* arg) {
+    const batch_fb_worker_t* w = arg;
+    void* worker = tool_worker_new();
+    for (size_t u = w->lo; u < w->hi; u++) {
+        cmd_job_t* job = w->jobs[u];
+        cmd_buffer_job(job, worker, w->opts, tool_run);
+        job->done = true;
+    }
+    tool_worker_free(worker);
+    return NULL;
+}
+
+// Run small unhandled pairs in parallel. Large pairs use all threads at
+// output time, as does a single unhandled pair.
+static void score_chunk_fallback(score_chunk_t* c, size_t n, unsigned int threads) {
+    if (threads <= 1) return;
+    size_t count = 0;
+    for (size_t k = 0; k < n; k++)
+        if (!c->handled[k] && !score_pair_large(&c->pairs[k])) c->fallback[count++] = &c->jobs[k];
+    if (count < 2) return;
+
+    alignment_options_t one = main_opts;
+    one.max_threads = one.hb_max_threads = 1;
+    const size_t nt = MIN2(count, MIN2((size_t)threads, (size_t)32));
+    batch_fb_worker_t fw[32] = {0};
+    pthread_t tids[32];
+    for (size_t t = 0; t < nt; t++)
+        fw[t] = (batch_fb_worker_t){c->fallback, count * t / nt, count * (t + 1) / nt, &one};
+
+    size_t t = 1;
+    for (; t < nt; t++)
+        if (pthread_create(&tids[t], NULL, batch_fb_worker_fn, &fw[t]) != 0) break;
+    for (size_t u = t; u < nt; u++) batch_fb_worker_fn(&fw[u]);
+    batch_fb_worker_fn(&fw[0]);
+    for (size_t u = 1; u < t; u++) pthread_join(tids[u], NULL);
+}
+
+static int score_chunk_write(score_chunk_t* c, size_t n, bool print_fasta) {
+    for (size_t k = 0; k < n; k++) {
+        cmd_job_t* job = &c->jobs[k];
+        if (c->handled[k]) {
+            if (print_fasta && job->r1.name.end > 0) fprintf(stdout, "%s\n", job->r1.name.b);
+            if (print_fasta && job->r2.name.end > 0) fprintf(stdout, "%s\n", job->r2.name.b);
+            fprintf(stdout, "score: %i\n\n", c->scores[k]);
+        } else if (job->done) {
+            cmd_write_job(job);
+            if (job->status != 0) return job->status;
         } else {
-            nunh = 0;
+            fflush(stdout);
+            int status = tool_run(main_worker, &job->r1, &job->r2, job->number, &main_opts, stdout, stderr);
+            if (status != 0) return status;
         }
+    }
+    return 0;
+}
 
-        for (size_t k = 0; k < n; k++) {
-            if (handled[k]) {
-                if (print_fasta && r1[k].name.end > 0) fprintf(stdout, "%s\n", r1[k].name.b);
-                if (print_fasta && r2[k].name.end > 0) fprintf(stdout, "%s\n", r2[k].name.b);
-                fprintf(stdout, "score: %i\n\n", scores[k]);
-            } else if (nunh > 0 && unh_pos[k] != SIZE_MAX) {
-                const size_t u = unh_pos[k];
-                fwrite(fb_outs[u], 1, fb_olens[u], stdout);
-                fflush(stdout);
-                fwrite(fb_errs[u], 1, fb_elens[u], stderr);
-                fflush(stderr);
-                if (fb_stats[u] != 0) {
-                    exit_status = fb_stats[u];
-                    break;
-                }
-            } else {
-                fflush(stdout);
-                if (worker == NULL) worker = new_worker();
-                int st = run(worker, &r1[k], &r2[k], alignments + k, &all, stdout, stderr);
-                if (st != 0) {
-                    exit_status = st;
-                    break;
-                }
-            }
+// Release even the results after a failed pair. Avoid retaining oversized
+// sequence buffers across chunks.
+static void score_chunk_reset(score_chunk_t* c, size_t n) {
+    for (size_t k = 0; k < n; k++) {
+        cmd_job_t* job = &c->jobs[k];
+        if (job->done) {
+            free(job->out);
+            free(job->err);
+            job->out = job->err = NULL;
+            job->done = false;
         }
-        for (size_t u = 0; u < nunh; u++) {
-            free(fb_outs[u]);
-            fb_outs[u] = NULL;
-            free(fb_errs[u]);
-            fb_errs[u] = NULL;
+        if (job->r1.seq.size > 65536) {
+            seq_read_dealloc(&job->r1);
+            seq_read_alloc(&job->r1);
         }
-        // Release oversized slot buffers so rare large pairs do not pin memory
-        // across all slots in subsequent chunks
-        for (size_t k = 0; k < n; k++) {
-            if (r1[k].seq.size > 65536) {
-                seq_read_dealloc(&r1[k]);
-                seq_read_alloc(&r1[k]);
-            }
-            if (r2[k].seq.size > 65536) {
-                seq_read_dealloc(&r2[k]);
-                seq_read_alloc(&r2[k]);
-            }
+        if (job->r2.seq.size > 65536) {
+            seq_read_dealloc(&job->r2);
+            seq_read_alloc(&job->r2);
         }
+    }
+}
+
+static bool align_from_file_scoreonly_batch(const char* path1, const char* path2, unsigned int threads,
+                                            const scoring_t* scoring, bool print_fasta) {
+    score_input_t in = {.how = INPUT_OK};
+    if (!open_seq_files(path1, path2, true, &in.first, &in.second)) return false;
+    score_chunk_t c = {0};
+    score_chunk_init(&c, threads);
+    size_t alignments = 0;
+    int status = 0;
+    do {
+        const size_t n = score_chunk_read(&c, &in, alignments);
+        if (n == 0) break;
+        alignment_batch_score_global(c.pairs, n, scoring, c.scores, c.handled, threads);
+        score_chunk_fallback(&c, n, threads);
+        status = score_chunk_write(&c, n, print_fasta);
+        score_chunk_reset(&c, n);
         fflush(stdout);
         alignments += n;
-        if (rc1 <= 0 || how != INPUT_OK) break;
-    }
+    } while (status == 0 && in.rc > 0 && in.how == INPUT_OK);
 
     bool ok = false;
-    if (exit_status == 0) {
-        if (how == INPUT_OK) {
-            read_t spare;
-            seq_read_alloc(&spare);
-            how = input_left_over(rc1, sf1, sf2, &spare, &msg);
-            seq_read_dealloc(&spare);
-        }
-        ok = report_input_end(how, msg, path2 != NULL, alignments);
+    if (status == 0) {
+        if (in.how == INPUT_OK) in.how = input_left_over(in.rc, in.first, in.second, &c.jobs[0].r2, &in.msg);
+        ok = report_input_end(in.how, in.msg, path2 != NULL, alignments);
     }
-
-    if (worker != NULL) free_worker(worker);
-    for (size_t k = 0; k < alloc_reads; k++) {
-        seq_read_dealloc(&r1[k]);
-        seq_read_dealloc(&r2[k]);
-    }
-    free(r1);
-    free(r2);
-    free(pairs);
-    free(scores);
-    free(handled);
-    free(unh);
-    free(unh_pos);
-    free(fb_outs);
-    free(fb_errs);
-    free(fb_olens);
-    free(fb_elens);
-    free(fb_stats);
-    close_seq_files(sf1, sf2);
-
-    if (exit_status != 0) exit(exit_status);
+    score_chunk_free(&c);
+    close_seq_files(in.first, in.second);
+    if (status != 0) exit(status);
     return ok;
 }
 
@@ -1385,9 +1335,7 @@ int cmdline_run_tool(cmdline_t* cmd, const cmd_tool_t* tool) {
         bool ok;
         if (cmd->score_only && tool->batch_score_scoring != NULL && !cmd->interactive && !cmd->print_matrices &&
             path_is_regular_file(file1) && (file2 == NULL || path_is_regular_file(file2)))
-            ok = align_from_file_scoreonly_batch(file1, file2, !cmd->interactive, threads, tool->batch_score_scoring,
-                                                 &main_opts, cmd->print_fasta, tool_run, tool_worker_new,
-                                                 tool_worker_free);
+            ok = align_from_file_scoreonly_batch(file1, file2, threads, tool->batch_score_scoring, cmd->print_fasta);
         else if (threads > 1 && !cmd->interactive && !cmd->print_matrices)
             ok = align_from_file_threaded(file1, file2, !cmd->interactive, threads,
                                           tool->number != NULL ? tool_number : NULL, &main_opts, tool_run,

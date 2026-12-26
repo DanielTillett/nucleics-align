@@ -150,3 +150,4 @@ nw_no_records    | batch | ./bin/needleman_wunsch --file @/empty.txt
 nw_missing_mate  | batch | ./bin/needleman_wunsch --files @/files_a.fa @/no_such.fa
 nw_bad_mate      | batch | ./bin/needleman_wunsch --files @/files_a.fa @/fastq_short.fq
 nw_bad_extra     | batch | ./bin/needleman_wunsch --files @/empty.txt @/fastq_noplus.fq
+nw_score_undef   | batch | ./bin/needleman_wunsch --scoreonly --substitution_pairs @/ac_pairs.txt --file @/undefined_mid.txt

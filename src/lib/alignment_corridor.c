@@ -365,44 +365,48 @@ typedef struct {
     bool nomem;
 } cor_worker_t;
 
-static void* cor_worker_fn(void* arg) {
-    cor_worker_t* w = arg;
-    const size_t L = CORRIDOR_PIECE;
-    const size_t W_pil = w->W_pil;
-    const size_t np = w->p_hi - w->p_lo;
-    if (np == 0) return NULL;
+typedef struct {
+    int64_t *H, *A, *best;
+} cor_scratch_t;
 
-    int64_t* best_pil = aln_malloc(np * sizeof(int64_t));
-    int64_t* sc_H = aln_malloc((W_pil + 1024) * sizeof(int64_t));
-    int64_t* sc_A = aln_malloc((W_pil + 1024) * sizeof(int64_t));
 #if COR_SIMD
-    cor_v16_t* vH = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_pil + 1) * sizeof(cor_v16_t)) : NULL;
-    cor_v16_t* vA = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_pil + 1) * sizeof(cor_v16_t)) : NULL;
-    cor_v16_t* vWt = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_pil + 1) * sizeof(cor_v16_t)) : NULL;
-    if (best_pil == NULL || sc_H == NULL || sc_A == NULL || (w->use_i16 && (vH == NULL || vA == NULL || vWt == NULL))) {
-        free(best_pil);
-        free(sc_H);
-        free(sc_A);
-        free(vH);
-        free(vA);
-        free(vWt);
-        w->nomem = true;
-        return NULL;
-    }
-#else
-    if (best_pil == NULL || sc_H == NULL || sc_A == NULL) {
-        free(best_pil);
-        free(sc_H);
-        free(sc_A);
-        w->nomem = true;
-        return NULL;
-    }
+typedef struct {
+    cor_v16_t *H, *A, *Wt;
+} cor_vectors_t;
+
+static bool cor_vectors_alloc(cor_vectors_t* v, size_t width) {
+    const size_t bytes = (width + 1) * sizeof(cor_v16_t);
+    v->H = aln_aligned_alloc(sizeof(cor_v16_t), bytes);
+    v->A = aln_aligned_alloc(sizeof(cor_v16_t), bytes);
+    v->Wt = aln_aligned_alloc(sizeof(cor_v16_t), bytes);
+    return v->H && v->A && v->Wt;
+}
+
+static void cor_vectors_free(cor_vectors_t* v) {
+    free(v->H);
+    free(v->A);
+    free(v->Wt);
+}
 #endif
 
-    // Phase 1: Exact semi-global affine DP on each piece's pilot window
+static int64_t cor_pilot_scalar(const cor_worker_t* w, cor_scratch_t* sc, size_t p) {
+    const size_t L = CORRIDOR_PIECE;
+    return semi_global_scalar(w->Rcode + p * L, L, w->Ccode + w->plo[p], (size_t)(w->phi[p] - w->plo[p]), &w->pen,
+                              sc->H, sc->A);
+}
+
+// Exact semi-global affine DP on each piece's pilot window.
+static bool cor_score_pilots(const cor_worker_t* w, cor_scratch_t* sc) {
+    const size_t np = w->p_hi - w->p_lo;
     size_t idx = 0;
 #if COR_SIMD
     if (w->use_i16) {
+        const size_t L = CORRIDOR_PIECE, W_pil = w->W_pil;
+        cor_vectors_t v;
+        if (!cor_vectors_alloc(&v, W_pil)) {
+            cor_vectors_free(&v);
+            return false;
+        }
         for (; idx + COR_V16_LANES <= np; idx += COR_V16_LANES) {
             bool same_w = true;
             for (int k = 0; k < COR_V16_LANES; k++) {
@@ -419,258 +423,273 @@ static void* cor_worker_fn(void* arg) {
                     Ps[k] = w->Rcode + p * L;
                     Ws[k] = w->Ccode + w->plo[p];
                 }
-                semi_global_simd(Ps, L, Ws, W_pil, &w->pen, vH, vA, vWt, best_pil + idx);
+                semi_global_simd(Ps, L, Ws, W_pil, &w->pen, v.H, v.A, v.Wt, sc->best + idx);
             } else {
                 for (int k = 0; k < COR_V16_LANES; k++) {
                     const size_t p = w->p_lo + idx + (size_t)k;
-                    best_pil[idx + (size_t)k] =
-                        semi_global_scalar(w->Rcode + p * L, L, w->Ccode + w->plo[p], (size_t)(w->phi[p] - w->plo[p]),
-                                           &w->pen, sc_H, sc_A);
+
+                    sc->best[idx + (size_t)k] = cor_pilot_scalar(w, sc, p);
+                }
+            }
+        }
+        cor_vectors_free(&v);
+    }
+#endif
+    for (; idx < np; idx++) sc->best[idx] = cor_pilot_scalar(w, sc, w->p_lo + idx);
+    return true;
+}
+
+typedef struct {
+    size_t p;
+    int64_t lo, hi, best;
+} cor_candidate_t;
+
+// Widen SIMD windows to a common length only when each still contains its
+// original interval. Short batches and windows that do not fit run scalar.
+#if COR_SIMD
+static bool cor_candidates_simd(const cor_worker_t* w, const cor_candidate_t* cand, cor_vectors_t* v) {
+    const size_t L = CORRIDOR_PIECE;
+    size_t width = 0;
+    for (int k = 0; k < COR_V16_LANES; k++) width = MAX2(width, (size_t)(cand[k].hi - cand[k].lo));
+    const uint8_t *Ps[COR_V16_LANES], *Ws[COR_V16_LANES];
+    for (int k = 0; k < COR_V16_LANES; k++) {
+        const int64_t lo = cor_min2(cand[k].lo, (int64_t)w->len_cols - (int64_t)width);
+        if (lo < 0 || lo + (int64_t)width < cand[k].hi) return false;
+        Ps[k] = w->Rcode + cand[k].p * L;
+        Ws[k] = w->Ccode + lo;
+    }
+    int64_t vals[COR_V16_LANES];
+    semi_global_simd(Ps, L, Ws, width, &w->pen, v->H, v->A, v->Wt, vals);
+    for (int k = 0; k < COR_V16_LANES; k++) w->f_floor[cand[k].p] = cor_max2(0, cor_min2(cand[k].best, vals[k]));
+    return true;
+}
+#endif
+
+static void cor_candidates_scalar(const cor_worker_t* w, cor_scratch_t* sc, const cor_candidate_t* cand, int count) {
+    const size_t L = CORRIDOR_PIECE;
+    for (int k = 0; k < count; k++) {
+        const cor_candidate_t* c = &cand[k];
+        const int64_t val = semi_global_scalar(w->Rcode + c->p * L, L, w->Ccode + c->lo, (size_t)(c->hi - c->lo),
+                                               &w->pen, sc->H, sc->A);
+        w->f_floor[c->p] = cor_max2(0, cor_min2(c->best, val));
+    }
+}
+
+enum { COR_K = 8, COR_BIN = 128, COR_EXTRA = 512 };
+typedef struct {
+    size_t count;
+    uint16_t* hits;
+    uint32_t* stamps;
+    uint32_t stamp;
+} cor_bins_t;
+
+typedef struct {
+    int64_t rlo, rhi, max_b_len;
+    size_t bin_lo, bin_hi;
+} cor_range_t;
+
+// Each disjoint word contributes at most one hit per bin, even if it
+// occurs many times. Highly repetitive words count for every bin.
+static size_t cor_bin_hits(const cor_worker_t* w, cor_bins_t* bins, size_t a0, const cor_range_t* range) {
+    const size_t K = COR_K, q = CORRIDOR_PIECE / COR_K;
+    const size_t bin_lo = range->bin_lo, bin_hi = range->bin_hi;
+    const int64_t rlo = range->rlo, rhi = range->rhi, max_b_len = range->max_b_len;
+    uint16_t* bin_hits = bins->hits;
+    uint32_t* bin_stamp = bins->stamps;
+    uint32_t stamp = bins->stamp;
+    memset(bin_hits + bin_lo, 0, (bin_hi - bin_lo + 1) * sizeof(uint16_t));
+    size_t free_kmers = 0;
+    for (size_t qi = 0; qi < q; qi++) {
+        uint32_t kkey = 0;
+        bool valid_k = true;
+        for (size_t t = 0; t < K; t++) {
+            const uint8_t c = w->Rcode[a0 + qi * K + t];
+            if (c >= 4) {
+                valid_k = false;
+                break;
+            }
+            kkey = (kkey << 2) | (uint32_t)c;
+        }
+        if (!valid_k) continue; // unmatched char can NEVER match in col_seq!
+        const uint32_t s0 = w->k_off[kkey], s1 = w->k_off[kkey + 1];
+        if (s1 - s0 > 256) {
+            free_kmers++;
+            continue;
+        }
+        stamp++;
+        if (stamp == 0) {
+            memset(bin_stamp, 0, bins->count * sizeof(uint32_t));
+            stamp = 1;
+        }
+        for (uint32_t kidx = s0; kidx < s1; kidx++) {
+            const int64_t pos = (int64_t)w->k_pos[kidx];
+            if (pos + (int64_t)K <= rlo || pos >= rhi) continue;
+            int64_t u_hi = pos / (int64_t)COR_BIN;
+            const int64_t num = pos + (int64_t)K - max_b_len;
+            int64_t u_lo = num <= 0 ? 0 : (num + (int64_t)COR_BIN - 1) / (int64_t)COR_BIN - 1;
+            if (u_lo < (int64_t)bin_lo) u_lo = (int64_t)bin_lo;
+            if (u_hi > (int64_t)bin_hi) u_hi = (int64_t)bin_hi;
+            for (int64_t u = u_lo; u <= u_hi; u++) {
+                if (bin_stamp[u] != stamp) {
+                    bin_stamp[u] = stamp;
+                    bin_hits[u]++;
                 }
             }
         }
     }
-#endif
-    for (; idx < np; idx++) {
-        const size_t p = w->p_lo + idx;
-        best_pil[idx] = semi_global_scalar(w->Rcode + p * L, L, w->Ccode + w->plo[p], (size_t)(w->phi[p] - w->plo[p]),
-                                           &w->pen, sc_H, sc_A);
+
+    bins->stamp = stamp;
+    return free_kmers;
+}
+
+// Either certify the floor directly or return one compact window to score.
+static bool cor_check_bins(const cor_worker_t* w, cor_bins_t* bins, size_t p, int64_t best,
+                           cor_candidate_t* candidate) {
+    const size_t L = CORRIDOR_PIECE, q = L / COR_K;
+    const int64_t D = (int64_t)w->D, bw = (int64_t)w->lem1_bw;
+    const int64_t c_seed = w->pen.c_seed, O = w->pen.O, G = w->pen.G;
+    const size_t a0 = p * L;
+    const int64_t rlo = cor_max2(0, (int64_t)a0 + cor_min2(0, D) - bw);
+    const int64_t rhi = cor_min2((int64_t)w->len_cols, (int64_t)(a0 + L) + cor_max2(0, D) + bw);
+
+    // Any alignment with penalty < best has length <= L + (best-1)/G < L + best/G + 1
+    const int64_t max_b_len = (int64_t)L + best / G + 1;
+    const size_t bin_lo = (size_t)rlo / COR_BIN;
+    const size_t bin_hi = (size_t)(rhi > 0 ? rhi - 1 : 0) / COR_BIN;
+
+    const cor_range_t range = {rlo, rhi, max_b_len, bin_lo, bin_hi};
+    const size_t free_kmers = cor_bin_hits(w, bins, a0, &range);
+    const int64_t cov_lo = w->plo[p], cov_hi = w->phi[p] - max_b_len;
+    int64_t min_fail_lb = best;
+    size_t nfail = 0;
+    int64_t fail_lo = -1, fail_hi = -1;
+    for (size_t u = bin_lo; u <= bin_hi; u++) {
+        const int64_t b1_lo = cor_max2(rlo, (int64_t)u * COR_BIN);
+        const int64_t b1_hi = cor_min2(rhi, ((int64_t)u + 1) * COR_BIN);
+        if (b1_lo >= cov_lo && b1_hi - 1 <= cov_hi) continue;
+        const int64_t hits = (int64_t)bins->hits[u] + (int64_t)free_kmers;
+        const int64_t lb = ((int64_t)q - hits) * c_seed - O;
+        if (lb < best) {
+            nfail++;
+            if (fail_lo < 0) fail_lo = b1_lo;
+            fail_hi = b1_hi;
+            if (lb < min_fail_lb) min_fail_lb = lb;
+        }
     }
 
-    // Phase 2: Certify all non-pilot positions in the Lemma 1 reachable interval
-    if (w->use_kmer) {
-        enum { K = 8, S_B = 128 };
-        const size_t q = L / K; // 64 disjoint 8-mers
-        const size_t nbins = (w->len_cols + S_B - 1) / S_B;
-        uint16_t* bin_hits = aln_malloc(nbins * sizeof(uint16_t));
-        uint32_t* bin_stamp = aln_calloc(nbins, sizeof(uint32_t));
-        if (bin_hits == NULL || bin_stamp == NULL) {
-            free(bin_hits);
-            free(bin_stamp);
-            free(best_pil);
-            free(sc_H);
-            free(sc_A);
-#if COR_SIMD
-            free(vH);
-            free(vA);
-            free(vWt);
-#endif
-            w->nomem = true;
-            return NULL;
+    if (nfail > 0 && nfail <= 8) {
+        const int64_t hi = cor_min2(rhi, fail_hi + max_b_len);
+        if (hi > fail_lo && (size_t)(hi - fail_lo) <= w->W_pil + COR_EXTRA) {
+            *candidate = (cor_candidate_t){p, fail_lo, hi, best};
+            return true;
         }
-        uint32_t stamp = 0;
-        const int64_t D = (int64_t)w->D, bw = (int64_t)w->lem1_bw;
-        const int64_t c_seed = w->pen.c_seed, O = w->pen.O, G = w->pen.G;
+    }
+    w->f_floor[p] = cor_max2(0, min_fail_lb);
+    return false;
+}
 
-        // Batch failing straddle windows for COR_V16_LANES-at-a-time SIMD DP
-        const size_t W_cand_cap = W_pil + 512;
-        size_t cand_p[COR_V16_LANES] = {0};
-        int64_t cand_wlo[COR_V16_LANES] = {0}, cand_whi[COR_V16_LANES] = {0}, cand_best[COR_V16_LANES] = {0};
-        int ncand = 0;
+static bool cor_certify_kmers(const cor_worker_t* w, cor_scratch_t* sc) {
+    const size_t nbins = (w->len_cols + COR_BIN - 1) / COR_BIN;
+    cor_bins_t bins = {
+        .count = nbins, .hits = aln_malloc(nbins * sizeof(uint16_t)), .stamps = aln_calloc(nbins, sizeof(uint32_t))};
+    if (!bins.hits || !bins.stamps) {
+        free(bins.hits);
+        free(bins.stamps);
+        return false;
+    }
+    cor_candidate_t cand[COR_V16_LANES] = {0};
+    int count = 0;
 #if COR_SIMD
-        cor_v16_t* cH = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_cand_cap + 1) * sizeof(cor_v16_t)) : NULL;
-        cor_v16_t* cA = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_cand_cap + 1) * sizeof(cor_v16_t)) : NULL;
-        cor_v16_t* cWt = w->use_i16 ? aln_aligned_alloc(sizeof(cor_v16_t), (W_cand_cap + 1) * sizeof(cor_v16_t)) : NULL;
+    cor_vectors_t v = {0};
+    const bool vectorise = w->use_i16 && cor_vectors_alloc(&v, w->W_pil + COR_EXTRA);
 #endif
-
-        for (size_t i = 0; i < np; i++) {
-            const size_t p = w->p_lo + i;
-            const size_t a0 = p * L;
-            const int64_t rlo = cor_max2(0, (int64_t)a0 + cor_min2(0, D) - bw);
-            const int64_t rhi = cor_min2((int64_t)w->len_cols, (int64_t)(a0 + L) + cor_max2(0, D) + bw);
-            int64_t best = best_pil[i];
-            // Any alignment with penalty < best has length <= L + (best-1)/G < L + best/G + 1
-            const int64_t max_b_len = (int64_t)L + best / G + 1;
-            const size_t bin_lo = (size_t)rlo / S_B;
-            const size_t bin_hi = (size_t)(rhi > 0 ? rhi - 1 : 0) / S_B;
-            memset(bin_hits + bin_lo, 0, (bin_hi - bin_lo + 1) * sizeof(uint16_t));
-
-            const int64_t cov_lo = w->plo[p];
-            const int64_t cov_hi = w->phi[p] - max_b_len;
-
-            size_t free_kmers = 0;
-            for (size_t qi = 0; qi < q; qi++) {
-                uint32_t kkey = 0;
-                bool valid_k = true;
-                for (size_t t = 0; t < K; t++) {
-                    const uint8_t c = w->Rcode[a0 + qi * K + t];
-                    if (c >= 4) {
-                        valid_k = false;
-                        break;
-                    }
-                    kkey = (kkey << 2) | (uint32_t)c;
-                }
-                if (!valid_k) continue; // unmatched char can NEVER match in col_seq!
-                const uint32_t s0 = w->k_off[kkey], s1 = w->k_off[kkey + 1];
-                if (s1 - s0 > 256) {
-                    free_kmers++;
-                    continue;
-                }
-                stamp++;
-                if (stamp == 0) {
-                    memset(bin_stamp, 0, nbins * sizeof(uint32_t));
-                    stamp = 1;
-                }
-                for (uint32_t kidx = s0; kidx < s1; kidx++) {
-                    const int64_t pos = (int64_t)w->k_pos[kidx];
-                    if (pos + (int64_t)K <= rlo || pos >= rhi) continue;
-                    int64_t u_hi = pos / (int64_t)S_B;
-                    const int64_t num = pos + (int64_t)K - max_b_len;
-                    int64_t u_lo = num <= 0 ? 0 : (num + (int64_t)S_B - 1) / (int64_t)S_B - 1;
-                    if (u_lo < (int64_t)bin_lo) u_lo = (int64_t)bin_lo;
-                    if (u_hi > (int64_t)bin_hi) u_hi = (int64_t)bin_hi;
-                    for (int64_t u = u_lo; u <= u_hi; u++) {
-                        if (bin_stamp[u] != stamp) {
-                            bin_stamp[u] = stamp;
-                            bin_hits[u]++;
-                        }
-                    }
-                }
-            }
-
-            int64_t min_fail_lb = best;
-            size_t nfail = 0;
-            int64_t fail_lo = -1, fail_hi = -1;
-            for (size_t u = bin_lo; u <= bin_hi; u++) {
-                const int64_t b1_lo = cor_max2(rlo, (int64_t)u * S_B);
-                const int64_t b1_hi = cor_min2(rhi, ((int64_t)u + 1) * S_B);
-                if (b1_lo >= cov_lo && b1_hi - 1 <= cov_hi) continue;
-                const int64_t hits = (int64_t)bin_hits[u] + (int64_t)free_kmers;
-                const int64_t lb = ((int64_t)q - hits) * c_seed - O;
-                if (lb < best) {
-                    nfail++;
-                    if (fail_lo < 0) fail_lo = b1_lo;
-                    fail_hi = b1_hi;
-                    if (lb < min_fail_lb) min_fail_lb = lb;
-                }
-            }
-            int64_t floor_p = min_fail_lb;
-            // If EVERY failing bin lies within a single compact window [fail_lo, fail_hi),
-            // queue for batched SIMD exact semi-global DP (widening slightly within
-            // [0, len_cols] only increases the covered region, preserving admissibility).
-            bool queued = false;
-            if (nfail > 0 && nfail <= 8) {
-                const int64_t wlo = fail_lo;
-                const int64_t whi = cor_min2(rhi, fail_hi + max_b_len);
-                if (whi > wlo && (size_t)(whi - wlo) <= W_cand_cap) {
+    for (size_t p = w->p_lo; p < w->p_hi; p++) {
+        if (!cor_check_bins(w, &bins, p, sc->best[p - w->p_lo], &cand[count])) continue;
+        count++;
 #if COR_SIMD
-                    if (w->use_i16 && cH != NULL && cA != NULL && cWt != NULL) {
-                        cand_p[ncand] = p;
-                        cand_wlo[ncand] = wlo;
-                        cand_whi[ncand] = whi;
-                        cand_best[ncand] = best;
-                        ncand++;
-                        queued = true;
-                        if (ncand == COR_V16_LANES) {
-                            size_t max_w = 0;
-                            for (int k = 0; k < COR_V16_LANES; k++) {
-                                const size_t wl = (size_t)(cand_whi[k] - cand_wlo[k]);
-                                if (wl > max_w) max_w = wl;
-                            }
-                            bool all_fit = true;
-                            const uint8_t *Ps[COR_V16_LANES], *Ws[COR_V16_LANES];
-                            for (int k = 0; k < COR_V16_LANES; k++) {
-                                int64_t lo_k = cand_wlo[k];
-                                if (lo_k + (int64_t)max_w > (int64_t)w->len_cols)
-                                    lo_k = (int64_t)w->len_cols - (int64_t)max_w;
-                                if (lo_k < 0 || lo_k > cand_wlo[k] || lo_k + (int64_t)max_w < cand_whi[k]) {
-                                    all_fit = false;
-                                    break;
-                                }
-                                Ps[k] = w->Rcode + cand_p[k] * L;
-                                Ws[k] = w->Ccode + lo_k;
-                            }
-                            if (all_fit) {
-                                int64_t vals[COR_V16_LANES];
-                                semi_global_simd(Ps, L, Ws, max_w, &w->pen, cH, cA, cWt, vals);
-                                for (int k = 0; k < COR_V16_LANES; k++)
-                                    w->f_floor[cand_p[k]] = cor_max2(0, cor_min2(cand_best[k], vals[k]));
-                            } else {
-                                for (int k = 0; k < COR_V16_LANES; k++) {
-                                    const int64_t val =
-                                        semi_global_scalar(w->Rcode + cand_p[k] * L, L, w->Ccode + cand_wlo[k],
-                                                           (size_t)(cand_whi[k] - cand_wlo[k]), &w->pen, sc_H, sc_A);
-                                    w->f_floor[cand_p[k]] = cor_max2(0, cor_min2(cand_best[k], val));
-                                }
-                            }
-                            ncand = 0;
-                        }
-                    }
-#endif
-                    if (!queued) {
-                        const int64_t val = semi_global_scalar(w->Rcode + a0, L, w->Ccode + wlo, (size_t)(whi - wlo),
-                                                               &w->pen, sc_H, sc_A);
-                        floor_p = cor_min2(best, val);
-                    }
-                }
-            }
-            if (!queued) w->f_floor[p] = cor_max2(0, floor_p);
-        }
-        // Flush remaining queued straddle candidates
-        for (int k = 0; k < ncand; k++) {
-            const int64_t val = semi_global_scalar(w->Rcode + cand_p[k] * L, L, w->Ccode + cand_wlo[k],
-                                                   (size_t)(cand_whi[k] - cand_wlo[k]), &w->pen, sc_H, sc_A);
-            w->f_floor[cand_p[k]] = cor_max2(0, cor_min2(cand_best[k], val));
-        }
-#if COR_SIMD
-        free(cH);
-        free(cA);
-        free(cWt);
-#endif
-        free(bin_hits);
-        free(bin_stamp);
-    } else {
-        // Myers bit-parallel Levenshtein filter across Lemma 1 reachable interval
-        const int64_t D = (int64_t)w->D, bw = (int64_t)w->lem1_bw;
-        const int64_t G = w->pen.G, c_edit = w->pen.c_edit;
-#if COR_SIMD
-        for (size_t i = 0; i < np; i += COR_MYERS_LANES) {
-            const uint8_t* Ps[COR_MYERS_LANES];
-            size_t sk_lo[COR_MYERS_LANES], sk_hi[COR_MYERS_LANES];
-            size_t j0 = w->len_cols, j1 = 0;
-            for (int k = 0; k < COR_MYERS_LANES; k++) {
-                const size_t ii = (i + (size_t)k < np) ? (i + (size_t)k) : i;
-                const size_t p = w->p_lo + ii;
-                Ps[k] = w->Rcode + p * L;
-                const int64_t rlo = cor_max2(0, (int64_t)(p * L) + cor_min2(0, D) - bw);
-                const int64_t rhi = cor_min2((int64_t)w->len_cols, (int64_t)((p + 1) * L) + cor_max2(0, D) + bw);
-                if ((size_t)rlo < j0) j0 = (size_t)rlo;
-                if ((size_t)rhi > j1) j1 = (size_t)rhi;
-                const int64_t mb = (int64_t)L + best_pil[ii] / G + 1;
-                sk_lo[k] = (size_t)cor_min2(w->phi[p], w->plo[p] + mb);
-                sk_hi[k] = (size_t)w->phi[p];
-            }
-            int mn[COR_MYERS_LANES];
-            myers_512_vec(Ps, w->nclasses, w->Ccode, j0, j1, sk_lo, sk_hi, mn);
-            for (int k = 0; k < COR_MYERS_LANES && i + (size_t)k < np; k++) {
-                const size_t ii = i + (size_t)k;
-                const size_t p = w->p_lo + ii;
-                w->f_floor[p] = cor_max2(0, cor_min2(best_pil[ii], (int64_t)mn[k] * c_edit));
+        if (vectorise) {
+            if (count < COR_V16_LANES) continue;
+            if (cor_candidates_simd(w, cand, &v)) {
+                count = 0;
+                continue;
             }
         }
-#else
-        for (size_t i = 0; i < np; i++) {
-            const size_t p = w->p_lo + i;
+#endif
+        cor_candidates_scalar(w, sc, cand, count);
+        count = 0;
+    }
+    cor_candidates_scalar(w, sc, cand, count);
+#if COR_SIMD
+    cor_vectors_free(&v);
+#endif
+    free(bins.hits);
+    free(bins.stamps);
+    return true;
+}
+
+static void cor_certify_myers(const cor_worker_t* w, const int64_t* best_pil) {
+    const size_t L = CORRIDOR_PIECE, np = w->p_hi - w->p_lo;
+    // Myers bit-parallel Levenshtein filter across Lemma 1 reachable interval
+    const int64_t D = (int64_t)w->D, bw = (int64_t)w->lem1_bw;
+    const int64_t G = w->pen.G, c_edit = w->pen.c_edit;
+#if COR_SIMD
+    for (size_t i = 0; i < np; i += COR_MYERS_LANES) {
+        const uint8_t* Ps[COR_MYERS_LANES];
+        size_t sk_lo[COR_MYERS_LANES], sk_hi[COR_MYERS_LANES];
+        size_t j0 = w->len_cols, j1 = 0;
+        for (int k = 0; k < COR_MYERS_LANES; k++) {
+            const size_t ii = (i + (size_t)k < np) ? (i + (size_t)k) : i;
+            const size_t p = w->p_lo + ii;
+            Ps[k] = w->Rcode + p * L;
             const int64_t rlo = cor_max2(0, (int64_t)(p * L) + cor_min2(0, D) - bw);
             const int64_t rhi = cor_min2((int64_t)w->len_cols, (int64_t)((p + 1) * L) + cor_max2(0, D) + bw);
-            const int64_t mb = (int64_t)L + best_pil[i] / G + 1;
-            const size_t sk_lo = (size_t)cor_min2(w->phi[p], w->plo[p] + mb);
-            const size_t sk_hi = (size_t)w->phi[p];
-            const int mn =
-                myers_512_scalar(w->Rcode + p * L, w->nclasses, w->Ccode, (size_t)rlo, (size_t)rhi, sk_lo, sk_hi);
-            w->f_floor[p] = cor_max2(0, cor_min2(best_pil[i], (int64_t)mn * c_edit));
+            if ((size_t)rlo < j0) j0 = (size_t)rlo;
+            if ((size_t)rhi > j1) j1 = (size_t)rhi;
+            const int64_t mb = (int64_t)L + best_pil[ii] / G + 1;
+            sk_lo[k] = (size_t)cor_min2(w->phi[p], w->plo[p] + mb);
+            sk_hi[k] = (size_t)w->phi[p];
         }
-#endif
+        int mn[COR_MYERS_LANES];
+        myers_512_vec(Ps, w->nclasses, w->Ccode, j0, j1, sk_lo, sk_hi, mn);
+        for (int k = 0; k < COR_MYERS_LANES && i + (size_t)k < np; k++) {
+            const size_t ii = i + (size_t)k;
+            const size_t p = w->p_lo + ii;
+            w->f_floor[p] = cor_max2(0, cor_min2(best_pil[ii], (int64_t)mn[k] * c_edit));
+        }
     }
-
-    free(best_pil);
-    free(sc_H);
-    free(sc_A);
-#if COR_SIMD
-    free(vH);
-    free(vA);
-    free(vWt);
+#else
+    for (size_t i = 0; i < np; i++) {
+        const size_t p = w->p_lo + i;
+        const int64_t rlo = cor_max2(0, (int64_t)(p * L) + cor_min2(0, D) - bw);
+        const int64_t rhi = cor_min2((int64_t)w->len_cols, (int64_t)((p + 1) * L) + cor_max2(0, D) + bw);
+        const int64_t mb = (int64_t)L + best_pil[i] / G + 1;
+        const size_t sk_lo = (size_t)cor_min2(w->phi[p], w->plo[p] + mb);
+        const size_t sk_hi = (size_t)w->phi[p];
+        const int mn =
+            myers_512_scalar(w->Rcode + p * L, w->nclasses, w->Ccode, (size_t)rlo, (size_t)rhi, sk_lo, sk_hi);
+        w->f_floor[p] = cor_max2(0, cor_min2(best_pil[i], (int64_t)mn * c_edit));
+    }
 #endif
+}
+
+static void* cor_worker_fn(void* arg) {
+    cor_worker_t* w = arg;
+    const size_t np = w->p_hi - w->p_lo;
+    if (np == 0) return NULL;
+    const size_t bytes = (w->W_pil + 1024) * sizeof(int64_t);
+    cor_scratch_t sc;
+    sc.best = aln_malloc(np * sizeof(int64_t));
+    sc.H = aln_malloc(bytes);
+    sc.A = aln_malloc(bytes);
+    if (!sc.best || !sc.H || !sc.A || !cor_score_pilots(w, &sc))
+        w->nomem = true;
+    else if (w->use_kmer)
+        w->nomem = !cor_certify_kmers(w, &sc);
+    else
+        cor_certify_myers(w, sc.best);
+    free(sc.best);
+    free(sc.H);
+    free(sc.A);
     return NULL;
 }
 

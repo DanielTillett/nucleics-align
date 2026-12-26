@@ -46,7 +46,7 @@ typedef struct {
 
     // NW specific
     bool print_matrices, print_scores;
-    bool zam_stle_output;
+    bool zam_style_output;
     bool linear_space;         // Hirschberg / Myers-Miller
     bool score_only;           // print the score without the alignment
     bool linear_fallback;      // linear space if too big for the matrices

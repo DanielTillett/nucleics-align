@@ -131,25 +131,29 @@ static long long wfa_gcd(long long a, long long b) {
     return a;
 }
 
+static inline int32_t wf_matching_bytes(const uint8_t* a, const uint8_t* b) {
+    uint64_t x, y;
+    memcpy(&x, a, 8);
+    memcpy(&y, b, 8);
+    const uint64_t d = x ^ y;
+    if (d == 0) return 8;
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    return __builtin_ctzll(d) >> 3;
+#else
+    int32_t same = 0;
+    while (a[same] == b[same]) same++;
+    return same;
+#endif
+}
+
 // Matching letters from h, v on: their number. Letters are class numbers
 // with 8 different padding bytes after each sequence, so words of 8 can be
 // compared without bounds checks
 static inline int32_t wf_extend(const uint8_t* a, const uint8_t* b, int32_t v, int32_t h) {
     int32_t start = h;
     for (;;) {
-        uint64_t x, y;
-        memcpy(&x, a + v, 8);
-        memcpy(&y, b + h, 8);
-        uint64_t d = x ^ y;
-        if (d != 0) {
-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-            int32_t same = __builtin_ctzll(d) >> 3;
-#else
-            int32_t same = 0;
-            while (a[v + same] == b[h + same]) same++;
-#endif
-            return h + same - start;
-        }
+        const int32_t same = wf_matching_bytes(a + v, b + h);
+        if (same < 8) return h + same - start;
         v += 8;
         h += 8;
     }
@@ -246,6 +250,34 @@ static bool wfa_setup(const sub_table_t* table, const scoring_t* scoring, const 
     memset(pair->a + len_a, 0xFE, 32);
     memset(pair->b + len_b, 0xFF, 32);
     return true;
+}
+
+typedef struct {
+    const wavefront_t *mx, *mo, *ie, *de;
+    int32_t m, nb;
+} wf_sources_t;
+
+// Scalar recurrence for the ordinary fill and both edges of the SIMD interior.
+// Return the match offset before extending the run of equal letters.
+static inline int32_t wf_advance(const wf_sources_t* src, wf_slot_t* cur, int32_t k) {
+    const int32_t m = src->m, nb = src->nb, lo = cur->m.lo;
+    // Insertion (a letter of b): from k-1, one along b
+    int32_t vi = wf_get(src->mo, k - 1), ei = wf_get(src->ie, k - 1);
+    int32_t ins = (vi > ei ? vi : ei) + 1;
+    if (ins > nb || ins - k > m || ins < 0) ins = WFA_NONE;
+    // Deletion (a letter of a): from k+1, at the same h
+    int32_t vd = wf_get(src->mo, k + 1), ed = wf_get(src->de, k + 1);
+    int32_t del = vd > ed ? vd : ed;
+    if (del - k > m || del < 0) del = WFA_NONE;
+    // Mismatch: along k
+    int32_t sub = wf_get(src->mx, k) + 1;
+    if (sub > nb || sub - k > m || sub < 0) sub = WFA_NONE;
+    int32_t best = sub > ins ? sub : ins;
+    best = best > del ? best : del;
+    cur->i.off[k - lo] = ins;
+    cur->d.off[k - lo] = del;
+
+    return best >= 0 && best - k >= 0 ? best : WFA_NONE;
 }
 
 // The wavefronts of a pair, score by score, until one reaches the last
@@ -351,29 +383,15 @@ static long long wfa_fill(const wfa_pair_t* pair, size_t budget, bool keep, wf_s
                 *nomem = true;
                 break;
             }
+            const wf_sources_t src = {mx, mo, ie, de, m, nb};
             for (k = lo; k <= hi; k++) {
-                // Insertion (a letter of b): from k-1, one along b
-                int32_t vi = wf_get(mo, k - 1), ei = wf_get(ie, k - 1);
-                int32_t ins = (vi > ei ? vi : ei) + 1;
-                if (ins > nb || ins - k > m || ins < 0) ins = WFA_NONE;
-                // Deletion (a letter of a): from k+1, at the same h
-                int32_t vd = wf_get(mo, k + 1), ed = wf_get(de, k + 1);
-                int32_t del = vd > ed ? vd : ed;
-                if (del - k > m || del < 0) del = WFA_NONE;
-                // Mismatch: along k
-                int32_t sub = wf_get(mx, k) + 1;
-                if (sub > nb || sub - k > m || sub < 0) sub = WFA_NONE;
-                int32_t best = sub > ins ? sub : ins;
-                best = best > del ? best : del;
-                cur->i.off[k - lo] = ins;
-                cur->d.off[k - lo] = del;
-                if (best >= 0 && best - k >= 0) {
+                int32_t best = wf_advance(&src, cur, k);
+                if (best >= 0) {
                     int32_t run = wf_extend(pair->a, pair->b, best - k, best);
                     // (kept wavefronts count as cells, not as letters compared)
                     if (!keep) work += (size_t)run / 8;
                     best += run;
-                } else
-                    best = WFA_NONE;
+                }
                 cur->m.off[k - lo] = best;
             }
             wf_trim(&cur->m);
@@ -492,19 +510,8 @@ static size_t wfa_trace(const wfa_pair_t* pair, const wf_slot_t* slots, long lon
 static inline int32_t wf_extend_lim(const uint8_t* a, const uint8_t* b, int32_t v, int32_t h, int32_t m, int32_t nb) {
     int32_t start = h;
     while (v + 8 <= m && h + 8 <= nb) {
-        uint64_t x, y;
-        memcpy(&x, a + v, 8);
-        memcpy(&y, b + h, 8);
-        uint64_t d = x ^ y;
-        if (d != 0) {
-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-            int32_t same = __builtin_ctzll(d) >> 3;
-#else
-            int32_t same = 0;
-            while (a[v + same] == b[h + same]) same++;
-#endif
-            return h + same - start;
-        }
+        const int32_t same = wf_matching_bytes(a + v, b + h);
+        if (same < 8) return h + same - start;
         v += 8;
         h += 8;
     }
@@ -848,22 +855,11 @@ static size_t wf_step(const wf_dir_t* d, long long s, int32_t* max_h) {
         if (!wf_null_ensure(null_wf, (size_t)(in_hi - in_lo) + 1)) return SIZE_MAX;
     }
 
+    const wf_sources_t src = {mx, mo, ie, de, m, nb};
     // Loop 1a: boundary diagonals before in_lo
     const int32_t b_end = in_lo <= in_hi ? in_lo - 1 : hi;
     for (k = lo; k <= b_end; k++) {
-        int32_t vi = wf_get(mo, k - 1), ei = wf_get(ie, k - 1);
-        int32_t ins = (vi > ei ? vi : ei) + 1;
-        if (ins > nb || ins - k > m || ins < 0) ins = WFA_NONE;
-        int32_t vd = wf_get(mo, k + 1), ed = wf_get(de, k + 1);
-        int32_t del = vd > ed ? vd : ed;
-        if (del - k > m || del < 0) del = WFA_NONE;
-        int32_t sub = wf_get(mx, k) + 1;
-        if (sub > nb || sub - k > m || sub < 0) sub = WFA_NONE;
-        int32_t best = sub > ins ? sub : ins;
-        best = best > del ? best : del;
-        ioff[k - lo] = ins;
-        doff[k - lo] = del;
-        moff[k - lo] = (best >= 0 && best - k >= 0) ? best : WFA_NONE;
+        moff[k - lo] = wf_advance(&src, cur, k);
     }
     // Loop 1b: hot interior (zero bounds checks, AVX2/SSE4.1/SSE2 multi-versioned)
     if (in_lo <= in_hi) {
@@ -877,19 +873,7 @@ static size_t wf_step(const wf_dir_t* d, long long s, int32_t* max_h) {
         wf_compute_interior(in_lo, in_len, m, nb, mxp, molp, morp, iep, dep, moff + off_d, ioff + off_d, doff + off_d);
         // Loop 1c: boundary diagonals after in_hi
         for (k = in_hi + 1; k <= hi; k++) {
-            int32_t vi = wf_get(mo, k - 1), ei = wf_get(ie, k - 1);
-            int32_t ins = (vi > ei ? vi : ei) + 1;
-            if (ins > nb || ins - k > m || ins < 0) ins = WFA_NONE;
-            int32_t vd = wf_get(mo, k + 1), ed = wf_get(de, k + 1);
-            int32_t del = vd > ed ? vd : ed;
-            if (del - k > m || del < 0) del = WFA_NONE;
-            int32_t sub = wf_get(mx, k) + 1;
-            if (sub > nb || sub - k > m || sub < 0) sub = WFA_NONE;
-            int32_t best = sub > ins ? sub : ins;
-            best = best > del ? best : del;
-            ioff[k - lo] = ins;
-            doff[k - lo] = del;
-            moff[k - lo] = (best >= 0 && best - k >= 0) ? best : WFA_NONE;
+            moff[k - lo] = wf_advance(&src, cur, k);
         }
     }
     // Loop 2: match extension (32-byte AVX2 / 16-byte NEON where supported, else 8-byte scalar)

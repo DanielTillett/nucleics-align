@@ -211,7 +211,7 @@ static int64_t cuts_credit(int64_t X, int64_t O, int64_t gamma, int64_t sigma, s
     return c;
 }
 
-// Open-addressing exact K-mer hash map for B (stores exact key+1, 0 = empty)
+// Open-addressing exact K-mer hash map for A (stores exact key+1, 0 = empty)
 typedef struct {
     uint64_t key1; // key + 1 (0 = empty)
     uint32_t pos;  // 0-based position in B, or UINT32_MAX if >= 2 occurrences
@@ -383,11 +383,248 @@ typedef struct {
     uint32_t abs_before;
 } cand_t;
 
-// Evaluate certification condition for a given slope sigma and credit c.
-// Writes certified anchor indices (1..r-1) into cert_idx and returns count.
-static size_t certify_with_slope(size_t r, const size_t* ia, const size_t* ib, const uint32_t* wabs, const int64_t* Pi,
-                                 int64_t sigma, int64_t c, bool strict, int64_t* P, int64_t* pref_min,
-                                 size_t* cert_idx) {
+// Internally A is the shorter input. The class maps follow that ordering.
+typedef struct {
+    const sub_table_t* table;
+    const char *sa, *sb;
+    size_t la, lb, K;
+    const int *cls_sa, *cls_sb;
+    int bits;
+} cuts_pair_t;
+
+typedef struct {
+    size_t r; // segment count, including the final segment to the endpoint
+    size_t *ia, *ib;
+    uint32_t* wabs;
+    int64_t *Pi, *P, *pref_min;
+    size_t* cert_idx;
+    bool* seg_exact;
+} cuts_chain_t;
+
+static void cuts_chain_free(cuts_chain_t* chain) {
+    free(chain->ia);
+    free(chain->ib);
+    free(chain->wabs);
+    free(chain->Pi);
+    free(chain->P);
+    free(chain->pref_min);
+    free(chain->cert_idx);
+    free(chain->seg_exact);
+}
+
+static const uint32_t POS_NONE = UINT32_MAX - 1;
+static const uint32_t POS_MULTI = UINT32_MAX;
+
+static void cuts_index_blocks(const cuts_pair_t* pair, kmer_slot_t* htab, size_t hmask, uint64_t* bfilt,
+                              uint32_t* blk_slot) {
+    const size_t K = pair->K, nblocks = pair->la / K;
+    const int bits = pair->bits;
+    const char* sa = pair->sa;
+    const int* cls_sa = pair->cls_sa;
+    const sub_table_t* table = pair->table;
+    for (size_t blk = 0; blk < nblocks; blk++) {
+        const size_t s = blk * K;
+        uint64_t akey = 0;
+        for (size_t t = 0; t < K; t++) akey = (akey << bits) | (uint64_t)cls_sa[table->code[(unsigned char)sa[s + t]]];
+        const uint64_t key1 = akey + 1;
+        const uint64_t h = mix64(akey);
+        size_t idx = (size_t)h & hmask;
+        bfilt[idx >> 6] |= (uint64_t)1 << (idx & 63);
+        for (;;) {
+            if (htab[idx].key1 == 0) {
+                htab[idx].key1 = key1;
+                htab[idx].pos = POS_NONE;
+                break;
+            }
+            if (htab[idx].key1 == key1) break;
+            idx = (idx + 1) & hmask;
+        }
+        blk_slot[blk] = (uint32_t)idx;
+    }
+}
+
+static void cuts_match_blocks(const cuts_pair_t* pair, kmer_slot_t* htab, size_t hmask, const uint64_t* bfilt) {
+    const size_t K = pair->K, lb = pair->lb;
+    const int bits = pair->bits;
+    const char* sb = pair->sb;
+    const int* cls_sb = pair->cls_sb;
+    const sub_table_t* table = pair->table;
+    const uint64_t kmask = (((uint64_t)1 << ((size_t)bits * K - 1)) << 1) - 1;
+    // Stream all overlapping K-mers of B once to record exact occurrences (0, 1, >1)
+    uint64_t key = 0;
+    for (size_t j = 0; j < lb; j++) {
+        key = ((key << bits) | (uint64_t)cls_sb[table->code[(unsigned char)sb[j]]]) & kmask;
+        if (j + 1 < K) continue;
+        const uint64_t h = mix64(key);
+        size_t idx = (size_t)h & hmask;
+        if (!((bfilt[idx >> 6] >> (idx & 63)) & 1)) continue;
+        const uint64_t key1 = key + 1;
+        for (;;) {
+            if (htab[idx].key1 == 0) break;
+            if (htab[idx].key1 == key1) {
+                if (htab[idx].pos == POS_NONE)
+                    htab[idx].pos = (uint32_t)(j + 1 - K);
+                else
+                    htab[idx].pos = POS_MULTI;
+                break;
+            }
+            idx = (idx + 1) & hmask;
+        }
+    }
+}
+
+static size_t cuts_candidates(const cuts_pair_t* pair, cand_t** result, uint32_t* absent) {
+    const size_t la = pair->la, K = pair->K;
+    // Build compact inverted hash table over A's disjoint K-mers (|A|/K entries,
+    // 10-14x smaller than indexing B) plus a 1-bit-per-bucket prefilter so
+    // streaming B rejects non-matching K-mers in L1/L2 cache.
+    const size_t nblocks = la / K;
+    size_t hcap = 64;
+    while (hcap < nblocks * 2 && hcap < ((size_t)1 << 30)) hcap <<= 1;
+    if (hcap < nblocks + 1) return 0;
+    kmer_slot_t* htab = aln_calloc(hcap, sizeof(kmer_slot_t));
+    uint64_t* bfilt = aln_calloc((hcap + 63) / 64, sizeof(uint64_t));
+    uint32_t* blk_slot = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(uint32_t));
+    if (htab == NULL || bfilt == NULL || blk_slot == NULL) {
+        free(htab);
+        free(bfilt);
+        free(blk_slot);
+        return 0;
+    }
+    const size_t hmask = hcap - 1;
+
+    cuts_index_blocks(pair, htab, hmask, bfilt, blk_slot);
+    cuts_match_blocks(pair, htab, hmask, bfilt);
+    free(bfilt);
+
+    cand_t* cands = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(cand_t));
+    if (cands == NULL) {
+        free(htab);
+        free(blk_slot);
+        return 0;
+    }
+
+    size_t ncands = 0;
+    uint32_t abs_count = 0;
+    for (size_t blk = 0; blk < nblocks; blk++) {
+        const uint32_t bpos = htab[blk_slot[blk]].pos;
+        if (bpos == POS_NONE) {
+            abs_count++;
+        } else if (bpos != POS_MULTI) {
+            cands[ncands].a_pos = (uint32_t)(blk * K);
+            cands[ncands].b_pos = bpos;
+            cands[ncands].abs_before = abs_count;
+            ncands++;
+        }
+    }
+    free(htab);
+    free(blk_slot);
+
+    if (ncands == 0) {
+        free(cands);
+        return 0;
+    }
+
+    *result = cands;
+    *absent = abs_count;
+    return ncands;
+}
+
+static bool cuts_select_chain(const cuts_pair_t* pair, const cand_t* cands, size_t ncands, uint32_t abs_count,
+                              cuts_chain_t* chain) {
+    // Longest strictly increasing subsequence (LIS) on b_pos in O(ncands log ncands)
+    size_t* tail_idx = aln_malloc(ncands * sizeof(size_t));
+    size_t* prev_idx = aln_malloc(ncands * sizeof(size_t));
+    if (tail_idx == NULL || prev_idx == NULL) {
+        free(tail_idx);
+        free(prev_idx);
+        return false;
+    }
+    size_t lis_len = 0;
+    for (size_t i = 0; i < ncands; i++) {
+        const uint32_t bp = cands[i].b_pos;
+        size_t lo = 0, hi = lis_len;
+        while (lo < hi) {
+            const size_t mid = lo + (hi - lo) / 2;
+            if (cands[tail_idx[mid]].b_pos < bp)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        prev_idx[i] = lo > 0 ? tail_idx[lo - 1] : SIZE_MAX;
+        tail_idx[lo] = i;
+        if (lo == lis_len) lis_len++;
+    }
+
+    const size_t r = lis_len + 1;
+    chain->r = r;
+    chain->ia = aln_malloc((r + 1) * sizeof(size_t));
+    chain->ib = aln_malloc((r + 1) * sizeof(size_t));
+    chain->wabs = aln_malloc((r + 1) * sizeof(uint32_t));
+    chain->Pi = aln_malloc((r + 1) * sizeof(int64_t));
+    chain->P = aln_malloc((r + 1) * sizeof(int64_t));
+    chain->pref_min = aln_malloc((r + 1) * sizeof(int64_t));
+    chain->cert_idx = aln_malloc((r + 1) * sizeof(size_t));
+    chain->seg_exact = aln_malloc((r + 1) * sizeof(bool));
+
+    if (!chain->ia || !chain->ib || !chain->wabs || !chain->Pi || !chain->P || !chain->pref_min || !chain->cert_idx ||
+        !chain->seg_exact) {
+        free(tail_idx);
+        free(prev_idx);
+        return false;
+    }
+    size_t *ia = chain->ia, *ib = chain->ib;
+    uint32_t* wabs = chain->wabs;
+    ia[0] = 0;
+    ib[0] = 0;
+    wabs[0] = 0;
+    ia[r] = pair->la;
+    ib[r] = pair->lb;
+    wabs[r] = abs_count;
+    const size_t half_k = pair->K / 2;
+    for (size_t pos = lis_len, cur = tail_idx[lis_len - 1]; pos > 0; pos--) {
+        ia[pos] = (size_t)cands[cur].a_pos + half_k;
+        ib[pos] = (size_t)cands[cur].b_pos + half_k;
+        wabs[pos] = cands[cur].abs_before;
+        cur = prev_idx[cur];
+    }
+    free(tail_idx);
+    free(prev_idx);
+    return true;
+}
+
+static bool cuts_segment_bounds(const cuts_pair_t* pair, const scoring_t* scoring, bool swapped, int64_t smax,
+                                int64_t X, cuts_chain_t* chain) {
+    const size_t *ia = chain->ia, *ib = chain->ib;
+    int64_t* Pi = chain->Pi;
+    bool* seg_exact = chain->seg_exact;
+    // Compute feasible segment upper bounds U_z and prefix sums Pi_z
+    pilot_scratch_t scr = {NULL, 0};
+    Pi[0] = 0;
+    seg_exact[0] = false;
+    bool u_ok = true;
+    for (size_t z = 1; z <= chain->r; z++) {
+        int64_t u = 0;
+        if (!segment_upper_bound(pair->table, scoring, swapped, smax, X, pair->sa + ia[z - 1], ia[z] - ia[z - 1],
+                                 pair->sb + ib[z - 1], ib[z] - ib[z - 1], &scr, &u, &seg_exact[z]) ||
+            !i64_add_ok(Pi[z - 1], u, &Pi[z])) {
+            u_ok = false;
+            break;
+        }
+    }
+    free(scr.buf);
+
+    return u_ok;
+}
+
+// Evaluate certification for one slope. Write certified indices in ascending order.
+static size_t certify_with_slope(cuts_chain_t* chain, int64_t sigma, int64_t c, bool strict) {
+    const size_t r = chain->r;
+    const size_t *ia = chain->ia, *ib = chain->ib;
+    const uint32_t* wabs = chain->wabs;
+    const int64_t* Pi = chain->Pi;
+    int64_t *P = chain->P, *pref_min = chain->pref_min;
+    size_t* cert_idx = chain->cert_idx;
     if (c <= 0) return 0;
     for (size_t z = 0; z <= r; z++) {
         int64_t witnesses = (int64_t)wabs[z] + (int64_t)z; // C_0=0, C_z=c*(W_abs(z)+z), C_r=c*(W_abs(r)+r)
@@ -419,6 +656,50 @@ static size_t certify_with_slope(size_t r, const size_t* ia, const size_t* ib, c
         cert_idx[ncert - 1 - i] = tmp;
     }
     return ncert;
+}
+
+static size_t cuts_certify(cuts_chain_t* chain, int64_t gamma, int64_t c_dir, int64_t c_sym, bool strict) {
+    // Try the higher credit first, preferring the directional slope on ties.
+    const bool directional = c_dir >= c_sym;
+    const size_t n = certify_with_slope(chain, directional ? gamma : 0, directional ? c_dir : c_sym, strict);
+    if (n > 0) return n;
+    return certify_with_slope(chain, directional ? 0 : gamma, directional ? c_sym : c_dir, strict);
+}
+
+static aln_cut_t cuts_point(const cuts_chain_t* chain, size_t z, bool swapped) {
+    return swapped ? (aln_cut_t){chain->ib[z], chain->ia[z]} : (aln_cut_t){chain->ia[z], chain->ib[z]};
+}
+
+// Drop a cut only when the spans on both sides match exactly. If the
+// prefix counts cannot be allocated, retain every certified cut.
+static bool cuts_emit(const cuts_chain_t* chain, size_t ncert, bool swapped, aln_cut_t** cuts_out, size_t* ncuts_out) {
+    if (ncert == 0) return false;
+    aln_cut_t* out = aln_malloc((ncert + 2) * sizeof(*out));
+    if (out == NULL) return false;
+    size_t* non_exact = aln_malloc((chain->r + 1) * sizeof(*non_exact));
+    if (non_exact != NULL) {
+        non_exact[0] = 0;
+        for (size_t z = 1; z <= chain->r; z++) non_exact[z] = non_exact[z - 1] + (chain->seg_exact[z] ? 0 : 1);
+    }
+    size_t m = 0, prev = 0;
+    out[m++] = cuts_point(chain, 0, swapped);
+    for (size_t i = 0; i < ncert; i++) {
+        const size_t h = chain->cert_idx[i];
+        const size_t next = i + 1 < ncert ? chain->cert_idx[i + 1] : chain->r;
+        // The prefix count is monotone, so equal endpoints imply both spans are exact.
+        if (non_exact && non_exact[prev] == non_exact[next]) continue;
+        out[m++] = cuts_point(chain, h, swapped);
+        prev = h;
+    }
+    free(non_exact);
+    // Retain one interior cut for the callers' linear-time exact-match path.
+    if (m == 1) out[m++] = cuts_point(chain, chain->cert_idx[0], swapped);
+    out[m++] = cuts_point(chain, chain->r, swapped);
+    *cuts_out = out;
+    *ncuts_out = m;
+    atomic_fetch_add_explicit(&aln_stat_cuts_hits, 1, memory_order_relaxed);
+    atomic_fetch_add_explicit(&aln_stat_cuts_total, m - 2, memory_order_relaxed);
+    return true;
 }
 
 bool alignment_find_cuts(const sub_table_t* table, const scoring_t* scoring, const char* a, size_t len_a, const char* b,
@@ -469,265 +750,27 @@ bool alignment_find_cuts(const sub_table_t* table, const scoring_t* scoring, con
 
     atomic_fetch_add_explicit(&aln_stat_cuts_calls, 1, memory_order_relaxed);
 
-    // Build compact inverted hash table over A's disjoint K-mers (|A|/K entries,
-    // 10-14x smaller than indexing B) plus a 1-bit-per-bucket prefilter so
-    // streaming B rejects non-matching K-mers in L1/L2 cache.
-    const size_t nblocks = la / K;
-    size_t hcap = 64;
-    while (hcap < nblocks * 2 && hcap < ((size_t)1 << 30)) hcap <<= 1;
-    if (hcap < nblocks + 1) return false;
-    kmer_slot_t* htab = aln_calloc(hcap, sizeof(kmer_slot_t));
-    uint64_t* bfilt = aln_calloc((hcap + 63) / 64, sizeof(uint64_t));
-    uint32_t* blk_slot = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(uint32_t));
-    if (htab == NULL || bfilt == NULL || blk_slot == NULL) {
-        free(htab);
-        free(bfilt);
-        free(blk_slot);
-        return false;
-    }
-    const size_t hmask = hcap - 1;
-    const uint64_t kmask = (((uint64_t)1 << ((size_t)bits * K - 1)) << 1) - 1;
-    const uint32_t POS_NONE = UINT32_MAX - 1;
-    const uint32_t POS_MULTI = UINT32_MAX;
-
-    for (size_t blk = 0; blk < nblocks; blk++) {
-        const size_t s = blk * K;
-        uint64_t akey = 0;
-        for (size_t t = 0; t < K; t++) akey = (akey << bits) | (uint64_t)cls_sa[table->code[(unsigned char)sa[s + t]]];
-        const uint64_t key1 = akey + 1;
-        const uint64_t h = mix64(akey);
-        size_t idx = (size_t)h & hmask;
-        bfilt[idx >> 6] |= (uint64_t)1 << (idx & 63);
-        for (;;) {
-            if (htab[idx].key1 == 0) {
-                htab[idx].key1 = key1;
-                htab[idx].pos = POS_NONE;
-                break;
-            }
-            if (htab[idx].key1 == key1) break;
-            idx = (idx + 1) & hmask;
-        }
-        blk_slot[blk] = (uint32_t)idx;
-    }
-
-    // Stream all overlapping K-mers of B once to record exact occurrences (0, 1, >1)
-    uint64_t key = 0;
-    for (size_t j = 0; j < lb; j++) {
-        key = ((key << bits) | (uint64_t)cls_sb[table->code[(unsigned char)sb[j]]]) & kmask;
-        if (j + 1 >= K) {
-            const uint64_t h = mix64(key);
-            size_t idx = (size_t)h & hmask;
-            if (!((bfilt[idx >> 6] >> (idx & 63)) & 1)) continue;
-            const uint64_t key1 = key + 1;
-            for (;;) {
-                if (htab[idx].key1 == 0) break;
-                if (htab[idx].key1 == key1) {
-                    if (htab[idx].pos == POS_NONE)
-                        htab[idx].pos = (uint32_t)(j + 1 - K);
-                    else
-                        htab[idx].pos = POS_MULTI;
-                    break;
-                }
-                idx = (idx + 1) & hmask;
-            }
-        }
-    }
-    free(bfilt);
-
-    cand_t* cands = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(cand_t));
-    if (cands == NULL) {
-        free(htab);
-        free(blk_slot);
-        return false;
-    }
-
-    size_t ncands = 0;
-    uint32_t abs_count = 0;
-    for (size_t blk = 0; blk < nblocks; blk++) {
-        const uint32_t bpos = htab[blk_slot[blk]].pos;
-        if (bpos == POS_NONE) {
-            abs_count++;
-        } else if (bpos != POS_MULTI) {
-            cands[ncands].a_pos = (uint32_t)(blk * K);
-            cands[ncands].b_pos = bpos;
-            cands[ncands].abs_before = abs_count;
-            ncands++;
-        }
-    }
-    free(htab);
-    free(blk_slot);
-
-    if (ncands == 0) {
-        free(cands);
-        return false;
-    }
-
-    // Longest strictly increasing subsequence (LIS) on b_pos in O(ncands log ncands)
-    size_t* tail_idx = aln_malloc(ncands * sizeof(size_t));
-    size_t* prev_idx = aln_malloc(ncands * sizeof(size_t));
-    if (tail_idx == NULL || prev_idx == NULL) {
-        free(tail_idx);
-        free(prev_idx);
-        free(cands);
-        return false;
-    }
-    size_t lis_len = 0;
-    for (size_t i = 0; i < ncands; i++) {
-        const uint32_t bp = cands[i].b_pos;
-        size_t lo = 0, hi = lis_len;
-        while (lo < hi) {
-            const size_t mid = lo + (hi - lo) / 2;
-            if (cands[tail_idx[mid]].b_pos < bp)
-                lo = mid + 1;
-            else
-                hi = mid;
-        }
-        prev_idx[i] = lo > 0 ? tail_idx[lo - 1] : SIZE_MAX;
-        tail_idx[lo] = i;
-        if (lo == lis_len) lis_len++;
-    }
-
-    const size_t r = lis_len + 1;
-    size_t* ia = aln_malloc((r + 1) * sizeof(size_t));
-    size_t* ib = aln_malloc((r + 1) * sizeof(size_t));
-    uint32_t* wabs = aln_malloc((r + 1) * sizeof(uint32_t));
-    int64_t* Pi = aln_malloc((r + 1) * sizeof(int64_t));
-    int64_t* P = aln_malloc((r + 1) * sizeof(int64_t));
-    int64_t* pref_min = aln_malloc((r + 1) * sizeof(int64_t));
-    size_t* cert_idx = aln_malloc((r + 1) * sizeof(size_t));
-    bool* seg_exact = aln_malloc((r + 1) * sizeof(bool));
-    if (ia == NULL || ib == NULL || wabs == NULL || Pi == NULL || P == NULL || pref_min == NULL || cert_idx == NULL ||
-        seg_exact == NULL) {
-        free(tail_idx);
-        free(prev_idx);
-        free(cands);
-        free(ia);
-        free(ib);
-        free(wabs);
-        free(Pi);
-        free(P);
-        free(pref_min);
-        free(cert_idx);
-        free(seg_exact);
-        return false;
-    }
-
-    ia[0] = 0;
-    ib[0] = 0;
-    wabs[0] = 0;
-    ia[r] = la;
-    ib[r] = lb;
-    wabs[r] = abs_count;
-    const size_t half_k = K / 2;
-    for (size_t pos = lis_len, cur = tail_idx[lis_len - 1]; pos > 0; pos--) {
-        ia[pos] = (size_t)cands[cur].a_pos + half_k;
-        ib[pos] = (size_t)cands[cur].b_pos + half_k;
-        wabs[pos] = cands[cur].abs_before;
-        cur = prev_idx[cur];
-    }
-    free(tail_idx);
-    free(prev_idx);
+    const cuts_pair_t pair = {.table = table,
+                              .sa = sa,
+                              .sb = sb,
+                              .la = la,
+                              .lb = lb,
+                              .K = K,
+                              .cls_sa = cls_sa,
+                              .cls_sb = cls_sb,
+                              .bits = bits};
+    cand_t* cands = NULL;
+    uint32_t absent = 0;
+    const size_t ncands = cuts_candidates(&pair, &cands, &absent);
+    if (ncands == 0) return false;
+    cuts_chain_t chain = {0};
+    bool ok = cuts_select_chain(&pair, cands, ncands, absent, &chain);
     free(cands);
-
-    // Compute feasible segment upper bounds U_z and prefix sums Pi_z
-    pilot_scratch_t scr = {NULL, 0};
-    Pi[0] = 0;
-    seg_exact[0] = false;
-    bool u_ok = true;
-    for (size_t z = 1; z <= r; z++) {
-        int64_t u = 0;
-        if (!segment_upper_bound(table, scoring, swapped, smax, X, sa + ia[z - 1], ia[z] - ia[z - 1], sb + ib[z - 1],
-                                 ib[z] - ib[z - 1], &scr, &u, &seg_exact[z]) ||
-            !i64_add_ok(Pi[z - 1], u, &Pi[z])) {
-            u_ok = false;
-            break;
-        }
+    if (ok) ok = cuts_segment_bounds(&pair, scoring, swapped, smax, X, &chain);
+    if (ok) {
+        const size_t ncert = cuts_certify(&chain, gamma, c_dir, c_sym, strict);
+        ok = cuts_emit(&chain, ncert, swapped, cuts_out, ncuts_out);
     }
-    free(scr.buf);
-
-    size_t ncert = 0;
-    if (u_ok) {
-        // Prefer directional pricing (sigma = gamma) when its credit >= symmetric,
-        // else symmetric (sigma = 0); fall back to the other slope if 0 cuts found
-        int64_t s1 = (c_dir >= c_sym && c_dir > 0) ? gamma : 0;
-        int64_t c1 = (s1 == gamma) ? c_dir : c_sym;
-        int64_t s2 = (s1 == gamma) ? 0 : gamma;
-        int64_t c2 = (s2 == gamma) ? c_dir : c_sym;
-        ncert = certify_with_slope(r, ia, ib, wabs, Pi, s1, c1, strict, P, pref_min, cert_idx);
-        if (ncert == 0 && c2 > 0) {
-            ncert = certify_with_slope(r, ia, ib, wabs, Pi, s2, c2, strict, P, pref_min, cert_idx);
-        }
-    }
-
-    bool ok = false;
-    if (ncert > 0) {
-        // Collapse consecutive all-exact certified spans while retaining every
-        // cut that bounds a non-exact segment (any subset of certified cuts is
-        // also a valid certified cut set)
-        aln_cut_t* out = aln_malloc((ncert + 2) * sizeof(aln_cut_t));
-        if (out != NULL) {
-            size_t m = 0;
-            out[m].a = 0;
-            out[m].b = 0;
-            m++;
-            size_t prev_z = 0;
-            // Precompute prefix count of non-exact segments so we can test in O(1)
-            // whether all segments in (z1..z2] are exact matches
-            size_t* non_exact = aln_malloc((r + 1) * sizeof(size_t));
-            if (non_exact != NULL) {
-                non_exact[0] = 0;
-                for (size_t z = 1; z <= r; z++) non_exact[z] = non_exact[z - 1] + (seg_exact[z] ? 0 : 1);
-                for (size_t ci = 0; ci < ncert; ci++) {
-                    const size_t h = cert_idx[ci];
-                    const size_t next_z = (ci + 1 < ncert) ? cert_idx[ci + 1] : r;
-                    const bool left_exact = (non_exact[h] == non_exact[prev_z]);
-                    const bool right_exact = (non_exact[next_z] == non_exact[h]);
-                    // Drop interior cut only if both sides are pure exact-match runs
-                    if (left_exact && right_exact) continue;
-                    out[m].a = swapped ? ib[h] : ia[h];
-                    out[m].b = swapped ? ia[h] : ib[h];
-                    m++;
-                    prev_z = h;
-                }
-                if (m == 1 && ncert > 0) {
-                    // Entire alignment is an exact match between certified cuts: keep
-                    // one interior cut so callers hit their O(n) exact-match fast path
-                    const size_t h = cert_idx[0];
-                    out[m].a = swapped ? ib[h] : ia[h];
-                    out[m].b = swapped ? ia[h] : ib[h];
-                    m++;
-                }
-                free(non_exact);
-            } else {
-                for (size_t ci = 0; ci < ncert; ci++) {
-                    const size_t h = cert_idx[ci];
-                    out[m].a = swapped ? ib[h] : ia[h];
-                    out[m].b = swapped ? ia[h] : ib[h];
-                    m++;
-                }
-            }
-            if (m >= 2) {
-                out[m].a = len_a;
-                out[m].b = len_b;
-                m++;
-                *cuts_out = out;
-                *ncuts_out = m;
-                ok = true;
-                atomic_fetch_add_explicit(&aln_stat_cuts_hits, 1, memory_order_relaxed);
-                atomic_fetch_add_explicit(&aln_stat_cuts_total, m - 2, memory_order_relaxed);
-            } else {
-                free(out);
-            }
-        }
-    }
-
-    free(ia);
-    free(ib);
-    free(wabs);
-    free(Pi);
-    free(P);
-    free(pref_min);
-    free(cert_idx);
-    free(seg_exact);
+    cuts_chain_free(&chain);
     return ok;
 }

@@ -134,7 +134,7 @@ static int align(tool_worker_t* wk, const char* seq_a, const char* seq_b, const 
         return 0;
     }
 
-    if (cmd->zam_stle_output) {
+    if (cmd->zam_style_output) {
         status = align_zam(wk, seq_a, seq_b, out, err);
         fflush(out);
         return status;
