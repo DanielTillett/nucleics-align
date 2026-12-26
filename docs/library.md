@@ -70,7 +70,7 @@ Flags for global alignment: `NA_FREE_START_GAP` makes a gap free along the first
 
 | Method | Algorithm | Settings used |
 |---|---|---|
-| `NA_METHOD_AUTO` (default) | Exact DP with one traceback byte per cell, certified interior cuts, exact banding, and SIMD where applicable; follows the documented tie-breaking rules | `linear_above`, `linear_fallback`, `threads` |
+| `NA_METHOD_AUTO` (default) | Exact DP with one traceback byte per cell, certified interior cuts, exact banding, full-width strip checkpointing above the memory cap, and SIMD where applicable; follows the documented tie-breaking rules | `linear_above`, `linear_fallback`, `threads` |
 | `NA_METHOD_FULL` | Three full score matrices (12 bytes per cell); required for `na_debug_fprint_matrices()` | `threads` |
 | `NA_METHOD_LINEAR` | Certified interior cuts and parallel Hirschberg / Myers-Miller in linear memory; returns `NA_ERR_UNSUPPORTED` for free-gap, no-gap, or no-mismatch flags and for positive `gap_open` | `threads` |
 | `NA_METHOD_WFA` | Certified interior cuts and bidirectional wavefront alignment within `wfa_budget` diagonal updates (explicit budgets run without cuts so the cap remains strict), falling back to `NA_METHOD_AUTO` if the budget is exceeded | `wfa_budget`, then `NA_METHOD_AUTO` settings |

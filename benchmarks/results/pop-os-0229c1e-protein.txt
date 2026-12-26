@@ -1,0 +1,52 @@
+
+=== PROTEIN BENCHMARK (BLOSUM62 -10/-1, median [min-max] of 3 runs) ===
+
+-- Human/Mouse TP53 (393 / 390 aa, id=76.77%) --
+# sha256: h_tp53.fa=45b3ed1eb22b714c5e505d953757b0dc92116acecdd3ae13ebc202027ba5ab35 m_tp53.fa=27769f2780cf12e804dde14f0a927aba7e4b36bb2048950527ec559d957cdf7b
+  seqalign_1t   wall=    7.33 ms [   6.08-   7.54]  rss=   3.5 MiB  score=1540
+  full_1t       wall=    2.49 ms [   2.15-   2.69]  rss=   2.6 MiB  score=1540
+  full_8t       wall=    2.47 ms [   2.45-   2.84]  rss=   2.9 MiB  score=1540
+  lin_1t        wall=    2.10 ms [   2.04-   2.32]  rss=   2.3 MiB  score=1540
+  lin_8t        wall=    3.01 ms [   2.25-   3.83]  rss=   2.5 MiB  score=1540
+  scoreonly     wall=    2.12 ms [   2.02-   2.78]  rss=   2.3 MiB  score=1540
+  local1        wall=    2.94 ms [   2.47-   3.28]  rss=   2.9 MiB  score=1553
+
+-- Human/Yeast POLR2A (1970 / 1733 aa, id=49.09%) --
+# sha256: h_polr2a.fa=689eb9e647a493e3aca1766c0ec247b53f6b4f3256c55b476a864bdf3851902c y_rpo21.fa=2e641523096f061b6788962137db990904244434158bc914b2a7820c84e3f762
+  seqalign_1t   wall=   97.74 ms [  94.27-  99.18]  rss=  40.5 MiB  score=4630
+  full_1t       wall=    6.68 ms [   5.36-   7.47]  rss=   6.8 MiB  score=4630
+  full_8t       wall=    7.27 ms [   7.18-   7.72]  rss=   6.6 MiB  score=4630
+  lin_1t        wall=    6.71 ms [   6.35-   7.27]  rss=   2.3 MiB  score=4630
+  lin_8t        wall=    7.10 ms [   6.81-   7.46]  rss=   2.6 MiB  score=4630
+  scoreonly     wall=    4.32 ms [   4.04-   5.28]  rss=   2.3 MiB  score=4630
+  local1        wall=    8.24 ms [   8.17-   8.73]  rss=   7.2 MiB  score=4799
+
+-- Human/Mouse BRCA1 (1863 / 1812 aa, id=55.76%) --
+# sha256: h_brca1.fa=e537b173aa00bc220b55808090a3cfe0e1091d26473e43c2902b7a8c9f809ce3 m_brca1.fa=7f5e53a72dfdbaf35ae2237b38b80e486556dff2628809e65404fbce8d8b69ba
+  seqalign_1t   wall=   94.34 ms [  92.92-  96.13]  rss=  40.1 MiB  score=4827
+  full_1t       wall=    6.16 ms [   6.03-   7.68]  rss=   6.5 MiB  score=4827
+  full_8t       wall=    6.94 ms [   5.79-   7.08]  rss=   6.6 MiB  score=4827
+  lin_1t        wall=    7.16 ms [   6.85-   7.22]  rss=   2.3 MiB  score=4827
+  lin_8t        wall=    6.42 ms [   6.15-   7.31]  rss=   2.7 MiB  score=4827
+  scoreonly     wall=    4.67 ms [   4.24-   5.47]  rss=   2.5 MiB  score=4827
+  local1        wall=    8.58 ms [   7.72-   9.38]  rss=   7.3 MiB  score=4844
+
+-- Human/Mouse MTOR (2549 / 2549 aa, id=98.94%) --
+# sha256: h_mtor.fa=edac0b5ca3e29b28d227f2942a0decdd3e917a98833527b3bc6a2075cd7d0525 m_mtor.fa=77eed9b0254ca950074b6630380960d1590b073e8dffea2143856d6d82fb052c
+  seqalign_1t   wall=  177.67 ms [ 175.63- 179.84]  rss=  75.9 MiB  score=13042
+  full_1t       wall=    9.96 ms [   8.50-  11.07]  rss=  10.7 MiB  score=13042
+  full_8t       wall=   10.30 ms [   9.57-  10.67]  rss=  10.7 MiB  score=13042
+  lin_1t        wall=    9.14 ms [   8.48-   9.15]  rss=   2.4 MiB  score=13042
+  lin_8t        wall=    6.60 ms [   6.08-   6.65]  rss=   2.8 MiB  score=13042
+  scoreonly     wall=    4.29 ms [   4.10-   4.96]  rss=   2.4 MiB  score=13042
+  local1        wall=   13.00 ms [  11.98-  13.61]  rss=  12.0 MiB  score=13042
+
+-- Human/Mouse ATM (3056 / 3066 aa, id=83.84%) --
+# sha256: h_atm.fa=010251c336c45cefde6fb0af15429b811147a9cc610d9a0dc29efe1962cf4caf m_atm.fa=83d6e384ee2f7628f43dfc9b370ea5c184151fc880d13b7984992273afab1b12
+  seqalign_1t   wall=  261.92 ms [ 255.79- 262.53]  rss= 108.6 MiB  score=13333
+  full_1t       wall=   12.20 ms [  11.86-  13.70]  rss=  12.9 MiB  score=13333
+  full_8t       wall=   12.67 ms [  11.13-  13.09]  rss=  12.8 MiB  score=13333
+  lin_1t        wall=   11.63 ms [  11.59-  12.27]  rss=   2.4 MiB  score=13333
+  lin_8t        wall=    7.84 ms [   7.64-   8.95]  rss=   2.6 MiB  score=13333
+  scoreonly     wall=    5.90 ms [   4.86-   6.10]  rss=   2.5 MiB  score=13333
+  local1        wall=   18.08 ms [  18.08-  18.99]  rss=  14.7 MiB  score=13333

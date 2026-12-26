@@ -27,13 +27,13 @@ score: 5
 
 ### Choosing a speed and memory mode
 
-By default, `needleman_wunsch` stores one traceback byte per cell (12x less memory than three full score matrices) and bands similar pairs so most cells are skipped. Six flags provide additional control:
+By default, `needleman_wunsch` stores one traceback byte per cell (12x less memory than three full score matrices), bands similar pairs so most cells are skipped, and checkpoints both narrowed bands and full-width fills in strips whenever a matrix would exceed `min(RAM/4, 256 MiB)`. Six flags provide additional control:
 
 | Flag | When to use it | Trade-off |
 |---|---|---|
 | `--wfa` | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | Uses $O(s)$-space BiWFA with 32-byte AVX2 / 16-byte ARM64 NEON match extension and a default diagonal-update cap of `min(2^28, 256 * (len_a + len_b))` (override with `--wfabudget <n>`); falls back to matrix alignment if the cap is exceeded |
 | `--wfabudget <n>` | Raise or tune the `--wfa` diagonal-update cap | Allows `--wfa` to finish longer 1% pairs (for example, 300 kb–1 Mb) instead of falling back |
-| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | Uses $O(n)$ memory (38–97 MiB at 1 Mb) instead of gigabytes; uses parallel recursive Hirschberg with 8-bit/16-bit peeled-edge banded passes and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
+| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | Uses $O(n)$ memory (10–140 MiB at 1 Mb) instead of gigabytes; uses certified interior cuts, parallel recursive Hirschberg with 8-bit/16-bit peeled-edge banded passes, and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
 | `--linearabove <n>` | Mixed batches of short and long pairs | Uses matrix alignment below `n` letters and linear memory at or above `n` letters |
 | `--linearfallback` | Memory fallback for large batches | Switches to linear memory only if a pair would exceed available memory or matrix dimensions |
 | `--scoreonly` | Optimal score without alignment strings | Fastest mode for scores alone (linear memory); uses Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), budgeted vectorised or bidirectional WFA on similar affine pairs, and banded or striped SIMD fallback |

@@ -1,0 +1,52 @@
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# git:  31a7e3e
+# threads: 8
+Pair                                  LenA    LenB Mode          Wall_ms    CPU_ms  RSS_MiB      Score
+# Human vs Neanderthal mtDNA: human_mt.fa(fc392cde8e63) vs neanderthal_mt.fa(ba000220b2a1)
+Human vs Neanderthal mtDNA           16569   16565 full             3.23       0.0      2.3      15928
+Human vs Neanderthal mtDNA           16569   16565 wfa              2.94       0.0      2.6      15928
+Human vs Neanderthal mtDNA           16569   16565 linear           2.93       0.0      2.6      15928
+Human vs Neanderthal mtDNA           16569   16565 scoreonly        2.37       0.0      2.3      15928
+Human vs Neanderthal mtDNA           16569   16565 local1          25.53      20.0      3.8      32292
+  IDENTITY: 98.72% (matches=16358, mismatches=206, gap_cols=6)
+# Human vs Chimp mtDNA: human_mt.fa(fc392cde8e63) vs chimp_mt.fa(e52fe9f13500)
+Human vs Chimp mtDNA                 16569   16554 full            44.77     100.0     13.0      10632
+Human vs Chimp mtDNA                 16569   16554 wfa             68.34     120.0     13.3      10632
+Human vs Chimp mtDNA                 16569   16554 linear          18.02      70.0      5.0      10632
+Human vs Chimp mtDNA                 16569   16554 scoreonly       14.45      40.0      4.1      10632
+Human vs Chimp mtDNA                 16569   16554 local1          45.76     180.0     11.4      26450
+  IDENTITY: 85.19% (matches=14605, mismatches=1374, gap_cols=1165)
+# SARS-CoV-2 Wuhan vs Omicron: sars2_wuhan.fa(0891c00cc2d5) vs sars2_omicron.fa(cd25be7f2a97)
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 full             3.10       0.0      2.9      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 wfa              3.17       0.0      3.0      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 linear           2.93       0.0      2.5      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 scoreonly        2.64       0.0      2.7      29240
+SARS-CoV-2 Wuhan vs Omicron          29903   29684 local1          38.77      30.0      4.8      59072
+  IDENTITY: 99.03% (matches=29621, mismatches=54, gap_cols=237)
+# SARS-CoV-2 vs SARS-CoV-1: sars2_wuhan.fa(0891c00cc2d5) vs sars1.fa(af5dd09ebdea)
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 full            87.39     160.0     19.1      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 wfa            128.61     210.0     18.8      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 linear          34.45     140.0      6.8      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 scoreonly       24.53      60.0      4.7      11467
+SARS-CoV-2 vs SARS-CoV-1             29903   29751 local1         132.22     690.0     23.9      36403
+  IDENTITY: 79.54% (matches=23923, mismatches=5655, gap_cols=498)
+# Mpox Ref vs 2022 isolate: mpox_ref.fa(5112b46ee666) vs mpox_2022.fa(d13a83cb380a)
+Mpox Ref vs 2022 isolate            197209  197205 full            10.86       0.0      3.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 wfa             10.22       0.0      3.9     196823
+Mpox Ref vs 2022 isolate            197209  197205 linear          10.91       0.0      4.1     196823
+Mpox Ref vs 2022 isolate            197209  197205 scoreonly        8.87       0.0      3.7     196823
+Mpox Ref vs 2022 isolate            197209  197205 local1         179.81     170.0     18.1     393976
+  IDENTITY: 99.92% (matches=197091, mismatches=67, gap_cols=98)
+# M. genitalium G37 vs M2288: mgen_g37.fa(cc21ace789ae) vs mgen_m2288.fa(6903d0414448)
+M. genitalium G37 vs M2288          580076  579558 full           186.78     190.0     61.6     564775
+M. genitalium G37 vs M2288          580076  579558 wfa            179.41     180.0     62.3     564775
+M. genitalium G37 vs M2288          580076  579558 linear         105.58     240.0     10.2     564775
+M. genitalium G37 vs M2288          580076  579558 scoreonly       70.42      80.0      6.5     564775
+  IDENTITY: 99.09% (matches=575139, mismatches=4101, gap_cols=1154)
+# Human vs Mouse BRCA1 (BLOSUM62): human_brca1.fa(e537b173aa00) vs mouse_brca1.fa(7f5e53a72dfd)
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 full             5.47       0.0      6.8       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 wfa              5.42       0.0      6.6       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 linear           5.94       0.0      2.7       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 scoreonly        3.80       0.0      2.4       4827
+Human vs Mouse BRCA1 (BLOSUM62)       1863    1812 local1           6.93       0.0      7.3       4844
+  IDENTITY: 55.76% (matches=1046, mismatches=753, gap_cols=77)

@@ -5,6 +5,42 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## Unreleased
+
+### Improved
+
+- **Register-resident zero-lazy-F anti-diagonal 8-bit score-only kernel (`src/lib/alignment_adiag.inc`, `src/lib/alignment_kernel.c`):**
+  Sweeps validated peeled-edge equivalence-class checkpointed corridors along
+  anti-diagonals in 64-row slabs (32-row slabs when pipelined across threads)
+  with zero lazy-F loop, keeping the steady-state sweep wholly in SIMD
+  registers (4 vectors on ARM64 NEON, 2 vectors on x86-64, 1 vector for
+  32-row MT AVX2 slabs) and lowering `adiag_max()` to single-instruction
+  `vpmaxsb` / `smax.16b` while using `__builtin_memcpy` to avoid
+  `_FORTIFY_SOURCE` PLT calls inside GCC `target_clones`. Traceback strips and
+  Lemma 4(1) replays continue on the contiguous-row striped kernel
+  (`alignment_fill_diff_8()`), preserving byte-identical canonical Gotoh
+  tie-breaking.
+- **Full-width checkpointed strip corridor (`src/lib/alignment_band.c`):**
+  When `band_first_width()` or `band_plan()` declines a narrow band and
+  `mn > band_keep_max()`, `alignment_fill_banded()` runs one full-width
+  checkpointed strip pass (`strip ~= sqrt(12 * len_j)`) and replays visited
+  strips via Lemma 4(1), avoiding multi-gigabyte `mn`-byte traceback
+  allocations while preserving byte-identical canonical Gotoh traceback. Also
+  adds overflow-checked `SIZE_MAX / sizeof(score_t)` guards on checkpoint
+  allocation and growth for 32-bit platforms.
+- **Inverted disjoint-*k*-mer witness index (`src/lib/alignment_cuts.c`):**
+  Replaces the `|B|` overlapping *k*-mer hash table with a 10–14× smaller
+  inverted table over `A`'s `|A|/k` disjoint *k*-mers backed by a 1-bit
+  per-bucket prefilter, streaming `B` once to track unique vs multi-copy hits.
+- **Measured improvements (`31a7e3e` vs `v2.3.0` / `7fcfa91`, archived in `benchmarks/results/pop-os-31a7e3e*.txt` and `mac-m5pro-0229c1e-waypoint.txt`):**
+  - 50 kb unrelated `default` (`pop-os`, 5-seed median): **2,392–2,403 MiB → 63.3–64.0 MiB** (**37.8× less RAM**); Apple M5 Pro 1T **2.69× faster** (`31.5× less RAM`).
+  - Human vs Chimp mtDNA `full` (`pop-os`, 8T): **268.8 MiB → 13.0 MiB** (**20.7× less RAM**, `49.57 → 44.77 ms`).
+  - 1 Mb 0.1% (`pop-os`, 8T): **86.7–92.1 ms / 38 MiB → 45.9–50.0 ms / 10–11 MiB** (**1.8–1.9× faster**, **3.5–3.8× less RAM**, now faster than `WFA2 BiWFA` `80.4 ms`).
+  - 1 Mb 1% (`pop-os`, 8T): `--wfa` **125.8 → 83.9 ms**, `full` **146.0 → 105.2 ms**, `--linear` **168.8 → 126.8 ms** in **10–11 MiB** (**3.5–3.8× less RAM**, **33.2–50.2× faster** than `WFA2 BiWFA`).
+  - 197 kb Mpox (`pop-os`, 8T): **17.6–18.1 ms / 10.9 MiB → 10.2–10.9 ms / 3.9–4.1 MiB** (**1.7× faster**, **2.7× less RAM**).
+  - 580 kb *M. genitalium* `--linear` (`pop-os`, 8T): **134.9 ms / 35.7 MiB → 105.6 ms / 10.2 MiB** (**1.28× faster**, **3.5× less RAM**).
+  - Waypoint-inspired 30-pair long-read 1T median vs exact `WFA2 BiWFA` (`wf_heuristic_none`): `pop-os` `default` **1.37× → 1.53×** (`27/30` wins, `--wfa` **1.62×**); Apple M5 Pro `default` **1.38× → 1.78×** (`23/30` wins, `--wfa` **1.82×**, `ont_100k_10%` `448.6 → 229.9 ms`, **3.15× faster** than exact BiWFA).
+
 ## 2.3.0 - 24 Dec 2026
 
 ### Improved

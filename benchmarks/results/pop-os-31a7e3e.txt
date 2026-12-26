@@ -1,0 +1,171 @@
+# host: Linux pop-os 7.2.15-76070215-generic #202611011338~1794956660~24.04~3bf1542 SMP PREEMPT_DYNAMIC Tue N x86_64 x86_64 x86_64 GNU/Linux
+# cpu:  AMD Ryzen 7 5700G with Radeon Graphics
+# governor: powersave
+# smt:  1
+# gcc:  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# python: Python 3.12.3
+# nucleics-align: 31a7e3e
+# nw_sha256: 8390f6145e50e611bc2f0a286bb914880a411c53b8472a3427a7a0aa235f8eed
+# sw_sha256: dfd9661ee5657a734da33401ce9b851aa80ff069f7bb177d1de5502f416a5d91
+# seq-align: dc41988
+# ksw2: 289609b
+# WFA2-lib: cf3eb92 (v2.3.5)
+# SSW: a66636b
+# edlib: ec2310e (v1.2.7)
+
+=== FRESH-PROCESS 9-CONFIGURATION ABLATION (20 kb, 5 seeds, lib wall ms + peak RSS MiB) ===
+-- 20 kb 1% --
+# sha256 20000_1_s1.fa = 14bb20dec319d3a477bcaf2bff9a73ed57390dce1017d543848e43f405dc04ff
+# sha256 20000_1_s2.fa = 591acac5d1725ff07ac233876c2583e013bc3c39db491cce3e6786d63960979e
+# sha256 20000_1_s3.fa = 61b9246127c50bdb240cea0d17de71b32d5c9dec0a8ed36d4088501345e3937f
+# sha256 20000_1_s4.fa = f341c2ae46e1ff33e1f707ef749bc98a99c75ccff7407d067ef6b59232d8f157
+# sha256 20000_1_s5.fa = 3e447897b220375ab60fa6b4059f2757d8fe12393c9ce4047a200434dc21119c
+  scalar_3mat_1t        med= 3002.26 ms [2997.24-3026.38]  rss= 4580.3 MiB  seeds=[3016.29,2997.24,3026.38,3001.34,3002.26]
+  striped_32b_1t        med=    1.67 ms [   1.53-   2.11]  rss=    2.7 MiB  seeds=[1.62,2.11,1.67,1.68,1.53]
+  striped_diff8_1t      med=    1.72 ms [   1.64-   2.24]  rss=    2.5 MiB  seeds=[2.24,1.72,1.64,1.69,1.94]
+  banded_nowfa_1t       med=    1.72 ms [   1.63-   2.25]  rss=    2.6 MiB  seeds=[1.72,1.87,1.63,2.25,1.63]
+  banded_wfa_1t         med=    1.69 ms [   1.66-   2.50]  rss=    2.6 MiB  seeds=[1.66,1.69,2.50,1.76,1.67]
+  banded_nt             med=    1.68 ms [   1.65-   2.22]  rss=    2.6 MiB  seeds=[1.65,2.22,1.71,1.68,1.67]
+  linear_1t             med=    1.96 ms [   1.88-   2.19]  rss=    2.4 MiB  seeds=[1.96,1.92,2.05,2.19,1.88]
+  linear_nt             med=    1.87 ms [   1.67-   2.31]  rss=    2.5 MiB  seeds=[1.67,1.90,2.31,1.87,1.86]
+  wfa_1t                med=    1.53 ms [   1.43-   2.25]  rss=    2.6 MiB  seeds=[1.75,2.25,1.53,1.50,1.43]
+-- 20 kb 10% --
+# sha256 20000_10_s1.fa = 2f0a06aa459b7d3638b71b920952021fc5e0421c808e44c771d44ef67da84e81
+# sha256 20000_10_s2.fa = d09fbf7a1d4960b06fa06983d266ba468d50ce40f4358bd2c2e3171ebd2a04d1
+# sha256 20000_10_s3.fa = 32b1c63053da7ad90c78e186a7c43a381e23d8b86c0437fc5cf1b708cd246580
+# sha256 20000_10_s4.fa = 6bea6562e2014834cd400269b6fc5eaeff0a946789d1d9e4b26aa9bebf2f7e79
+# sha256 20000_10_s5.fa = 580923aff155db020962f770a6e48426e99b7dd05a603a995c8608532cafac7a
+  scalar_3mat_1t        med= 3120.72 ms [2890.41-3319.69]  rss= 4580.3 MiB  seeds=[3120.72,3118.72,3319.69,3217.15,2890.41]
+  striped_32b_1t        med=  434.41 ms [ 431.81- 478.62]  rss=  386.0 MiB  seeds=[478.62,431.81,434.24,434.41,441.79]
+  striped_diff8_1t      med=  143.55 ms [ 142.26- 145.12]  rss=  385.4 MiB  seeds=[142.26,145.12,143.55,142.78,144.09]
+  banded_nowfa_1t       med=   80.14 ms [  77.84-  83.11]  rss=   94.0 MiB  seeds=[80.14,77.84,79.67,83.11,80.22]
+  banded_wfa_1t         med=   81.71 ms [  79.02-  84.58]  rss=   94.3 MiB  seeds=[81.78,79.02,81.71,84.58,80.11]
+  banded_nt             med=   40.98 ms [  39.76-  43.06]  rss=   94.5 MiB  seeds=[43.06,39.76,40.75,42.74,40.98]
+  linear_1t             med=   62.75 ms [  61.67-  63.15]  rss=    3.5 MiB  seeds=[62.99,61.67,62.75,63.15,62.01]
+  linear_nt             med=   17.68 ms [  16.58-  18.97]  rss=    4.9 MiB  seeds=[17.68,17.19,16.58,18.66,18.97]
+  wfa_1t                med=  112.53 ms [ 108.19- 113.73]  rss=   93.9 MiB  seeds=[112.53,108.19,113.59,113.73,110.53]
+
+=== GLOBAL AFFINE-GAP COMPARATORS (+1/-2/-4/-1, 5 seeds) ===
+-- Global 20 kb 1 --
+# sha256 20000_1_s1.fa = 14bb20dec319d3a477bcaf2bff9a73ed57390dce1017d543848e43f405dc04ff
+# sha256 20000_1_s2.fa = 591acac5d1725ff07ac233876c2583e013bc3c39db491cce3e6786d63960979e
+# sha256 20000_1_s3.fa = 61b9246127c50bdb240cea0d17de71b32d5c9dec0a8ed36d4088501345e3937f
+# sha256 20000_1_s4.fa = f341c2ae46e1ff33e1f707ef749bc98a99c75ccff7407d067ef6b59232d8f157
+# sha256 20000_1_s5.fa = 3e447897b220375ab60fa6b4059f2757d8fe12393c9ce4047a200434dc21119c
+  orig_1t       wall=11027.23 ms [11027.23-11027.23]  cpu= 11020.0 ms  rss= 4576.6 MiB  seeds=[11027.23]
+  nw_1t         wall=    3.73 ms [   3.62-   4.09]  cpu=     0.0 ms  rss=    2.5 MiB  seeds=[4.09,3.73,3.68,3.62,3.81]
+  nw_8t         wall=    3.70 ms [   3.47-   3.84]  cpu=     0.0 ms  rss=    2.6 MiB  seeds=[3.70,3.84,3.66,3.76,3.47]
+  nw_lin_1t     wall=    3.89 ms [   3.54-   3.93]  cpu=     0.0 ms  rss=    2.6 MiB  seeds=[3.54,3.89,3.83,3.93,3.90]
+  nw_lin_8t     wall=    3.74 ms [   3.60-   4.09]  cpu=     0.0 ms  rss=    2.5 MiB  seeds=[3.74,4.09,3.60,3.80,3.69]
+  nw_wfa_1t     wall=    3.40 ms [   3.34-   3.73]  cpu=     0.0 ms  rss=    2.6 MiB  seeds=[3.34,3.66,3.40,3.39,3.73]
+  nw_score_1t   wall=    2.75 ms [   2.60-   2.91]  cpu=     0.0 ms  rss=    2.6 MiB  seeds=[2.75,2.91,2.75,2.74,2.60]
+  ksw2_1t       wall=  424.38 ms [ 410.23- 427.74]  cpu=   410.0 ms  rss=  523.4 MiB  seeds=[424.38,424.51,410.23,427.74,421.90]
+  wfa2_high     wall=   18.77 ms [  17.33-  19.97]  cpu=    10.0 ms  rss=   29.0 MiB  seeds=[18.79,18.77,18.68,19.97,17.33]
+  biwfa         wall=    6.55 ms [   6.29-   6.86]  cpu=     0.0 ms  rss=    3.9 MiB  seeds=[6.86,6.59,6.34,6.29,6.55]
+-- Global 20 kb 10 --
+# sha256 20000_10_s1.fa = 2f0a06aa459b7d3638b71b920952021fc5e0421c808e44c771d44ef67da84e81
+# sha256 20000_10_s2.fa = d09fbf7a1d4960b06fa06983d266ba468d50ce40f4358bd2c2e3171ebd2a04d1
+# sha256 20000_10_s3.fa = 32b1c63053da7ad90c78e186a7c43a381e23d8b86c0437fc5cf1b708cd246580
+# sha256 20000_10_s4.fa = 6bea6562e2014834cd400269b6fc5eaeff0a946789d1d9e4b26aa9bebf2f7e79
+# sha256 20000_10_s5.fa = 580923aff155db020962f770a6e48426e99b7dd05a603a995c8608532cafac7a
+  orig_1t       wall=11200.23 ms [11200.23-11200.23]  cpu= 11180.0 ms  rss= 4586.0 MiB  seeds=[11200.23]
+  nw_1t         wall=   84.66 ms [  82.03-  88.73]  cpu=    70.0 ms  rss=   94.2 MiB  seeds=[84.22,82.03,84.66,88.73,84.89]
+  nw_8t         wall=   45.56 ms [  43.18-  47.93]  cpu=    90.0 ms  rss=   94.2 MiB  seeds=[45.56,43.18,46.48,47.93,44.19]
+  nw_lin_1t     wall=   64.99 ms [  63.84-  66.23]  cpu=    60.0 ms  rss=    3.4 MiB  seeds=[66.23,63.84,64.99,66.15,64.07]
+  nw_lin_8t     wall=   19.47 ms [  19.13-  19.90]  cpu=    70.0 ms  rss=    4.7 MiB  seeds=[19.14,19.13,19.73,19.90,19.47]
+  nw_wfa_1t     wall=  113.19 ms [ 110.99- 118.10]  cpu=   100.0 ms  rss=   94.2 MiB  seeds=[114.63,110.99,113.10,118.10,113.19]
+  nw_score_1t   wall=   29.99 ms [  29.13-  30.37]  cpu=    20.0 ms  rss=    3.6 MiB  seeds=[30.37,29.13,29.99,30.37,29.52]
+  ksw2_1t       wall=  419.16 ms [ 418.11- 424.31]  cpu=   410.0 ms  rss=  523.4 MiB  seeds=[419.00,418.11,424.31,422.11,419.16]
+  wfa2_high     wall=  876.72 ms [ 845.87- 955.30]  cpu=   860.0 ms  rss= 1491.4 MiB  seeds=[876.72,845.87,908.52,955.30,853.41]
+  biwfa         wall=  156.83 ms [ 150.76- 168.70]  cpu=   140.0 ms  rss=    9.8 MiB  seeds=[156.83,153.82,161.18,168.70,150.76]
+-- Global 20 kb rand --
+# sha256 20000_rand_s1.fa = 31b4f66cf1edccbdb5441a061daa517980741352a24855a1b2232962ecc880ca
+# sha256 20000_rand_s2.fa = 7b1aaa9f7bc39a83755ee8f7423d9a076ff4854194e5e038c9a019d28c9f6ded
+# sha256 20000_rand_s3.fa = 910821e7b87afed735adc246e33fbf4b2bbbbdffad26d1d8b64ec5a4108166c2
+# sha256 20000_rand_s4.fa = 9bc43f5a932c4743a1360940a035c359afae7826fc8f32cfd298eaa4005f9495
+# sha256 20000_rand_s5.fa = db09f0c3688571f3fe4e81c4f86d86c06dae8ed8f95a23f8debc37fe6e3e9417
+  orig_1t       wall=12195.68 ms [12195.68-12195.68]  cpu= 12170.0 ms  rss= 4579.0 MiB  seeds=[12195.68]
+  nw_1t         wall=  133.60 ms [ 131.88- 140.89]  cpu=   120.0 ms  rss=   21.6 MiB  seeds=[133.60,134.85,133.35,131.88,140.89]
+  nw_8t         wall=  104.67 ms [  92.06- 113.14]  cpu=   320.0 ms  rss=   21.4 MiB  seeds=[92.90,92.06,104.67,105.74,113.14]
+  nw_lin_1t     wall=   80.36 ms [  80.21-  84.48]  cpu=    70.0 ms  rss=    4.3 MiB  seeds=[80.21,80.36,80.38,80.32,84.48]
+  nw_lin_8t     wall=   24.39 ms [  22.80-  27.63]  cpu=   100.0 ms  rss=    5.7 MiB  seeds=[24.39,24.13,24.55,22.80,27.63]
+  nw_wfa_1t     wall=  163.07 ms [ 161.74- 165.60]  cpu=   150.0 ms  rss=   21.8 MiB  seeds=[165.60,161.74,163.07,162.45,165.57]
+  nw_score_1t   wall=   38.27 ms [  37.38-  40.09]  cpu=    30.0 ms  rss=    3.3 MiB  seeds=[37.88,38.30,37.38,38.27,40.09]
+  ksw2_1t       wall=  424.91 ms [ 417.42- 427.21]  cpu=   410.0 ms  rss=  523.2 MiB  seeds=[425.15,417.42,427.21,423.22,424.91]
+  wfa2_high     wall= 9481.44 ms [9481.44-9481.44]  cpu=  9470.0 ms  rss=17029.0 MiB  seeds=[9481.44]
+  biwfa         wall= 1666.69 ms [1646.78-1689.66]  cpu=  1660.0 ms  rss=   24.1 MiB  seeds=[1666.69,1646.78,1674.39,1647.26,1689.66]
+-- Global 50 kb 1 --
+# sha256 50000_1_s1.fa = 4cea73d647913694c862778f80de5cf26a035e7c0e79d48a5ae83f480032902c
+# sha256 50000_1_s2.fa = d319bbc0c661f972b14bbd32a0bc29c629278a5497b3e3832156f8bf3d137a46
+# sha256 50000_1_s3.fa = d4b88e5d226c13d4e01215c121f29184ade40ace5d5f1a25c9908f0403c58759
+# sha256 50000_1_s4.fa = ae22e1084666188f5e77c337410b19c982c0098944da00b70641040a10352086
+# sha256 50000_1_s5.fa = 2eae0ebc38612630a7435fbb600308a33843a754968c7c83d8254b454e2d3784
+  nw_1t         wall=    6.48 ms [   6.36-   7.03]  cpu=     0.0 ms  rss=    2.9 MiB  seeds=[6.48,7.03,6.49,6.36,6.46]
+  nw_8t         wall=    6.52 ms [   6.25-   6.94]  cpu=     0.0 ms  rss=    2.7 MiB  seeds=[6.52,6.94,6.63,6.25,6.28]
+  nw_lin_1t     wall=    6.74 ms [   6.50-   7.20]  cpu=     0.0 ms  rss=    2.9 MiB  seeds=[6.50,7.20,7.05,6.71,6.74]
+  nw_lin_8t     wall=    6.83 ms [   6.56-   7.41]  cpu=     0.0 ms  rss=    2.7 MiB  seeds=[6.56,7.41,7.30,6.83,6.56]
+  nw_wfa_1t     wall=    5.89 ms [   5.70-   6.04]  cpu=     0.0 ms  rss=    2.7 MiB  seeds=[5.70,6.04,5.95,5.84,5.89]
+  nw_score_1t   wall=    4.35 ms [   4.06-   4.59]  cpu=     0.0 ms  rss=    2.9 MiB  seeds=[4.36,4.06,4.59,4.35,4.21]
+  ksw2_1t       wall= 2347.69 ms [2342.69-2356.31]  cpu=  2340.0 ms  rss= 2762.1 MiB  seeds=[2356.31,2342.69,2347.21,2347.69,2351.74]
+  wfa2_high     wall=   69.68 ms [  64.73-  83.54]  cpu=    60.0 ms  rss=  121.0 MiB  seeds=[64.73,75.67,83.54,69.68,69.00]
+  biwfa         wall=   18.38 ms [  16.83-  20.30]  cpu=    10.0 ms  rss=    5.5 MiB  seeds=[16.83,18.38,20.30,18.64,16.84]
+-- Global 50 kb 10 --
+# sha256 50000_10_s1.fa = 51c0e802aac1f5907838a18444e3002a11465c5a99b3c2ee45ba1256684e5193
+# sha256 50000_10_s2.fa = 06b91dcf2a75a48c7f03c7230cf95f72433e654537a5829e25369fbecddd9767
+# sha256 50000_10_s3.fa = 34411af992946d0e6833c3bc1fa3639c9dbb8b014d33dce548d5c590700ce61e
+# sha256 50000_10_s4.fa = 4316b402afb666d708af1fc0f55c6b4a814c267ab1eed1b70a73aaa950c2e3b4
+# sha256 50000_10_s5.fa = 5257cd96c47719a0808e01111b36946957a31e31bced71b30e21bb624e694287
+  nw_1t         wall=  195.75 ms [ 195.34- 198.76]  cpu=   180.0 ms  rss=   25.4 MiB  seeds=[195.34,195.75,198.76,195.40,198.14]
+  nw_8t         wall=  163.80 ms [ 151.65- 169.68]  cpu=   400.0 ms  rss=   25.4 MiB  seeds=[169.68,151.65,164.66,155.17,163.80]
+  nw_lin_1t     wall=  283.02 ms [ 280.10- 288.46]  cpu=   270.0 ms  rss=    4.9 MiB  seeds=[283.02,283.25,288.46,280.10,282.51]
+  nw_lin_8t     wall=   59.40 ms [  58.15-  62.10]  cpu=   290.0 ms  rss=    8.4 MiB  seeds=[62.10,60.81,58.15,59.34,59.40]
+  nw_score_1t   wall=  132.25 ms [ 128.76- 135.78]  cpu=   120.0 ms  rss=    4.9 MiB  seeds=[134.51,135.78,132.25,128.76,130.14]
+  ksw2_1t       wall= 2332.13 ms [2319.31-2340.22]  cpu=  2320.0 ms  rss= 2759.4 MiB  seeds=[2326.99,2319.31,2338.98,2340.22,2332.13]
+  wfa2_high     wall= 5047.87 ms [4975.49-5281.08]  cpu=  5030.0 ms  rss= 9225.4 MiB  seeds=[4994.72,5121.18,5281.08,4975.49,5047.87]
+  biwfa         wall=  874.22 ms [ 861.28- 901.99]  cpu=   860.0 ms  rss=   18.4 MiB  seeds=[861.28,874.22,901.99,877.72,869.00]
+-- Global 50 kb rand --
+# sha256 50000_rand_s1.fa = d3f332dbbf060ff6c821a044320a5831fef6a0141f12cacc7b9c0b993c26401a
+# sha256 50000_rand_s2.fa = cc67bfca0a7436d6f15612785e294e73d73f321bfc83dd8bc5e4b6ad68a64488
+# sha256 50000_rand_s3.fa = b50d8b1fdaa7ad3d3f6af2ec08771fd4c338fe3a1528852c038194bf8720c333
+# sha256 50000_rand_s4.fa = c9fd34197cdcf1d3a3868af9ae84e67bc1c259bfc4c9df36af625a655274e390
+# sha256 50000_rand_s5.fa = 0392f966414d7315bbf904917f7b4352aafdf95d624c5f8d431cbda4fc76685a
+  nw_1t         wall=  699.27 ms [ 697.89- 702.30]  cpu=   690.0 ms  rss=   64.0 MiB  seeds=[699.27,697.89,698.74,702.30,700.30]
+  nw_8t         wall=  444.59 ms [ 425.45- 460.83]  cpu=  1860.0 ms  rss=   63.3 MiB  seeds=[435.18,448.80,425.45,460.83,444.59]
+  nw_lin_1t     wall=  336.03 ms [ 333.27- 352.94]  cpu=   320.0 ms  rss=    6.4 MiB  seeds=[337.25,333.68,336.03,352.94,333.27]
+  nw_lin_8t     wall=   93.57 ms [  87.20-  95.01]  cpu=   490.0 ms  rss=    9.9 MiB  seeds=[95.01,87.20,89.87,93.57,94.42]
+  nw_score_1t   wall=  171.57 ms [ 161.34- 187.64]  cpu=   160.0 ms  rss=    4.7 MiB  seeds=[187.64,176.45,171.57,161.34,161.74]
+  ksw2_1t       wall= 2338.42 ms [2326.46-2404.55]  cpu=  2320.0 ms  rss= 2761.5 MiB  seeds=[2332.40,2338.42,2404.55,2344.47,2326.46]
+
+=== UNIT-COST EDIT DISTANCE (--scoreonly vs edlib v1.2.7, 1 thread, 5 seeds) ===
+-- Unit-cost 20 kb 1 --
+  nw_score_1t   wall=   2.78 ms [  2.55-  3.03]  rss=  2.5 MiB  seeds=[3.03,2.55,2.77,2.78,2.82]
+  edlib_1t      wall=   3.40 ms [  3.04-  3.42]  rss=  3.9 MiB  seeds=[3.42,3.40,3.24,3.04,3.42]
+-- Unit-cost 20 kb 10 --
+  nw_score_1t   wall=   7.70 ms [  7.50-  8.04]  rss=  2.6 MiB  seeds=[7.70,8.04,7.74,7.50,7.53]
+  edlib_1t      wall=   6.17 ms [  6.03-  6.63]  rss=  3.9 MiB  seeds=[6.61,6.63,6.10,6.03,6.17]
+-- Unit-cost 20 kb rand --
+  nw_score_1t   wall=  27.29 ms [ 26.95- 29.39]  rss=  2.6 MiB  seeds=[27.54,27.29,27.14,26.95,29.39]
+  edlib_1t      wall=  17.73 ms [ 17.61- 17.91]  rss=  3.9 MiB  seeds=[17.91,17.83,17.64,17.73,17.61]
+-- Unit-cost 50 kb 1 --
+  nw_score_1t   wall=   3.84 ms [  3.76-  4.43]  rss=  2.9 MiB  seeds=[4.43,3.76,3.81,3.84,3.95]
+  edlib_1t      wall=   5.91 ms [  5.59-  6.20]  rss=  4.0 MiB  seeds=[6.20,6.05,5.91,5.83,5.59]
+-- Unit-cost 50 kb 10 --
+  nw_score_1t   wall=  22.55 ms [ 22.17- 23.12]  rss=  2.7 MiB  seeds=[22.36,23.12,22.17,22.70,22.55]
+  edlib_1t      wall=  18.17 ms [ 17.76- 18.27]  rss=  4.0 MiB  seeds=[18.17,18.01,17.76,18.27,18.22]
+-- Unit-cost 50 kb rand --
+  nw_score_1t   wall= 139.24 ms [138.42-141.13]  rss=  2.9 MiB  seeds=[139.24,138.42,141.13,138.77,139.82]
+  edlib_1t      wall=  72.58 ms [ 72.26- 73.40]  rss=  4.1 MiB  seeds=[72.61,72.35,72.58,73.40,72.26]
+
+=== LOCAL 20 kb (--maxhits 1 vs SSW, +2/-2/-2/-1, 5 seeds, per-seed scores & SSW flags) ===
+-- Local 20 kb 1 --
+  sw_1t         wall=   42.31 ms [  39.15-  44.10]  cpu=    30.0 ms  rss=    4.5 MiB  scores=[38845, 38804, 38872, 38776, 38940]  seeds=[42.31,43.14,41.38,44.10,39.15]
+  sw_8t         wall=   27.61 ms [  21.41-  30.59]  cpu=    40.0 ms  rss=    4.4 MiB  scores=[38845, 38804, 38872, 38776, 38940]  seeds=[29.67,21.72,30.59,21.41,27.61]
+  ssw           wall= 2174.37 ms [ 198.72-2181.82]  cpu=  2160.0 ms  rss=  884.6 MiB  scores=[32767, 32767, 32767, 32767, 32767]  flags=[1, 1, 0, 1, 0]  seeds=[2181.28,2174.37,201.89,2181.82,198.72]
+-- Local 20 kb 10 --
+  sw_1t         wall=  214.95 ms [ 210.44- 218.41]  cpu=   210.0 ms  rss=   13.1 MiB  scores=[29304, 29521, 29069, 28686, 29293]  seeds=[214.95,218.41,213.19,210.44,217.94]
+  sw_8t         wall=   61.05 ms [  60.68-  63.20]  cpu=   240.0 ms  rss=   14.0 MiB  scores=[29304, 29521, 29069, 28686, 29293]  seeds=[60.68,61.05,63.20,60.99,62.94]
+  ssw           wall=  129.37 ms [ 112.26- 137.93]  cpu=   120.0 ms  rss=    7.8 MiB  scores=[29304, 29521, 29069, 28686, 29293]  flags=[0, 0, 0, 0, 0]  seeds=[131.06,112.26,118.22,137.93,129.37]
+-- Local 20 kb rand --
+  sw_1t         wall=  487.89 ms [ 482.05- 492.97]  cpu=   480.0 ms  rss=   13.3 MiB  scores=[3241, 3332, 3321, 3307, 3300]  seeds=[482.05,490.40,485.38,487.89,492.97]
+  sw_8t         wall=  104.30 ms [  99.17- 128.11]  cpu=   560.0 ms  rss=   14.4 MiB  scores=[3241, 3332, 3321, 3307, 3300]  seeds=[103.58,128.11,99.17,111.65,104.30]
+  ssw           wall=  523.44 ms [ 273.80- 800.71]  cpu=   510.0 ms  rss=   95.4 MiB  scores=[3241, 3332, 3321, 3307, 3300]  flags=[0, 0, 0, 0, 0]  seeds=[523.44,273.80,528.92,800.71,367.83]
