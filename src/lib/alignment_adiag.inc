@@ -36,7 +36,13 @@
 typedef kv_8 adiag_v8;
 
 ALN_INLINE adiag_v8 adiag_splat(int8_t x) { return ksplat_8(x); }
-ALN_INLINE adiag_v8 adiag_max(adiag_v8 a, adiag_v8 b) { return kmax_8(a, b); }
+
+ALN_INLINE adiag_v8 adiag_max(adiag_v8 a, adiag_v8 b)
+{
+  adiag_v8 r;
+  for(int i = 0; i < ADIAG_VL; i++) r[i] = a[i] > b[i] ? a[i] : b[i];
+  return r;
+}
 
 ALN_INLINE adiag_v8 adiag_shift_pair(adiag_v8 hi, adiag_v8 lo)
 {
@@ -64,9 +70,13 @@ ALN_INLINE adiag_v8 adiag_shift_pair(adiag_v8 hi, adiag_v8 lo)
 
 ALN_INLINE adiag_v8 adiag_shift_in(adiag_v8 v, int8_t x)
 {
+#if defined(__aarch64__)
   adiag_v8 z = (adiag_v8){0};
   z[ADIAG_VL - 1] = x;
   return adiag_shift_pair(v, z);
+#else
+  return adiag_shift_pair(v, adiag_splat(x));
+#endif
 }
 
 ALN_INLINE adiag_v8 adiag_loadu(const int8_t *p)
@@ -189,7 +199,7 @@ static void adiag_slab_score_only(const int8_t *ca_rev, const int8_t *cb,
   score_t right_H = right_H_init;
   const size_t nd = W + H - 1;
   const bool fast_reg = (bot_M == NULL && W > H &&
-                         (H == 2 * ADIAG_VL
+                         (H == ADIAG_VL || H == 2 * ADIAG_VL
 #if defined(__aarch64__)
                           || H == 4 * ADIAG_VL
 #endif
@@ -286,7 +296,25 @@ static void adiag_slab_score_only(const int8_t *ca_rev, const int8_t *cb,
 
     const int p0 = (int)(H & 1);
     const int pe = (int)((W - 1) & 1);
-    if(H == 2 * ADIAG_VL) {
+    if(H == ADIAG_VL) {
+      const adiag_v8 vcb0 = adiag_loadu(cb);
+      adiag_v8 vu0 = adiag_loadu(u_buf[p0] + 1);
+      adiag_v8 vv0 = adiag_loadu(v_buf[p0] + 1);
+      adiag_v8 va0 = adiag_loadu(a_buf[p0] + 1);
+      adiag_v8 vb0 = adiag_loadu(b_buf[p0] + 1);
+      for(size_t d = H; d < W - 1; d++) {
+        const size_t a_off = ADIAG_SLAB + W - 1 - d;
+        const adiag_v8 vv0_in = adiag_shift_in(vv0, top_v[d]);
+        const adiag_v8 va0_in = adiag_shift_in(va0, top_a[d]);
+        ADIAG_REG_STEP(0, vv0_in, va0_in);
+        next_v[d - (H - 1)] = vv0[ADIAG_VL - 1];
+        next_a[d - (H - 1)] = va0[ADIAG_VL - 1];
+      }
+      adiag_storeu(u_buf[pe] + 1, vu0);
+      adiag_storeu(v_buf[pe] + 1, vv0);
+      adiag_storeu(a_buf[pe] + 1, va0);
+      adiag_storeu(b_buf[pe] + 1, vb0);
+    } else if(H == 2 * ADIAG_VL) {
       const adiag_v8 vcb0 = adiag_loadu(cb);
       const adiag_v8 vcb1 = adiag_loadu(cb + ADIAG_VL);
       adiag_v8 vu0 = adiag_loadu(u_buf[p0] + 1);
