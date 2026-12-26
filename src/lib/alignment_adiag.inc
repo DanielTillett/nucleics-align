@@ -79,16 +79,19 @@ ALN_INLINE adiag_v8 adiag_shift_in(adiag_v8 v, int8_t x)
 #endif
 }
 
+typedef int8_t adiag_v8u __attribute__((vector_size(ADIAG_VL), aligned(1)));
+
 ALN_INLINE adiag_v8 adiag_loadu(const int8_t *p)
 {
-  adiag_v8 v;
-  memcpy(&v, p, sizeof(v));
-  return v;
+  adiag_v8u v;
+  __builtin_memcpy(&v, p, sizeof(v));
+  return (adiag_v8)v;
 }
 
 ALN_INLINE void adiag_storeu(int8_t *p, adiag_v8 v)
 {
-  memcpy(p, &v, sizeof(v));
+  adiag_v8u u = (adiag_v8u)v;
+  __builtin_memcpy(p, &u, sizeof(u));
 }
 
 // Check whether table + scoring form an equivalence-class uniform scoring
