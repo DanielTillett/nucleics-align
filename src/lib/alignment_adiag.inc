@@ -91,15 +91,6 @@ ALN_INLINE void adiag_storeu(int8_t *p, adiag_v8 v)
   memcpy(p, &v, sizeof(v));
 }
 
-static inline uint8_t adiag_trace_code(score_t cur, score_t fa, score_t fb,
-                                       score_t fm)
-{
-  if(fa == cur) return GAP_A;
-  if(fb == cur) return GAP_B;
-  if(fm == cur) return MATCH;
-  return ALN_TRACE_NONE;
-}
-
 // Check whether table + scoring form an equivalence-class uniform scoring
 // eligible for the 8-bit anti-diagonal Suzuki-Kasahara kernel.
 static bool adiag8_eligible(const sub_table_t *t, const scoring_t *scoring,
@@ -466,176 +457,9 @@ static void adiag_slab_score_only(const int8_t *ca_rev, const int8_t *cb,
   }
 }
 
-#if !defined(ALN_DISPATCH) && (defined(__GNUC__) || defined(__clang__))
-__attribute__((noinline))
-#endif
-ALN_TARGET_CLONES
-static void adiag_slab_trace(const int8_t *ca_rev, const int8_t *cb,
-                             size_t W, size_t H,
-                             int8_t smax, int8_t mm, int8_t P, int8_t E,
-                             const int8_t *top_v, const int8_t *top_a,
-                             const int8_t *top_bp, const int8_t *top_ap,
-                             const int8_t *left_u, const int8_t *left_b,
-                             const int8_t *left_bp, const int8_t *left_bpr,
-                             int8_t corner_bp,
-                             score_t bot_H_init, score_t right_H_init,
-                             int8_t *next_v, int8_t *next_a,
-                             int8_t *next_bp, int8_t *next_ap,
-                             score_t *bot_M, score_t *bot_A, score_t *bot_B,
-                             score_t *rcM, score_t *rcA, score_t *rcB,
-                             uint8_t *trace, const ptrdiff_t *trace_rows,
-                             size_t sy0, size_t c0)
-{
-  const adiag_v8 v_smax = adiag_splat(smax);
-  const adiag_v8 v_mm = adiag_splat(mm);
-  const adiag_v8 v_E = adiag_splat(E);
-  const adiag_v8 v_negP = adiag_splat((int8_t)(-P));
-  const adiag_v8 v_cA = adiag_splat(GAP_A);
-  const adiag_v8 v_cB = adiag_splat(GAP_B);
-  const adiag_v8 v_cM = adiag_splat(MATCH);
-  const size_t Hpad = (H + ADIAG_VL - 1) / ADIAG_VL * ADIAG_VL;
-
-  int8_t u_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t v_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t a_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t b_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t bp_buf[3][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t ap_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t bpr_buf[2][ADIAG_SLAB + ADIAG_VL + 2];
-  int8_t tb_out[ADIAG_SLAB + ADIAG_VL];
-
-  memset(u_buf, 0, sizeof(u_buf));
-  memset(v_buf, 0, sizeof(v_buf));
-  memset(a_buf, (unsigned char)(int8_t)(-P), sizeof(a_buf));
-  memset(b_buf, (unsigned char)(int8_t)(-P), sizeof(b_buf));
-  memset(bp_buf, MATCH, sizeof(bp_buf));
-  memset(ap_buf, GAP_A, sizeof(ap_buf));
-  memset(bpr_buf, GAP_B, sizeof(bpr_buf));
-
-  score_t bot_H = bot_H_init;
-  score_t right_H = right_H_init;
-  const size_t nd = W + H - 1;
-
-  for(size_t d = 0; d < nd; d++) {
-    const int prv = (int)(d & 1);
-    const int cur = prv ^ 1;
-    const int b0 = (int)(d % 3);
-    const int b2 = (int)((d + 1) % 3);
-    const size_t a_off = ADIAG_SLAB + W - 1 - d;
-
-    if(d < W) {
-      v_buf[prv][0] = top_v[d];
-      a_buf[prv][0] = top_a[d];
-      ap_buf[prv][0] = top_ap[d];
-    } else {
-      v_buf[prv][0] = 0;
-      a_buf[prv][0] = (int8_t)(-P);
-      ap_buf[prv][0] = GAP_A;
-    }
-    bp_buf[b2][0] = (d == 0) ? corner_bp
-                             : ((d - 1 < W) ? top_bp[d - 1] : MATCH);
-    if(d < H) {
-      u_buf[prv][d + 1] = left_u[d];
-      b_buf[prv][d + 1] = left_b[d];
-      bpr_buf[prv][d + 1] = left_bpr[d];
-    }
-    if(d >= 1 && d < H) {
-      bp_buf[b2][d] = left_bp[d - 1];
-    }
-
-    for(size_t r = 0; r < Hpad; r += ADIAG_VL) {
-      const adiag_v8 mp = adiag_loadu(bp_buf[b2] + r);
-      const adiag_v8 ap = adiag_loadu(ap_buf[prv] + r);
-      const adiag_v8 bpr = adiag_loadu(bpr_buf[prv] + r + 1);
-      adiag_storeu(tb_out + r, mp | (ap << 2) | (bpr << 4));
-
-      const adiag_v8 vca = adiag_loadu(ca_rev + a_off + r);
-      const adiag_v8 vcb = adiag_loadu(cb + r);
-      const adiag_v8 eq = (vca == vcb);
-      const adiag_v8 md = (eq & v_smax) | (~eq & v_mm);
-      const adiag_v8 vv = adiag_loadu(v_buf[prv] + r);
-      const adiag_v8 va = adiag_loadu(a_buf[prv] + r);
-      const adiag_v8 vu = adiag_loadu(u_buf[prv] + r + 1);
-      const adiag_v8 vb = adiag_loadu(b_buf[prv] + r + 1);
-      const adiag_v8 ad = va + vv;
-      const adiag_v8 bd = vb + vu;
-      const adiag_v8 z = adiag_max(md, adiag_max(ad, bd));
-      adiag_storeu(u_buf[cur] + r + 1, z - vv);
-      adiag_storeu(v_buf[cur] + r + 1, z - vu);
-
-      const adiag_v8 asub = ad - z - v_E;
-      const adiag_v8 bsub = bd - z - v_E;
-      adiag_storeu(a_buf[cur] + r + 1, adiag_max(asub, v_negP));
-      adiag_storeu(b_buf[cur] + r + 1, adiag_max(bsub, v_negP));
-
-      const adiag_v8 a_eq = (ad == z);
-      const adiag_v8 b_eq = (bd == z);
-      const adiag_v8 bp = (a_eq & v_cA) |
-                          (~a_eq & ((b_eq & v_cB) | (~b_eq & v_cM)));
-      const adiag_v8 a_ext = (asub >= v_negP);
-      const adiag_v8 ap_n = (a_ext & v_cA) | (~a_ext & bp);
-      const adiag_v8 b_gt = (bsub > v_negP);
-      const adiag_v8 b_eqp = (bsub == v_negP);
-      const adiag_v8 bpr_n =
-        (b_gt & v_cB) |
-        (~b_gt & ((a_eq & v_cA) |
-                  (~a_eq & ((b_eqp & v_cB) | (~b_eqp & v_cM)))));
-      adiag_storeu(bp_buf[b0] + r + 1, bp);
-      adiag_storeu(ap_buf[cur] + r + 1, ap_n);
-      adiag_storeu(bpr_buf[cur] + r + 1, bpr_n);
-    }
-
-    const size_t r_lo = d >= W ? d - W + 1 : 0;
-    const size_t r_hi = MIN2(d, H - 1);
-    for(size_t r = r_lo; r <= r_hi; r++) {
-      const size_t x = d - r;
-      trace[(size_t)(trace_rows[sy0 + r] + (ptrdiff_t)(c0 + 1 + x))] =
-        (uint8_t)tb_out[r];
-    }
-
-    if(d >= H - 1 && d - (H - 1) < W) {
-      const size_t bx = d - (H - 1);
-      const size_t r = H - 1;
-      const int md = (ca_rev[a_off + r] == cb[r]) ? smax : mm;
-      const int vv = v_buf[prv][r];
-      const int vu = u_buf[prv][r + 1];
-      const int ad = a_buf[prv][r] + vv;
-      const int bd = b_buf[prv][r + 1] + vu;
-      const int z = MAX3(md, ad, bd);
-      bot_H += (score_t)(z - vu);
-      next_v[bx] = (int8_t)(z - vu);
-      next_a[bx] = a_buf[cur][r + 1];
-      next_bp[bx] = bp_buf[b0][r + 1];
-      next_ap[bx] = ap_buf[cur][r + 1];
-      if(bot_M != NULL) {
-        bot_M[bx] = bot_H + (score_t)(md - z);
-        bot_A[bx] = bot_H + (score_t)(ad - z);
-        bot_B[bx] = bot_H + (score_t)(bd - z);
-      }
-    }
-
-    if(d >= W - 1 && d - (W - 1) < H) {
-      const size_t rr = d - (W - 1);
-      const int md = (ca_rev[a_off + rr] == cb[rr]) ? smax : mm;
-      const int vv = v_buf[prv][rr];
-      const int vu = u_buf[prv][rr + 1];
-      const int ad = a_buf[prv][rr] + vv;
-      const int bd = b_buf[prv][rr + 1] + vu;
-      const int z = MAX3(md, ad, bd);
-      right_H += (score_t)(z - vv);
-      if(rcM != NULL) {
-        rcM[rr] = right_H + (score_t)(md - z);
-        rcA[rr] = right_H + (score_t)(ad - z);
-        rcB[rr] = right_H + (score_t)(bd - z);
-      }
-    }
-  }
-}
-
 static bool alignment_adiag_fill_8(alignment_block_t *p)
 {
-  if(!p->band || p->width == 0 || p->y1 < p->y0) return false;
-  if(!p->score_only && (p->trace == NULL || p->trace_rows == NULL)) return false;
+  if(!p->band || !p->score_only || p->width == 0 || p->y1 < p->y0) return false;
 
   const sub_table_t *table = p->table;
   const scoring_t *scoring = p->aligner->scoring;
@@ -646,18 +470,14 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
   const size_t W = p->width;
   const int8_t P = (int8_t)(-(scoring->gap_open + scoring->gap_extend));
   const int8_t E = (int8_t)(-scoring->gap_extend);
-  const long long open = (long long)scoring->gap_open + scoring->gap_extend;
-  const long long ext = (long long)scoring->gap_extend;
   const size_t c0 = p->c0, r0_c0 = p->r0_c0, ls = p->lstride, ly0 = p->ly0;
-  const bool need_trace = !p->score_only;
   const size_t slab_h = (p->left_done != NULL || p->done != NULL)
                         ? MIN2((size_t)ADIAG_SLAB, MAX2((size_t)ADIAG_VL, (size_t)32))
                         : (size_t)ADIAG_SLAB;
 
   // Allocate reversed encoded A + two top-boundary ping-pong rows
   const size_t ca_sz = W + 2 * ADIAG_SLAB + ADIAG_VL;
-  const size_t top_arrays = need_trace ? 8 : 4;
-  int8_t *buf = aln_malloc(ca_sz + top_arrays * W);
+  int8_t *buf = aln_malloc(ca_sz + 4 * W);
   if(buf == NULL) {
     atomic_store_explicit(p->nomem, true, memory_order_relaxed);
     atomic_store_explicit(p->stop, true, memory_order_relaxed);
@@ -668,10 +488,6 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
   int8_t *top_a = top_v + W;
   int8_t *nxt_v = top_a + W;
   int8_t *nxt_a = nxt_v + W;
-  int8_t *top_bp = need_trace ? (nxt_a + W) : NULL;
-  int8_t *top_ap = need_trace ? (top_bp + W) : NULL;
-  int8_t *nxt_bp = need_trace ? (top_ap + W) : NULL;
-  int8_t *nxt_ap = need_trace ? (nxt_bp + W) : NULL;
 
   memset(ca_rev, (unsigned char)0xFF, ca_sz);
   const char *seq_a = p->aligner->seq_a + c0;
@@ -693,8 +509,6 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
     lcB0 = p->r0[GAP_B][rx0];
   }
   score_t prev_H = MAX3(lcM0, lcA0, lcB0);
-  int8_t corner_bp = need_trace
-    ? (int8_t)adiag_trace_code(prev_H, lcA0, lcB0, lcM0) : 0;
 
   // Initialize top row (y0 - 1) from exact 3-state r0
   score_t top_H_last = prev_H;
@@ -707,14 +521,6 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
     top_v[x] = (int8_t)(H - prev_H);
     const long long a_ext = (long long)rA - (long long)H - E;
     top_a[x] = (int8_t)(a_ext > -(long long)P ? a_ext : -(long long)P);
-    if(need_trace) {
-      top_bp[x] = (int8_t)adiag_trace_code(H, rA, rB, rM);
-      const long long fa = (long long)rA + ext;
-      const long long fb = (long long)rB + open;
-      const long long fm = (long long)rM + open;
-      const long long cA = MAX3(fa, fb, fm);
-      top_ap[x] = (int8_t)(fa == cA ? GAP_A : (fb == cA ? GAP_B : MATCH));
-    }
     prev_H = H;
     top_H_last = H;
   }
@@ -743,7 +549,6 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
 
     int8_t cb[ADIAG_SLAB + ADIAG_VL];
     int8_t left_u[ADIAG_SLAB], left_b[ADIAG_SLAB];
-    int8_t left_bp[ADIAG_SLAB], left_bpr[ADIAG_SLAB];
     memset(cb, (unsigned char)0xFE, sizeof(cb));
 
     for(size_t r = 0; r < H; r++) {
@@ -757,14 +562,6 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
       left_u[r] = (int8_t)(lH - lc_prev_H);
       const long long b_ext = (long long)lB - (long long)lH - E;
       left_b[r] = (int8_t)(b_ext > -(long long)P ? b_ext : -(long long)P);
-      if(need_trace) {
-        left_bp[r] = (int8_t)adiag_trace_code(lH, lA, lB, lM);
-        const long long fa = (long long)lA + open;
-        const long long fb = (long long)lB + ext;
-        const long long fm = (long long)lM + open;
-        const long long cB = MAX3(fa, fb, fm);
-        left_bpr[r] = (int8_t)(fa == cB ? GAP_A : (fb == cB ? GAP_B : MATCH));
-      }
       lc_prev_H = lH;
     }
 
@@ -779,23 +576,10 @@ static bool alignment_adiag_fill_8(alignment_block_t *p)
     score_t *rcA = p->rc[GAP_A] != NULL ? p->rc[GAP_A] + (sy0 - p->rc_y0) : NULL;
     score_t *rcB = p->rc[GAP_B] != NULL ? p->rc[GAP_B] + (sy0 - p->rc_y0) : NULL;
 
-    if(!need_trace) {
-      adiag_slab_score_only(ca_rev, cb, W, H, smax, mm, P, E,
-                            top_v, top_a, left_u, left_b,
-                            lc_prev_H, top_H_last,
-                            nxt_v, nxt_a, bot_M, bot_A, bot_B, rcM, rcA, rcB);
-    } else {
-      adiag_slab_trace(ca_rev, cb, W, H, smax, mm, P, E,
-                       top_v, top_a, top_bp, top_ap,
-                       left_u, left_b, left_bp, left_bpr, corner_bp,
-                       lc_prev_H, top_H_last,
-                       nxt_v, nxt_a, nxt_bp, nxt_ap,
-                       bot_M, bot_A, bot_B, rcM, rcA, rcB,
-                       p->trace, p->trace_rows, sy0, c0);
-      corner_bp = left_bp[H - 1];
-      int8_t *tb_tmp = top_bp; top_bp = nxt_bp; nxt_bp = tb_tmp;
-      tb_tmp = top_ap; top_ap = nxt_ap; nxt_ap = tb_tmp;
-    }
+    adiag_slab_score_only(ca_rev, cb, W, H, smax, mm, P, E,
+                          top_v, top_a, left_u, left_b,
+                          lc_prev_H, top_H_last,
+                          nxt_v, nxt_a, bot_M, bot_A, bot_B, rcM, rcA, rcB);
 
     if(rcM != NULL) top_H_last = MAX3(rcM[H - 1], rcA[H - 1], rcB[H - 1]);
     else if(bot_M != NULL) top_H_last = MAX3(bot_M[W - 1], bot_A[W - 1], bot_B[W - 1]);
