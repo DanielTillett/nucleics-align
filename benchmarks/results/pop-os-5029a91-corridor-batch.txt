@@ -1,0 +1,26 @@
+# Nucleics Align 5029a91 corridor + batch SIMD + WFA gate benchmark (pop-os Ryzen 7 5700G, default portable make AVX2)
+# Host: Linux pop-os 7.3.9-76070309-generic #202612141034~1797453792~24.04~43b3690 SMP PREEMPT_DYNAMIC Wed D x86_64 x86_64 x86_64 GNU/Linux
+# Compiler: cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+# Load: 13:49:00 up  1:31,  2 users,  load average: 1.93, 5.21, 5.91
+
+## 1 Mb scaling (+1/-2/-4/-1, min of 3 runs, CLI wall time)
+  1m_4p default 1T      :  1086.0 ms  (score: 796513)
+  1m_4p default 8T      :  1083.4 ms  (score: 796513)
+  1m_4p --linear 1T     :  1271.9 ms  (score: 796513)
+  1m_4p --linear 8T     :   732.4 ms  (score: 796513)
+  1m_4p --scoreonly 8T  :   448.9 ms  (score: 796513)
+  1m_5p default 1T      :  1854.7 ms  (score: 746477)
+  1m_5p default 8T      :  1736.9 ms  (score: 746477)
+  1m_5p --linear 1T     :  1813.1 ms  (score: 746477)
+  1m_5p --linear 8T     :  1689.9 ms  (score: 746477)
+  1m_5p --scoreonly 8T  :  1164.1 ms  (score: 746477)
+
+## Batch SIMD (--scoreonly --file, min of 3 runs, vs v2.4.0 affef06)
+Workload                   | v2.4.0 1T |    NEW 1T | 1T Gain | v2.4.0 8T |    NEW 8T | 8T Gain | Exact
+DNA 150bp unrel x4000      |   297.6ms |    16.1ms |  18.52x |    45.2ms |     7.7ms |   5.86x | True
+DNA 150bp 5%    x4000      |    73.8ms |    16.7ms |   4.43x |    15.1ms |     7.8ms |   1.93x | True
+DNA 500bp unrel x2000      |   423.5ms |    64.3ms |   6.59x |    59.7ms |    17.6ms |   3.39x | True
+DNA 500bp 5%    x2000      |   198.9ms |    60.6ms |   3.28x |    30.5ms |    17.7ms |   1.73x | True
+DNA 2kb   unrel x256       |   324.4ms |   118.9ms |   2.73x |    45.1ms |    27.3ms |   1.65x | True
+BLOSUM62 300aa  x2000      |   148.8ms |    65.8ms |   2.26x |    18.6ms |    13.8ms |   1.35x | True
+BLOSUM62 300aa sim x2000   |   116.0ms |    60.8ms |   1.91x |    17.1ms |    14.8ms |   1.15x | True

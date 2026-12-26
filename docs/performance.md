@@ -11,19 +11,23 @@ When you run `needleman_wunsch`, the CLI dispatches a pair in this order (`src/c
 ```mermaid
 flowchart TD
     A[Pair of sequences] --> S0{"--scoreonly?"}
-    S0 -- yes --> HS0{"hirschberg_score_checked()"}
+    S0 -- yes --> SB{"Regular file batch<br/>with len <= 2048?"}
+    SB -- yes --> BATCH["Inter-sequence 16-bit batch SIMD<br/>(8/16 pairs/vec, DNA & BLOSUM62)"] --> DONE[Output]
+    SB -- no --> HS0{"hirschberg_score_checked()"}
     HS0 -- ALN_ERR_UNSUPPORTED --> NW
     HS0 -- other error --> ERR["nw_error() (exit non-zero)"]
     HS0 -- ok --> MY{"Unit cost (0/-1/0/-1)?"}
-    MY -- yes --> MYR["Ukkonen-banded Myers (64 cells/word)<br/>(MT striped fallback if divergent)"] --> DONE[Output]
-    MY -- no --> WS{"Budgeted WFA<br/>score finishes?"}
+    MY -- yes --> MYR["Ukkonen-banded Myers (64 cells/word)<br/>(MT striped fallback if divergent)"] --> DONE
+    MY -- no --> WS{"Similarity-gated WFA<br/>score finishes?"}
     WS -- yes --> DONE
-    WS -- no --> HB{"Banded SIMD pass<br/>pays?"}
+    WS -- no --> HC{"Certified path-following<br/>corridor pays?"}
+    HC -- yes --> DONE
+    HC -- no --> HB{"Banded SIMD pass<br/>pays?"}
     HB -- yes --> DONE
     HB -- no --> FULLS["Full striped or scalar linear pass"] --> DONE
 
     S0 -- no --> L0{"--linear?"}
-    L0 -- yes --> L1["hirschberg_align_checked()"]
+    L0 -- yes --> L1["hirschberg_align_checked()<br/>(cuts -> corridor with O(m+n) cap -> Hirschberg)"]
     L1 -- ok --> DONE
     L1 -- error --> ERR["nw_error() (exit non-zero)"]
 
@@ -41,7 +45,9 @@ flowchart TD
     LA -- no --> C{Options handled by<br/>striped fill?}
     C -- no --> S[Scalar fill of 3 score matrices] --> T[Traceback]
     C -- yes --> W["Exact score from WFA (budgeted),<br/>or high guess from 12-mer matches"]
-    W --> D{Does a band pay?}
+    W --> COR{"Wide band / divergent long pair:<br/>certified path-following corridor?"}
+    COR -- yes --> CT["Checkpointed strip corridor<br/>(512 bp piece floors + anti-diag 8-bit)"] --> T
+    COR -- no --> D{Does a band pay?}
     D -- yes --> E["Banded traceback-byte fill in strips<br/>(peeled-edge 8/16-bit diff; A*PA2 + A*PA seeds)"]
     D -- no --> M{"mn > min(RAM/4, 256 MiB)?"}
     M -- yes --> FW["Full-width checkpointed strip corridor<br/>(anti-diagonal 8-bit score-only + striped replay)"] --> T
@@ -98,7 +104,7 @@ Measured on an 8-core / 16-thread desktop (AMD Ryzen 7 5700G, 62 GiB RAM, Pop!_O
 
 With the inverted disjoint-*k*-mer waypoint cut index (`alignment_cuts.c`), **all three global modes align 1 Mb at 1% divergence in 84–127 ms and 10–11 MiB** (`--wfa` **83.9 ms**, `full` **105.2 ms** with byte-identical canonical Gotoh traceback, and `--linear` **126.8 ms**), which is **33.2–50.2× faster than single-threaded `WFA2 BiWFA` (`4,213.4 ms`)** with **4× less RAM**. At 0.1% divergence, all three modes finish 1 Mb in **45.9–50.0 ms / 10–11 MiB**, outperforming `WFA2 BiWFA` (`80.4 ms / 16 MiB`) by **1.6–1.8×**.
 
-For divergent and unrelated pairs where cuts do not certify, parallel recursive Hirschberg (`--linear`) leads at 5–50 kb 10%/rand and 100–300 kb 5% while keeping peak RAM at **3–140 MiB** even at 1 Mb and 5% divergence. Under the **256 MiB strip-checkpointing cap** (now applied to both narrowed bands and full-width unbanded corridors) and certified column-window strip replay, `full` drops from 2,403 MiB to **63 MiB** on 50 kb unrelated (**38× less RAM**) and from 387 MiB to **22 MiB** on 20 kb unrelated (**18× less RAM**) while preserving fixed canonical Gotoh tie-breaking.
+For divergent and unrelated pairs where cuts do not certify, parallel recursive Hirschberg (`--linear`) leads at 5–50 kb 10%/rand and 100–300 kb 5% while keeping peak RAM at **3–140 MiB** even at 1 Mb and 5% divergence. Under the **256 MiB strip-checkpointing cap** (applied to both narrowed bands and full-width unbanded corridors) and certified column-window strip replay, `full` drops from 2,403 MiB to **63 MiB** on 50 kb unrelated (**38× less RAM**) and from 387 MiB to **22 MiB** on 20 kb unrelated (**18× less RAM**) while preserving fixed canonical Gotoh tie-breaking. At commit `5029a91`, the certified path-following corridor further reduces **1 Mb at 5%** from `30,630.6 ms` to **`1,689.9 ms`** (`--linear 8T`) and **`1,164.1 ms`** (`--scoreonly 8T`) on `pop-os`, and runs byte-identical canonical `default 8T` in **`1,736.9 ms`** (see the `5029a91` tables below).
 
 ### Real genomes and proteins (`pop-os`, 8 threads, commit `31a7e3e`)
 
@@ -111,6 +117,35 @@ For divergent and unrelated pairs where cuts do not certify, parallel recursive 
 | Mpox Ref vs 2022 isolate | 197.2 / 197.2 kb | 99.92% | 10.86 ms / 3.9 MiB | **10.22 ms** / 3.9 MiB | 10.91 ms / 4.1 MiB | 8.87 ms / 3.7 MiB |
 | *M. genitalium* G37 vs M2288 | 580.1 / 579.6 kb | 99.09% | 186.78 ms / 61.6 MiB | 179.41 ms / 62.3 MiB | **105.58 ms** / 10.2 MiB | 70.42 ms / 6.5 MiB |
 | Human vs Mouse BRCA1 (BLOSUM62) | 1,863 / 1,812 aa | 55.76% | 5.47 ms / 6.8 MiB | **5.42 ms** / 6.6 MiB | 5.94 ms / 2.7 MiB | 3.80 ms / 2.4 MiB |
+
+## Certified path-following corridor & batch SIMD speed-ups in `5029a91` (vs v2.4.0 / `affef06`)
+
+Measured on both `pop-os` (AMD Ryzen 7 5700G, GCC 13.3.0 `-O3`, default portable `make` AVX2) and Apple M5 Pro (Apple clang 21.0.0, `NATIVE=1` NEON), archived in [`pop-os-5029a91-corridor-batch.txt`](../benchmarks/results/pop-os-5029a91-corridor-batch.txt), [`pop-os-5029a91-waypoint.txt`](../benchmarks/results/pop-os-5029a91-waypoint.txt), [`mac-m5pro-5029a91-corridor-batch.txt`](../benchmarks/results/mac-m5pro-5029a91-corridor-batch.txt), and [`mac-m5pro-5029a91-waypoint.txt`](../benchmarks/results/mac-m5pro-5029a91-waypoint.txt). Every score and alignment output matches `v2.4.0` exactly (`default` preserves byte-identical canonical Gotoh traceback).
+
+### Divergent 1 Mb DNA scaling (`+1/-2/-4/-1`, `gen_pairs.py` seed 11, min of 3 CLI runs)
+
+| Pair / Mode | `pop-os` v2.4.0 (`31a7e3e`) | `pop-os` `5029a91` | Apple M5 Pro `5029a91` | Score |
+|---|---:|---:|---:|---:|
+| `1m_4p` `default` (1T / 8T) | — | 1,086.0 / 1,083.4 ms | 688.7 / 686.4 ms | `796,513` |
+| `1m_4p` `--linear` (1T / 8T) | — | 1,271.9 / **732.4 ms** | 1,003.3 / **509.3 ms** | `796,513` |
+| `1m_4p` `--scoreonly` (8T) | — | 448.9 ms | 259.5 ms | `796,513` |
+| `1m_5p` `default` (1T / 8T) | — | 1,854.7 / **1,736.9 ms** | 1,241.1 / **796.1 ms** | `746,477` |
+| `1m_5p` `--linear` (1T / 8T) | — / 30,630.6 ms | 1,813.1 / **1,689.9 ms** (**18.1×**) | 1,228.3 / **767.0 ms** | `746,477` |
+| `1m_5p` `--scoreonly` (8T) | 23,671.6 ms | **1,164.1 ms** (**20.3×**) | **475.3 ms** | `746,477` |
+
+The certified per-piece corridor removes the 50× divergence cliff between 4% and 5% at 1 Mb: where v2.4.0 fell back to an unpruned wide Hirschberg pass (30.6 s on `pop-os`), `5029a91` stays inside a tight certified corridor and completes 1 Mb 5% in **1.69 s** on `pop-os` and **0.77 s** on Apple M5 Pro (`--linear 8T`, strictly $O(m+n)$ checkpoint memory) and **1.74 s** / **0.80 s** in canonical `default 8T`.
+
+### Inter-sequence batch SIMD & short-pair WFA gate (`--scoreonly --file`, min of 3 CLI runs vs v2.4.0 `affef06`)
+
+| Workload | `pop-os` 1T (`v2.4.0 → 5029a91`) | `pop-os` 8T (`v2.4.0 → 5029a91`) | M5 Pro 1T (`v2.4.0 → 5029a91`) | M5 Pro 8T (`v2.4.0 → 5029a91`) |
+|---|---:|---:|---:|---:|
+| DNA 150 bp unrelated × 4,000 | 297.6 → **16.1 ms** (**18.52×**) | 45.2 → **7.7 ms** (**5.86×**) | 197.7 → **17.9 ms** (**11.06×**) | 51.5 → **8.6 ms** (**5.97×**) |
+| DNA 150 bp 5% × 4,000 | 73.8 → **16.7 ms** (**4.43×**) | 15.1 → **7.8 ms** (**1.93×**) | 37.5 → **17.5 ms** (**2.15×**) | 23.5 → **8.5 ms** (**2.75×**) |
+| DNA 500 bp unrelated × 2,000 | 423.5 → **64.3 ms** (**6.59×**) | 59.7 → **17.6 ms** (**3.39×**) | 287.1 → **78.4 ms** (**3.66×**) | 60.2 → **19.3 ms** (**3.12×**) |
+| DNA 500 bp 5% × 2,000 | 198.9 → **60.6 ms** (**3.28×**) | 30.5 → **17.7 ms** (**1.73×**) | 70.4 → 70.9 ms (0.99×) | 29.5 → **23.4 ms** (**1.26×**) |
+| DNA 2 kb unrelated × 256 | 324.4 → **118.9 ms** (**2.73×**) | 45.1 → **27.3 ms** (**1.65×**) | 272.5 → **212.9 ms** (**1.28×**) | 186.3 → **144.5 ms** (**1.29×**) |
+| BLOSUM62 300 aa unrelated × 2,000 | 148.8 → **65.8 ms** (**2.26×**) | 18.6 → **13.8 ms** (**1.35×**) | 120.9 → **48.5 ms** (**2.49×**) | 19.5 → **12.5 ms** (**1.55×**) |
+| BLOSUM62 300 aa 10% × 2,000 | 116.0 → **60.8 ms** (**1.91×**) | 17.1 → **14.8 ms** (**1.15×**) | 117.3 → **47.0 ms** (**2.49×**) | 20.3 → **13.0 ms** (**1.56×**) |
 
 ## Algorithmic speed-ups and memory reductions in `31a7e3e` (vs v2.3.0 / `7fcfa91`)
 
@@ -176,32 +211,32 @@ Direct comparison of archived v2.1.0 (`pop-os-935cb0d*.txt`) and v2.2.0 (`pop-os
 
 ## Waypoint-inspired long-read & tandem-repeat benchmarks (`0 / -4 / -6 / -2`, exact `WFA2 BiWFA`)
 
-Using `benchmarks/waypoint_suite.py` (34 deterministic simulated long-read and tandem-repeat pairs, `match=0, mismatch=-4, gap_open=-6, gap_extend=-2`, in-process `clock_gettime(CLOCK_MONOTONIC)` timing with separated alternating-order 1T and 8T passes and explicit `wf_heuristic_none` exact `WFA2 BiWFA` `cf3eb92`, exact optimal score verified across every mode on all 34 pairs):
-- **`pop-os`** (AMD Ryzen 7 5700G, default portable `make` AVX2, `reps=3`, commit `31a7e3e`, [`pop-os-31a7e3e-waypoint.txt`](../benchmarks/results/pop-os-31a7e3e-waypoint.txt))
-- **Apple M5 Pro** (ARM64 NEON, `NATIVE=1`, `reps=5`, commit `0229c1e`, [`mac-m5pro-0229c1e-waypoint.txt`](../benchmarks/results/mac-m5pro-0229c1e-waypoint.txt))
+Using `benchmarks/waypoint_suite.py` (34 deterministic simulated long-read and tandem-repeat pairs, `match=0, mismatch=-4, gap_open=-6, gap_extend=-2`, in-process `clock_gettime(CLOCK_MONOTONIC)` timing with separated alternating-order 1T and 8T passes and explicit `wf_heuristic_none` exact `WFA2 BiWFA` `cf3eb92`, exact optimal score verified across every mode on all 34 pairs) at commit `5029a91`:
+- **`pop-os`** (AMD Ryzen 7 5700G, default portable `make` AVX2, `reps=3`, [`pop-os-5029a91-waypoint.txt`](../benchmarks/results/pop-os-5029a91-waypoint.txt))
+- **Apple M5 Pro** (ARM64 NEON, `NATIVE=1`, `reps=3`, [`mac-m5pro-5029a91-waypoint.txt`](../benchmarks/results/mac-m5pro-5029a91-waypoint.txt))
 
 Representative single-threaded medians (ms; **bold** marks the fastest 1T exact aligner):
 
 | Bucket / Case | `pop-os` (AVX2): BiWFA / `default` / `--wfa` / `--linear` | Apple M5 Pro (NEON): BiWFA / `default` / `--wfa` / `--linear` |
 |---|---:|---:|
-| `OrigHiFi` 20k 1.0% | 1.23 / 1.19 / **1.04** / 1.31 | 0.55 / 0.61 / **0.53** / 0.89 |
-| `ExtRevio` 30k 2.0% | 6.46 / 3.15 / **2.48** / 3.95 | 3.75 / 1.69 / **1.34** / 2.82 |
-| `CompHiFi` 100k 1.0% | 15.55 / 6.56 / **5.30** / 7.26 | 9.76 / 3.50 / **3.13** / 5.20 |
-| `CompHiFi` 500k 0.5% | 100.09 / 25.09 / **22.74** / 25.02 | 60.51 / 14.40 / **13.34** / 17.62 |
-| `SynthLng` 80k 3% | 71.70 / 13.79 / **7.34** / 18.82 | 46.84 / 7.52 / **4.14** / 13.88 |
-| `SynthLng` 100k 5% | 295.83 / 57.33 / **12.95** / 65.84 | 198.43 / 33.89 / **7.98** / 50.45 |
-| `ONTlong` 25k 7% | 36.88 / 37.73 / **20.18** / 37.18 | 23.58 / 24.51 / **10.39** / 29.44 |
-| `ONTlong` 50k 10% | 290.75 / **162.99** / 221.14 / 239.19 *(8T lin: 47.0)* | 194.09 / **79.47** / 111.96 / 215.45 *(8T lin: 40.4)* |
-| `ONTlong` 100k 10% | 1,069.76 / **504.15** / 620.03 / 786.39 *(8T lin: 142.2)* | 723.59 / **229.87** / 294.03 / 718.68 *(8T lin: 121.1)* |
-| `ONTlong` 100k 10%+SV | 1,130.97 / **549.21** / 658.24 / 800.79 *(8T lin: 148.5)* | 768.82 / **262.91** / 326.23 / 734.05 *(8T lin: 126.4)* |
-| `Tandem` 100k p=7 2% | **55.15** / 195.58 / 84.60 / 294.76 *(8T lin: 66.9)* | **36.84** / 98.91 / 47.12 / 253.81 *(8T lin: 55.4)* |
-| `Tandem` 100k p=7 5% | 325.65 / **325.40** / 442.67 / 482.73 *(8T lin: 90.4)* | 211.42 / **154.20** / 218.50 / 427.15 *(8T lin: 80.5)* |
-| **Pooled 30-pair 1T median vs exact BiWFA** | **`default` 1.53× (27/30)**, **`--wfa` 1.62× (25/30)**, `--linear` 1.26×, oracle **1.79×** | **`default` 1.78× (23/30)**, **`--wfa` 1.82× (24/30)**, `--linear` 0.95×, oracle **2.13×** |
+| `OrigHiFi` 20k 1.0% | 1.25 / 1.26 / **1.04** / 1.32 | 0.68 / 0.66 / **0.59** / 1.05 |
+| `ExtRevio` 30k 2.0% | 6.35 / 3.13 / **2.79** / 3.90 | 3.59 / 1.65 / **1.31** / 2.68 |
+| `CompHiFi` 100k 1.0% | 15.41 / 6.55 / **5.30** / 7.16 | 9.40 / 3.54 / **3.05** / 5.23 |
+| `CompHiFi` 500k 0.5% | 98.34 / 24.24 / **22.32** / 24.91 | 59.19 / 13.66 / **12.81** / 17.18 |
+| `SynthLng` 80k 3% | 70.56 / 13.76 / **7.22** / 18.59 | 45.40 / 7.17 / **3.95** / 13.31 |
+| `SynthLng` 100k 5% | 290.75 / 57.27 / **12.94** / 65.33 | 191.82 / 32.73 / **7.91** / 49.47 |
+| `ONTlong` 25k 7% | 36.58 / 37.38 / **19.89** / 37.47 | 23.13 / 24.22 / **10.36** / 29.43 |
+| `ONTlong` 50k 10% | 289.41 / 78.50 / 135.54 / **75.02** *(8T lin: 65.8)* | 192.82 / 52.70 / 84.23 / **50.46** *(8T lin: 35.0)* |
+| `ONTlong` 100k 10% | 1,054.44 / **184.45** / 298.25 / 185.78 *(8T lin: 159.8)* | 732.11 / 123.64 / 187.50 / **119.51** *(8T lin: 72.6)* |
+| `ONTlong` 100k 10%+SV | 1,119.54 / 206.70 / 320.37 / **203.83** *(8T lin: 167.6)* | 764.68 / 129.55 / 191.42 / **124.70** *(8T lin: 76.8)* |
+| `Tandem` 100k p=7 2% | **55.11** / 158.48 / 83.73 / 123.17 *(8T lin: 120.2)* | **37.46** / 106.68 / 48.05 / 86.01 *(8T lin: 59.8)* |
+| `Tandem` 100k p=7 5% | 318.53 / 206.03 / 320.64 / **167.24** *(8T lin: 146.1)* | 215.22 / 130.81 / 195.55 / **111.30** *(8T lin: 69.5)* |
+| **Pooled 30-pair 1T median vs exact BiWFA** | **`default` 2.02× (27/30)**, **`--wfa` 1.93× (28/30)**, **`--linear` 1.95× (25/30)**, oracle **2.53×** | **`default` 2.10× (26/30)**, **`--wfa` 2.16× (26/30)**, **`--linear` 1.67× (21/30)**, oracle **2.61×** |
 
 Key takeaways from the Waypoint-inspired suite:
-- **HiFi, Revio, Composite HiFi (50–500 kb), and 3–5% synthetic long reads:** `--wfa` and `default` outperform exact `WFA2 BiWFA` single-threaded by **2.0–4.5×** on 100–500 kb Composite HiFi and **9.8–24.9×** on 80–100 kb 3–5% synthetic reads.
-- **High-divergence 35–100 kb ONT (8–10% with 500 bp SVs):** With the register-resident anti-diagonal 8-bit score-only kernel, `default 1T` beats exact `WFA2 BiWFA` on all eight 35–100 kb ONT pairs on both architectures — reaching **2.12× faster** (`504.2 ms` vs `1,069.8 ms`) on `pop-os` and **3.15× faster** (`229.9 ms` vs `723.6 ms`) on Apple M5 Pro at 100 kb 10% (while 8T `--linear` drops further to **121–142 ms**).
-- **Tandem repeat islands (period 7, 1/3 middle repeat):** Exact `WFA2 BiWFA` remains ahead single-threaded on low-divergence 2% tandem repeats where cuts cannot anchor inside the repeat island (`55.2 vs 84.6 ms` on `pop-os`, `36.8 vs 47.1 ms` on M5 Pro), whereas `default 1T` leads at 5–8% divergence (`154.2 vs 211.4 ms` at 100 kb 5% on M5 Pro; `183.5 vs 263.2 ms` at 60 kb 8% on `pop-os`).
+- **HiFi, Revio, Composite HiFi (50–500 kb), and 3–5% synthetic long reads:** `--wfa` and `default` outperform exact `WFA2 BiWFA` single-threaded by **2.9–4.6×** on 100–500 kb Composite HiFi and **9.8–24.3×** on 80–100 kb 3–5% synthetic reads.
+- **High-divergence 30–100 kb ONT (8–10% with 500 bp SVs):** With the certified path-following corridor paired with the anti-diagonal 8-bit score-only kernel, both `default 1T` and `--linear 1T` beat exact `WFA2 BiWFA` on all nine 30–100 kb ONT pairs on both architectures — reaching **5.72× faster** (`184.5 ms` vs `1,054.4 ms`) on `pop-os` and **5.92× faster** (`123.6 ms` vs `732.1 ms`; `--linear 1T` **6.13×** at `119.5 ms`) on Apple M5 Pro at 100 kb 10% (with 8T `--linear` dropping further to **72.6 ms** on M5 Pro and **159.8 ms** on `pop-os`).
+- **Tandem repeat islands (period 7, 1/3 middle repeat):** Exact `WFA2 BiWFA` remains ahead single-threaded on low-divergence 2% tandem repeats where cuts cannot anchor inside the repeat island (`55.1 vs 83.7 ms` on `pop-os`, `37.5 vs 48.1 ms` on M5 Pro), whereas `default 1T` and `--linear 1T` lead clearly at 5–8% divergence (`111.3–130.8 vs 215.2 ms` at 100 kb 5% on M5 Pro; `167.2–206.0 vs 318.5 ms` on `pop-os`).
 
 ## Comparison with other exact aligners (`pop-os`, commit `31a7e3e`)
 
@@ -286,11 +321,12 @@ Listed roughly in order of impact:
 2. **Striped SIMD fills (Farrar 2007) and prefix-scan lazy F:** Implemented with portable GCC/clang vector extensions (AVX2, SSE4.1, and SSE2 multi-versioned on x86-64 Linux; AVX-512 with `NATIVE=1`; NEON on Arm64). Precomputing inter-lane carries with a single scan reduces lazy-F sweeps along bands from ~8 per row to 1.
 3. **Single-pass fused 8- and 16-bit narrow / difference-encoded lanes and zero-lazy-F anti-diagonal sweeps:** Smith-Waterman starts in 8-bit lanes (4x width) and widens to 16- or 32-bit only if scores exceed the lane range. Needleman-Wunsch full fills, peeled-edge banded strips (`alignment_diff.inc`), and 8-bit Hirschberg passes (`hb_block_pass_diff8()`) store differences from the cell above (Suzuki & Kasahara 2018), keeping values in 8 bits for DNA and 16 bits for BLOSUM62 at any sequence length. For validated peeled-edge equivalence-class score-only strips in checkpointed corridors, `alignment_adiag.inc` sweeps anti-diagonals in 64-row slabs (32-row slabs when pipelined across threads) with zero lazy-F loop, keeping the steady-state sweep wholly in SIMD registers and lowering `adiag_max()` to single-instruction `vpmaxsb` / `smax.16b`, while traceback strips and Lemma 4(1) replays stay on the contiguous-row striped kernel.
 4. **Certified interior waypoint cuts with inverted disjoint-*k*-mer indexing (`alignment_cuts.c`):** Before matrix, linear-space, or wavefront global DP on similar pairs, an inverted hash table over `A`'s `|A|/k` disjoint *k*-mers backed by a 1-bit per-bucket prefilter streams `B` once (10–14× smaller than indexing all overlapping *k*-mers of `B`), builds a strictly monotone unique-anchor chain, runs a narrow banded Gotoh pilot, and certifies interior match cut points that every optimal path must cross (`> 0` strict margin for canonical `AUTO` traceback so Gotoh tie-breaking stays byte-identical; `>= 0` for `--wfa`, `--linear`, and `--scoreonly`). Small segments (`<= 64 × 64`) resolve in a stack-allocated scalar canonical kernel, reducing 1 Mb 1% global alignment to **84–127 ms in 10–11 MiB RAM** (and 1 Mb 0.1% to **46–50 ms in 10–11 MiB RAM**).
-5. **Exact banding, 256 MiB checkpoint cap (banded and full-width), certified strip-replay windows, WFA sizing, and A\*PA seed narrowing:** Before filling a global matrix, a vectorised/bidirectional budgeted WFA score pass (or 12-mer sample guess) estimates the band width. Each strip is narrowed using the exact upper bound from the row above and tightened by seeds indexed via an $O(n)$ 11-bit LSD radix sort with repeat cutoffs and monotonic strip cursors (the gap-chaining seed heuristic of A\*PA), so each strip covers only the diagonals that an optimal path can use. Whenever a band or an unbanded full-width fill would exceed `min(RAM / 4, 256 MiB)`, only one strip's bytes are kept at a time (forward strips run score-only via `alignment_adiag.inc` when eligible) and visited strips are refilled during traceback inside a certified per-column score-bound window (`trace_strips_fill`), dropping 50 kb unrelated `default` RAM from 2,403 MiB to **63 MiB** while preserving exact canonical tie-breaking.
-6. **Bidirectional wavefront alignment (`--wfa`, `--wfabudget`, `--scoreonly`):** On close pairs, trims empty wavefront diagonals, reuses a hoisted forward/reverse ring pool across divide-and-conquer levels, applies tightened termination bounds, uses 32-byte AVX2 or hybrid 8-byte GPR / 16-byte ARM64 NEON match extension, and finds breakpoints in $O(s)$ wavefront memory. Eligible affine `--scoreonly` runs also dispatch directly through budgeted vectorised or bidirectional WFA.
-7. **Parallel linear-space global alignment (`--linear`) with row reuse and 32-byte lanes:** Hirschberg / Myers-Miller seeded with certified interior cuts and a budgeted WFA lower bound, running independent left and right recursive subproblems in parallel (`hb_diff_parallel()`) with area-proportional thread budgets, peeled-edge banded passes with A\*PA2 strip narrowing, single-pass fused 8-bit difference-encoded blocks (`HB_VL8 = 32` on both AVX2 and ARM64 NEON) and 16-bit relative blocks, two-level intermediate row reuse, and banded Myers bit-vector split rows for single-threaded unit-cost pairs.
-8. **Ukkonen-banded Myers' bit-vector edit distance:** Under unit costs (`0 / -1 / 0 / -1`), `--scoreonly` computes 64 cells per CPU word inside an exponential Ukkonen diagonal band (5.03 vs 5.76 ms against `edlib` at 50 kb 1% on `pop-os`).
-9. **Certified exact banded Smith-Waterman, certified-window strip replay, and `--fastlocal`:** On large single-hit searches, a budgeted WFA lower bound certifies an exact diagonal band that preserves the optimal score, canonical end cell, and deterministic canonical traceback; otherwise forward and reverse $O(n)$-memory scans with lane-width hints locate the exact rectangle of the best hit (switching to periodic row checkpoints when it exceeds $2^{28}$ cells) and replay each strip inside a certified per-column score-bound window (`sw_follow_strips()`). Opt-in `--fastlocal` uses banded forward and reverse scans and reconstructs the sub-rectangle with BiWFA or Hirschberg, verified against the exact local score.
-10. **Column-block, worker-pool, and batch threading:** Large single alignments split columns across a reusable per-aligner worker pool with 64-byte aligned sync state, lane-width-aware strip thresholds, bounded 512-`pause` spins, and a zero-overhead single-block fast path. File batches align independent pairs in parallel and emit them in exact input order.
+5. **Certified path-following corridors (`alignment_corridor.c`):** On divergent long alignments (such as 30–100 kb 8–10% ONT reads or 1 Mb at 5% divergence) where interior cuts do not certify and global Lemma 1 bands grow wide, `A` is partitioned into 512 bp disjoint pieces and each piece's exact minimum free-initial-`GAP_A` semi-global penalty in `B` is precomputed in parallel using an 8-mer pigeonhole prefilter paired with either a batched 16-bit SIMD candidate DP or a register-resident 2/4-piece Myers bit-parallel Levenshtein filter. Suffix sums of piece floors tightly prune each strip's active diagonal range around the true optimal path without dropping any optimal cell — preserving byte-identical canonical Gotoh traceback in `default` and keeping checkpoint storage strictly $O(m+n)$ in `--linear` and `--scoreonly`.
+6. **Exact banding, 256 MiB checkpoint cap (banded and full-width), certified strip-replay windows, WFA sizing, and A\*PA seed narrowing:** Before filling a global matrix, a vectorised/bidirectional budgeted WFA score pass (or 12-mer sample guess) estimates the band width. Each strip is narrowed using the exact upper bound from the row above and tightened by seeds indexed via an $O(n)$ 11-bit LSD radix sort with repeat cutoffs and monotonic strip cursors (the gap-chaining seed heuristic of A\*PA), so each strip covers only the diagonals that an optimal path can use. Whenever a band or an unbanded full-width fill would exceed `min(RAM / 4, 256 MiB)`, only one strip's bytes are kept at a time (forward strips run score-only via `alignment_adiag.inc` when eligible) and visited strips are refilled during traceback inside a certified per-column score-bound window (`trace_strips_fill`), dropping 50 kb unrelated `default` RAM from 2,403 MiB to **63 MiB** while preserving exact canonical tie-breaking.
+7. **Bidirectional wavefront alignment (`--wfa`, `--wfabudget`, `--scoreonly`):** On close pairs, trims empty wavefront diagonals, reuses a hoisted forward/reverse ring pool across divide-and-conquer levels, applies tightened termination bounds, uses 32-byte AVX2 or hybrid 8-byte GPR / 16-byte ARM64 NEON match extension, and finds breakpoints in $O(s)$ wavefront memory. Eligible affine `--scoreonly` runs also dispatch directly through similarity-gated (`hb_wfa_likely_similar()`) budgeted vectorised or bidirectional WFA.
+8. **Parallel linear-space global alignment (`--linear`) with row reuse and 32-byte lanes:** Hirschberg / Myers-Miller seeded with certified interior cuts, certified path-following corridors (with an $O(m+n)$ checkpoint cap), and a budgeted WFA lower bound, running independent left and right recursive subproblems in parallel (`hb_diff_parallel()`) with area-proportional thread budgets, peeled-edge banded passes with A\*PA2 strip narrowing, single-pass fused 8-bit difference-encoded blocks (`HB_VL8 = 32` on both AVX2 and ARM64 NEON) and 16-bit relative blocks, two-level intermediate row reuse, and banded Myers bit-vector split rows for single-threaded unit-cost pairs.
+9. **Length-bucketed inter-sequence batch SIMD (`alignment_batch.c`) & Ukkonen-banded Myers edit distance:** For regular-file `--scoreonly --file` / `--files` inputs, short pairs ($\le 2,048$ bp/aa) are grouped into up to 16 MiB chunks, bucketed by `(len_a, len_b)`, and scored 8 (NEON/SSE) or 16 (AVX2) pairs per SIMD vector in 16-bit lanes — using a dual-chain uniform kernel for DNA and a branchless padded table lookup for BLOSUM62/PAM matrices (up to **18.5× faster** at 1T on `pop-os`). Under unit costs (`0 / -1 / 0 / -1`), `--scoreonly` computes 64 cells per CPU word inside an exponential Ukkonen diagonal band (3.84 vs 5.91 ms against `edlib` at 50 kb 1% on `pop-os`).
+10. **Certified exact banded Smith-Waterman, certified-window strip replay, and `--fastlocal`:** On large single-hit searches, a budgeted WFA lower bound certifies an exact diagonal band that preserves the optimal score, canonical end cell, and deterministic canonical traceback; otherwise forward and reverse $O(n)$-memory scans with lane-width hints locate the exact rectangle of the best hit (switching to periodic row checkpoints when it exceeds $2^{28}$ cells) and replay each strip inside a certified per-column score-bound window (`sw_follow_strips()`). Opt-in `--fastlocal` uses banded forward and reverse scans and reconstructs the sub-rectangle with BiWFA or Hirschberg, verified against the exact local score.
+11. **Column-block, worker-pool, and batch threading:** Large single alignments split columns across a reusable per-aligner worker pool with 64-byte aligned sync state, lane-width-aware strip thresholds, bounded 512-`pause` spins, and a zero-overhead single-block fast path. File batches align independent pairs in parallel and emit them in exact input order.
 
 To reproduce the `5 kb – 50 kb` Nucleics Align timings (best of 3 with GNU `time` at 10 ms resolution, without `--wfa`), see [`benchmarks/README.md`](../benchmarks/README.md) and [`benchmarks/run.sh`](../benchmarks/run.sh). The `pop-os` `5 kb – 1 Mb` millisecond tables (including `--wfa`) were timed directly on simulated DNA pairs (`seed=11`, substitutions + indels) using Python's `time.perf_counter()` and GNU `time -v`.

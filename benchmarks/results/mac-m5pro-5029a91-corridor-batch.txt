@@ -1,0 +1,26 @@
+# Nucleics Align 5029a91 corridor + batch SIMD + WFA gate benchmark (Apple M5 Pro, NATIVE=1 NEON)
+# Host: Darwin MacBook-Pro.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:59:30 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T6050 arm64
+# Compiler: Apple clang version 21.0.0 (clang-2100.5.3.3)
+# Load: 13:38  up 5 days, 6 hrs, 1 user, load averages: 3.35 4.31 4.99
+
+## 1 Mb scaling (+1/-2/-4/-1, min of 3 runs, CLI wall time)
+  1m_4p default 1T      :   688.7 ms  (score: 796513)
+  1m_4p default 8T      :   686.4 ms  (score: 796513)
+  1m_4p --linear 1T     :  1003.3 ms  (score: 796513)
+  1m_4p --linear 8T     :   509.3 ms  (score: 796513)
+  1m_4p --scoreonly 8T  :   259.5 ms  (score: 796513)
+  1m_5p default 1T      :  1241.1 ms  (score: 746477)
+  1m_5p default 8T      :   796.1 ms  (score: 746477)
+  1m_5p --linear 1T     :  1228.3 ms  (score: 746477)
+  1m_5p --linear 8T     :   767.0 ms  (score: 746477)
+  1m_5p --scoreonly 8T  :   475.3 ms  (score: 746477)
+
+## Batch SIMD (--scoreonly --file, min of 3 runs, vs v2.4.0 affef06)
+Workload                   | v2.4.0 1T |    NEW 1T | 1T Gain | v2.4.0 8T |    NEW 8T | 8T Gain | Exact
+DNA 150bp unrel x4000      |   197.7ms |    17.9ms |  11.06x |    51.5ms |     8.6ms |   5.97x | True
+DNA 150bp 5%    x4000      |    37.5ms |    17.5ms |   2.15x |    23.5ms |     8.5ms |   2.75x | True
+DNA 500bp unrel x2000      |   287.1ms |    78.4ms |   3.66x |    60.2ms |    19.3ms |   3.12x | True
+DNA 500bp 5%    x2000      |    70.4ms |    70.9ms |   0.99x |    29.5ms |    23.4ms |   1.26x | True
+DNA 2kb   unrel x256       |   272.5ms |   212.9ms |   1.28x |   186.3ms |   144.5ms |   1.29x | True
+BLOSUM62 300aa  x2000      |   120.9ms |    48.5ms |   2.49x |    19.5ms |    12.5ms |   1.55x | True
+BLOSUM62 300aa sim x2000   |   117.3ms |    47.0ms |   2.49x |    20.3ms |    13.0ms |   1.56x | True

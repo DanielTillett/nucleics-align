@@ -5,6 +5,46 @@ Nucleics Align is derived from Isaac Turner's
 2017). Output is the same as seq-align's, byte for byte, except for the
 fixes listed under [Changes to output](#changes-to-output).
 
+## [Unreleased]
+
+### Added
+
+- **Certified path-following corridor (`src/lib/alignment_corridor.h`, `src/lib/alignment_corridor.c`):**
+  Partitions `A` into 512 bp disjoint pieces and computes provably admissible
+  free-initial-`GAP_A` semi-global piece cost floors via an 8-mer pigeonhole
+  prefilter paired with either a batched 16-bit SIMD candidate DP or a
+  register-resident 2/4-piece Myers bit-parallel Levenshtein filter
+  (parallelised across pthreads). Suffix sums of piece floors tightly prune
+  each strip's active diagonal window around the true optimal path without
+  dropping any optimal cell. Wired into `default` (`alignment_band.c`,
+  preserving byte-identical canonical Gotoh tie-breaking), `--linear`
+  (`hirschberg.c`, strictly capped at $O(m+n)$ checkpoint memory with OOM-clean
+  result clearing and automatic fallback to Hirschberg on allocation failure),
+  and `--scoreonly`.
+- **Short-pair `--scoreonly` WFA similarity gate and length-bucketed inter-sequence batch SIMD (`src/lib/alignment_batch.h`, `src/lib/alignment_batch.c`, `src/lib/hirschberg.c`, `src/cli/alignment_cmdline.c`):**
+  Adds `hb_wfa_likely_similar()` to skip doomed WFA probes on unrelated
+  $\le 4,096$ bp single pairs, and adds a 16-bit inter-sequence batch SIMD
+  scorer (8 lanes on NEON/SSE, 16 lanes on AVX2) with both a dual-chain uniform
+  DNA kernel and a branchless padded general-matrix lookup kernel
+  (`BLOSUM62`, `PAM`) with overflow fallback. Regular-file `--scoreonly` CLI
+  runs (`--file` / `--files`, guarded by `stat` + `S_ISREG`) group short pairs
+  ($\le 2,048$ letters) into 16 MiB chunks (releasing slot buffers above
+  64 KiB between chunks), while pipes, FIFOs, and `--file -` remain on the
+  existing streaming path.
+- **Regression tests (`tests/test_corridor_batch.c`, `python/test_nucleics_align.py`):**
+  15th C test suite verifying canonical byte-identical corridor traceback,
+  linear/score-only corridor exactness, Myers filter parity, OOM recovery, and
+  batch SIMD parity across DNA and BLOSUM62, plus a 5,000-pair multi-threaded
+  and open-pipe streaming test in `python/test_nucleics_align.py`.
+
+### Improved
+
+- **Measured improvements (`5029a91` vs v2.4.0 / `affef06`, archived in `benchmarks/results/{pop-os,mac-m5pro}-5029a91-{waypoint,corridor-batch}.txt`):**
+  - 1 Mb 5% divergence (`+1/-2/-4/-1`, `pop-os`, 8T): `--linear` **30,630.6 ms → 1,689.9 ms** (**18.1× faster**; **767.0 ms** on Apple M5 Pro), `--scoreonly` **23,671.6 ms → 1,164.1 ms** (**20.3× faster**; **475.3 ms** on M5 Pro), canonical `default 8T` **1,736.9 ms** (`pop-os`) / **796.1 ms** (M5 Pro).
+  - Waypoint-inspired 30-pair long-read 1T median vs exact `WFA2 BiWFA` (`wf_heuristic_none`): `pop-os` `default` **1.53× → 2.02×** (27/30 wins, `--linear` **1.26× → 1.95×**, oracle **1.79× → 2.53×**; `ont_100k_10%` `504.2 → 184.5 ms`, **5.72× faster** than exact BiWFA); Apple M5 Pro `default` **1.78× → 2.10×** (26/30 wins, `--wfa` **1.82× → 2.16×**, `--linear` **0.95× → 1.67×**, oracle **2.13× → 2.61×**; `ont_100k_10%` `229.9 → 123.6 ms`, **5.92× faster** than exact BiWFA).
+  - `--scoreonly --file` batch SIMD (`DNA 150bp unrel x4000`): `pop-os` 1T **297.6 → 16.1 ms** (**18.52×**), 8T **45.2 → 7.7 ms** (**5.86×**); Apple M5 Pro 1T **197.7 → 17.9 ms** (**11.06×**), 8T **51.5 → 8.6 ms** (**5.97×**).
+  - `--scoreonly --file` batch SIMD (`BLOSUM62 300aa x2000`): `pop-os` 1T **148.8 → 65.8 ms** (**2.26×**), 8T **18.6 → 13.8 ms** (**1.35×**); Apple M5 Pro 1T **120.9 → 48.5 ms** (**2.49×**), 8T **19.5 → 12.5 ms** (**1.55×**).
+
 ## 2.4.0 - 26 Dec 2026
 
 ### Improved
