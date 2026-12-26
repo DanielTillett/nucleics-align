@@ -123,6 +123,8 @@ static inline bool alignment_wait_row(aln_done_t *left_done, size_t y,
 #define ALN_D_VL (2 * ALN_VL)
 #include "alignment_diff.inc"
 
+#include "alignment_adiag.inc"
+
 // Lanes for a difference-encoded Needleman-Wunsch fill with this table:
 // 8 or 16 bits, or 0 where neither applies, with the floor that stands for
 // -infinity in *floor and the most a cell lies above the one above it in
@@ -239,7 +241,9 @@ void alignment_lanes(alignment_block_t *tmpl,
 static void* alignment_block_thread(void *ptr)
 {
   alignment_block_t *p = ptr;
-  if(p->diff == 8) alignment_fill_diff_8(p);
+  if(p->diff == 8) {
+    if(!p->band || !alignment_adiag_fill_8(p)) alignment_fill_diff_8(p);
+  }
   else if(p->diff == 16) alignment_fill_diff_16(p);
   else if(p->bits == 8) alignment_fill_striped_8(p);
   else if(p->bits == 16) alignment_fill_striped_16(p);

@@ -504,69 +504,88 @@ bool alignment_find_cuts(const sub_table_t *table, const scoring_t *scoring,
 
   atomic_fetch_add_explicit(&aln_stat_cuts_calls, 1, memory_order_relaxed);
 
-  // Build exact open-addressing K-mer hash table of B (counting ALL overlapping copies)
-  const size_t nb = lb - K + 1;
+  // Build compact inverted hash table over A's disjoint K-mers (|A|/K entries,
+  // 10-14x smaller than indexing B) plus a 1-bit-per-bucket prefilter so
+  // streaming B rejects non-matching K-mers in L1/L2 cache.
+  const size_t nblocks = la / K;
   size_t hcap = 64;
-  while(hcap < nb * 2 && hcap < ((size_t)1 << 30)) hcap <<= 1;
-  if(hcap < nb + 1) return false;
+  while(hcap < nblocks * 2 && hcap < ((size_t)1 << 30)) hcap <<= 1;
+  if(hcap < nblocks + 1) return false;
   kmer_slot_t *htab = aln_calloc(hcap, sizeof(kmer_slot_t));
-  if(htab == NULL) return false;
+  uint64_t *bfilt = aln_calloc((hcap + 63) / 64, sizeof(uint64_t));
+  uint32_t *blk_slot = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(uint32_t));
+  if(htab == NULL || bfilt == NULL || blk_slot == NULL) {
+    free(htab); free(bfilt); free(blk_slot);
+    return false;
+  }
   const size_t hmask = hcap - 1;
   const uint64_t kmask = (((uint64_t)1 << (bits * K - 1)) << 1) - 1;
+  const uint32_t POS_NONE = UINT32_MAX - 1;
+  const uint32_t POS_MULTI = UINT32_MAX;
 
-  uint64_t key = 0;
-  for(size_t j = 0; j < lb; j++) {
-    key = ((key << bits) | (uint64_t)cls_sb[table->code[(unsigned char)sb[j]]]) & kmask;
-    if(j + 1 >= K) {
-      const uint64_t key1 = key + 1;
-      const uint32_t pos = (uint32_t)(j + 1 - K);
-      size_t idx = (size_t)mix64(key) & hmask;
-      for(;;) {
-        if(htab[idx].key1 == 0) {
-          htab[idx].key1 = key1;
-          htab[idx].pos = pos;
-          break;
-        }
-        if(htab[idx].key1 == key1) {
-          htab[idx].pos = UINT32_MAX; // multiple occurrences in B
-          break;
-        }
-        idx = (idx + 1) & hmask;
-      }
-    }
-  }
-
-  // Scan disjoint non-overlapping K-mers of A
-  const size_t nblocks = la / K;
-  cand_t *cands = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(cand_t));
-  if(cands == NULL) { free(htab); return false; }
-
-  size_t ncands = 0;
-  uint32_t abs_count = 0;
   for(size_t blk = 0; blk < nblocks; blk++) {
     const size_t s = blk * K;
     uint64_t akey = 0;
     for(size_t t = 0; t < K; t++)
       akey = (akey << bits) | (uint64_t)cls_sa[table->code[(unsigned char)sa[s + t]]];
     const uint64_t key1 = akey + 1;
-    size_t idx = (size_t)mix64(akey) & hmask;
-    bool found = false;
-    uint32_t bpos = UINT32_MAX;
+    const uint64_t h = mix64(akey);
+    size_t idx = (size_t)h & hmask;
+    bfilt[idx >> 6] |= (uint64_t)1 << (idx & 63);
     for(;;) {
-      if(htab[idx].key1 == 0) break;
-      if(htab[idx].key1 == key1) { found = true; bpos = htab[idx].pos; break; }
+      if(htab[idx].key1 == 0) {
+        htab[idx].key1 = key1;
+        htab[idx].pos = POS_NONE;
+        break;
+      }
+      if(htab[idx].key1 == key1) break;
       idx = (idx + 1) & hmask;
     }
-    if(!found) {
+    blk_slot[blk] = (uint32_t)idx;
+  }
+
+  // Stream all overlapping K-mers of B once to record exact occurrences (0, 1, >1)
+  uint64_t key = 0;
+  for(size_t j = 0; j < lb; j++) {
+    key = ((key << bits) | (uint64_t)cls_sb[table->code[(unsigned char)sb[j]]]) & kmask;
+    if(j + 1 >= K) {
+      const uint64_t h = mix64(key);
+      size_t idx = (size_t)h & hmask;
+      if(!((bfilt[idx >> 6] >> (idx & 63)) & 1)) continue;
+      const uint64_t key1 = key + 1;
+      for(;;) {
+        if(htab[idx].key1 == 0) break;
+        if(htab[idx].key1 == key1) {
+          if(htab[idx].pos == POS_NONE)
+            htab[idx].pos = (uint32_t)(j + 1 - K);
+          else
+            htab[idx].pos = POS_MULTI;
+          break;
+        }
+        idx = (idx + 1) & hmask;
+      }
+    }
+  }
+  free(bfilt);
+
+  cand_t *cands = aln_malloc(MAX2(nblocks, (size_t)1) * sizeof(cand_t));
+  if(cands == NULL) { free(htab); free(blk_slot); return false; }
+
+  size_t ncands = 0;
+  uint32_t abs_count = 0;
+  for(size_t blk = 0; blk < nblocks; blk++) {
+    const uint32_t bpos = htab[blk_slot[blk]].pos;
+    if(bpos == POS_NONE) {
       abs_count++;
-    } else if(bpos != UINT32_MAX) {
-      cands[ncands].a_pos = (uint32_t)s;
+    } else if(bpos != POS_MULTI) {
+      cands[ncands].a_pos = (uint32_t)(blk * K);
       cands[ncands].b_pos = bpos;
       cands[ncands].abs_before = abs_count;
       ncands++;
     }
   }
   free(htab);
+  free(blk_slot);
 
   if(ncands == 0) { free(cands); return false; }
 

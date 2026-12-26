@@ -774,11 +774,14 @@ static bool band_alloc(aligner_t *aligner, const band_cost_t *c,
     return false;
 
   size_t cells = 0, kept = 0;
+  const size_t max_scores = SIZE_MAX / sizeof(score_t);
   for(y0 = 1; y0 <= c->len_j; y0 = y1 + 1) {
     alignment_strip(y0, p->strip, c->len_i, c->len_j, dlo, dhi, &y1, &c0, &c1);
     if(p->keep) {
       cells = MAX2(cells, (y1 - y0 + 1) * (c1 - c0));
-      kept += 3 * (c1 - c0 + 1);
+      const size_t span = c1 - c0 + 1;
+      if(span > max_scores / 3 || 3 * span > max_scores - kept) return false;
+      kept += 3 * span;
     }
     else cells += (y1 - y0 + 1) * (c1 - c0);
   }
@@ -787,6 +790,9 @@ static bool band_alloc(aligner_t *aligner, const band_cost_t *c,
   bufs->ts = NULL;
   bufs->rows_cap = MAX2(kept, (size_t)3);
   if(p->keep) {
+    if(p->max_strips >= SIZE_MAX / sizeof(size_t) ||
+       bufs->rows_cap > max_scores)
+      return false;
     trace_strips_t *ts = aln_calloc(1, sizeof(trace_strips_t));
     if(ts != NULL) {
       ts->strip = p->strip;
@@ -889,11 +895,16 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
     if(keep) {
       // The strip's top row, and its bytes from the start of trace
       const size_t span = c1 - c0 + 1;
+      const size_t max_scores = SIZE_MAX / sizeof(score_t);
       if(s == 0) ts->off[0] = 0;
       ts->c0[s] = c0;
       ts->y0s[s] = y0;
-      if(ts->off[s] + 3 * span > rows_cap) {
-        const size_t cap = MAX2(2 * rows_cap, ts->off[s] + 3 * span);
+      if(span > max_scores / 3 || 3 * span > max_scores - ts->off[s]) break;
+      const size_t need = ts->off[s] + 3 * span;
+      if(need > rows_cap) {
+        const size_t dbl = rows_cap <= max_scores / 2
+                           ? 2 * rows_cap : max_scores;
+        const size_t cap = MAX2(dbl, need);
         score_t *grown = aln_realloc(ts->rows, cap * sizeof(score_t));
         if(grown == NULL) break; // out of memory: y0 <= len_j below
         ts->rows = grown;
@@ -988,11 +999,11 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
 
   band_cost_t cost;
   band_cost_init(aligner, table, &cost);
-  size_t bw;
-  bool have_exact;
-  score_t exact;
-  if(!band_first_width(aligner, table, &cost, &bw, &have_exact, &exact))
-    return FILL_SKIPPED;
+  size_t bw = 0;
+  bool have_exact = false;
+  score_t exact = 0;
+  const bool try_band = band_first_width(aligner, table, &cost, &bw,
+                                         &have_exact, &exact);
 
   band_fill_t f = {aligner, table, &cost, min, row0, col0, 0, 0,
                    {0, 0, 0, false}, {NULL, NULL, NULL, 0},
@@ -1000,7 +1011,7 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
   fill_result_t done = FILL_SKIPPED;
   int widened = 0; // times this band was widened to get more threads
 
-  while(done == FILL_SKIPPED)
+  while(try_band && done == FILL_SKIPPED)
   {
     const band_verdict_t verdict = band_plan(aligner, &cost, &bw, &widened,
                                              &f.plan);
@@ -1049,6 +1060,52 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
       bw = MAX2(need, 2*bw);
       f.have_lb = true; // a real alignment's score
       f.lb = best;
+    }
+  }
+
+  // Full-width checkpointed corridor: when banding declines and the full
+  // traceback matrix would exceed band_keep_max(), keep exact 3-state strip
+  // boundaries and replay visited strips via Lemma 4(1) instead of
+  // allocating mn bytes.
+  if(done == FILL_SKIPPED &&
+     (double)cost.len_i * (double)cost.len_j > band_keep_max(aligner)) {
+    size_t strip = aligner->opts.band_strip_rows;
+    if(strip == 0) {
+      for(strip = 64; strip * strip < 12 * cost.len_j; strip++) {}
+    }
+    strip = MIN2(strip, cost.len_j);
+    if(strip == 0) strip = 1;
+    f.plan.strip = strip;
+    f.plan.keep = true;
+    f.plan.min_rows = MIN2((size_t)32, strip);
+    f.plan.max_strips = cost.len_j / f.plan.min_rows + 2;
+    f.dlo = -(ptrdiff_t)cost.len_j;
+    f.dhi = (ptrdiff_t)cost.len_i;
+    f.have_lb = false;
+    if(!band_alloc(aligner, &cost, &f.plan, min, col0, f.dlo, f.dhi,
+                   &f.bufs)) {
+      done = FILL_NOMEM;
+    } else {
+      atomic_fetch_add(&aln_stat_band_tries, 1);
+      size_t strips;
+      if(!band_fill_strips(&f, &strips)) {
+        trace_strips_free(f.bufs.ts);
+        f.bufs.ts = NULL;
+        done = FILL_NOMEM;
+      } else {
+        done = FILL_DONE;
+        if(f.bufs.ts != NULL) {
+          trace_strips_t *ts = f.bufs.ts;
+          ts->nstrips = strips;
+          ts->y0s[strips] = cost.len_j + 1;
+          ts->loaded = strips - 1;
+          ts->loaded_y = cost.len_j;
+          ts->loaded_c0 = ts->c0[strips - 1];
+          ts->loaded_x = cost.len_i;
+          aligner->trace_strips = ts;
+          f.bufs.ts = NULL;
+        }
+      }
     }
   }
 
