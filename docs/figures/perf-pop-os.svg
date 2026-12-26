@@ -1,14 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 288" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <defs>
     <style>
-      .bg { fill: #ffffff; stroke: #d8dee4; stroke-width: 1; }
+      .bg { fill: #ffffff; }
       .title { font-size: 14px; font-weight: 700; fill: #1f2328; }
       .sub { font-size: 11px; fill: #57606a; }
       .hdr { font-size: 12px; font-weight: 700; fill: #1f2328; }
       .axis { stroke: #8c959f; stroke-width: 1.1; }
       .grid { stroke: #eaeef2; stroke-width: 1; }
       .tick { font-size: 10px; fill: #57606a; }
-      .lbl { font-size: 9px; font-weight: 700; fill: #1f2328; }
+      .lbl { font-size: 9.5px; font-weight: 700; fill: #1f2328; }
+      .lbl-wfa { font-size: 9.5px; font-weight: 700; fill: #9a6700; }
       .b-full { fill: #0969da; }
       .b-wfa { fill: #d4a72c; }
       .b-lin { fill: #1a7f37; }
@@ -16,105 +17,103 @@
     </style>
   </defs>
 
-  <rect x="0.5" y="0.5" width="779" height="287" rx="8" class="bg"/>
-  <text x="20" y="25" class="title">Global alignment wall time on Linux (pop-os, AMD Ryzen 7 5700G, 8 default threads, 31a7e3e)</text>
-  <text x="20" y="42" class="sub">Log scale from 1 ms baseline (lower is faster): simulated divergent DNA pairs (+1 / -2 / -4 / -1), default portable make build</text>
+  <rect x="0" y="0" width="780" height="264" class="bg"/>
+  <text x="16" y="22" class="title">Global alignment wall time on Linux (Ryzen 7 5700G, 8 threads)</text>
+  <text x="16" y="39" class="sub">Log scale from 1 ms baseline (lower is faster); simulated DNA pairs (+1 / -2 / -4 / -1), portable AVX2 build</text>
 
-  <!-- Legend -->
-  <rect x="20" y="52" width="11" height="11" rx="2" class="b-full"/>
-  <text x="36" y="61" class="tick">full (default)</text>
-  <rect x="115" y="52" width="11" height="11" rx="2" class="b-wfa"/>
-  <text x="131" y="61" class="tick">--wfa</text>
-  <rect x="180" y="52" width="11" height="11" rx="2" class="b-lin"/>
-  <text x="196" y="61" class="tick">--linear</text>
-  <rect x="255" y="52" width="11" height="11" rx="2" class="b-scr"/>
-  <text x="271" y="61" class="tick">--scoreonly</text>
+  <!-- Legend (crisp square marks) -->
+  <rect x="16" y="49" width="10" height="10" class="b-full"/>
+  <text x="31" y="58" class="tick">default</text>
+  <rect x="86" y="49" width="10" height="10" class="b-wfa"/>
+  <text x="101" y="58" class="tick">--wfa</text>
+  <rect x="150" y="49" width="10" height="10" class="b-lin"/>
+  <text x="165" y="58" class="tick">--linear</text>
+  <rect x="224" y="49" width="10" height="10" class="b-scr"/>
+  <text x="239" y="58" class="tick">--scoreonly</text>
 
-  <!-- LEFT PANEL: 1% divergence (all 6 lengths: 5k, 20k, 50k, 100k, 300k, 1M) -->
-  <text x="52" y="78" class="hdr">1% divergence (5 kb – 1 Mb)</text>
-  <line x1="52" y1="84" x2="466" y2="84" class="grid"/>
-  <line x1="52" y1="123.5" x2="466" y2="123.5" class="grid"/>
-  <line x1="52" y1="163" x2="466" y2="163" class="grid"/>
-  <line x1="52" y1="202.5" x2="466" y2="202.5" class="grid"/>
-  <line x1="52" y1="242" x2="466" y2="242" class="axis"/>
-  <line x1="52" y1="84" x2="52" y2="242" class="axis"/>
-  <text x="46" y="88" text-anchor="end" class="tick">10 s</text>
-  <text x="46" y="127" text-anchor="end" class="tick">1 s</text>
-  <text x="46" y="167" text-anchor="end" class="tick">100 ms</text>
-  <text x="46" y="206" text-anchor="end" class="tick">10 ms</text>
-  <text x="46" y="245" text-anchor="end" class="tick">1 ms</text>
-  <!-- 5 kb (x0=62): full 2.1, wfa 2.1, lin 2.1, scr 2.0 -->
-  <rect x="62" y="229.3" width="12" height="12.7" class="b-full"/>
-  <rect x="75" y="229.3" width="12" height="12.7" class="b-wfa"/>
-  <rect x="88" y="229.3" width="12" height="12.7" class="b-lin"/>
-  <rect x="101" y="230.1" width="12" height="11.9" class="b-scr"/>
-  <text x="87" y="257" text-anchor="middle" class="tick">5 kb</text>
-  <!-- 20 kb (x0=130): full 3.6, wfa 3.5, lin 3.8, scr 2.8 -->
-  <rect x="130" y="220.0" width="12" height="22.0" class="b-full"/>
-  <rect x="143" y="220.5" width="12" height="21.5" class="b-wfa"/>
-  <rect x="156" y="219.1" width="12" height="22.9" class="b-lin"/>
-  <rect x="169" y="224.3" width="12" height="17.7" class="b-scr"/>
-  <text x="155" y="257" text-anchor="middle" class="tick">20 kb</text>
-  <!-- 50 kb (x0=198): full 6.4, wfa 5.9, lin 6.9, scr 4.2 -->
-  <rect x="198" y="210.2" width="12" height="31.8" class="b-full"/>
-  <rect x="211" y="211.6" width="12" height="30.4" class="b-wfa"/>
-  <rect x="224" y="208.9" width="12" height="33.1" class="b-lin"/>
-  <rect x="237" y="217.4" width="12" height="24.6" class="b-scr"/>
-  <text x="223" y="257" text-anchor="middle" class="tick">50 kb</text>
-  <!-- 100 kb (x0=266): full 11.3, wfa 10.2, lin 12.9, scr 6.5 -->
-  <rect x="266" y="200.4" width="12" height="41.6" class="b-full"/>
-  <rect x="279" y="202.2" width="12" height="39.8" class="b-wfa"/>
-  <rect x="292" y="198.1" width="12" height="43.9" class="b-lin"/>
-  <rect x="305" y="209.9" width="12" height="32.1" class="b-scr"/>
-  <text x="291" y="257" text-anchor="middle" class="tick">100 kb</text>
-  <!-- 300 kb (x0=334): full 32.4, wfa 28.1, lin 37.0, scr 16.5 -->
-  <rect x="334" y="182.3" width="12" height="59.7" class="b-full"/>
-  <rect x="347" y="184.8" width="12" height="57.2" class="b-wfa"/>
-  <rect x="360" y="180.1" width="12" height="61.9" class="b-lin"/>
-  <rect x="373" y="193.9" width="12" height="48.1" class="b-scr"/>
-  <text x="359" y="257" text-anchor="middle" class="tick">300 kb</text>
-  <!-- 1 Mb (x0=402): full 105.2, wfa 83.9, lin 126.8, scr 49.7 -->
-  <rect x="402" y="162.1" width="12" height="79.9" class="b-full"/>
-  <rect x="415" y="166.0" width="12" height="76.0" class="b-wfa"/>
-  <text x="421" y="154.5" text-anchor="middle" class="lbl">84 ms</text>
-  <rect x="428" y="158.9" width="12" height="83.1" class="b-lin"/>
-  <rect x="441" y="175.0" width="12" height="67.0" class="b-scr"/>
-  <text x="427" y="257" text-anchor="middle" class="tick">1 Mb</text>
+  <!-- LEFT PANEL: 1% divergence (5k, 20k, 50k, 100k, 300k, 1M) -->
+  <text x="48" y="78" class="hdr">1% divergence (5 kb – 1 Mb)</text>
+  <line x1="48" y1="84" x2="462" y2="84" class="grid"/>
+  <line x1="48" y1="123.5" x2="462" y2="123.5" class="grid"/>
+  <line x1="48" y1="163" x2="462" y2="163" class="grid"/>
+  <line x1="48" y1="202.5" x2="462" y2="202.5" class="grid"/>
+  <line x1="48" y1="242" x2="462" y2="242" class="axis"/>
+  <line x1="48" y1="84" x2="48" y2="242" class="axis"/>
+  <text x="42" y="88" text-anchor="end" class="tick">10 s</text>
+  <text x="42" y="127" text-anchor="end" class="tick">1 s</text>
+  <text x="42" y="167" text-anchor="end" class="tick">100 ms</text>
+  <text x="42" y="206" text-anchor="end" class="tick">10 ms</text>
+  <text x="42" y="245" text-anchor="end" class="tick">1 ms</text>
+  <!-- 5 kb: full 2.1, wfa 2.1, lin 2.1, scr 2.0 -->
+  <rect x="58" y="229.3" width="12" height="12.7" class="b-full"/>
+  <rect x="71" y="229.3" width="12" height="12.7" class="b-wfa"/>
+  <rect x="84" y="229.3" width="12" height="12.7" class="b-lin"/>
+  <rect x="97" y="230.1" width="12" height="11.9" class="b-scr"/>
+  <text x="83" y="257" text-anchor="middle" class="tick">5 kb</text>
+  <!-- 20 kb: full 3.6, wfa 3.5, lin 3.8, scr 2.8 -->
+  <rect x="126" y="220.0" width="12" height="22.0" class="b-full"/>
+  <rect x="139" y="220.5" width="12" height="21.5" class="b-wfa"/>
+  <rect x="152" y="219.1" width="12" height="22.9" class="b-lin"/>
+  <rect x="165" y="224.3" width="12" height="17.7" class="b-scr"/>
+  <text x="151" y="257" text-anchor="middle" class="tick">20 kb</text>
+  <!-- 50 kb: full 6.4, wfa 5.9, lin 6.9, scr 4.2 -->
+  <rect x="194" y="210.2" width="12" height="31.8" class="b-full"/>
+  <rect x="207" y="211.6" width="12" height="30.4" class="b-wfa"/>
+  <rect x="220" y="208.9" width="12" height="33.1" class="b-lin"/>
+  <rect x="233" y="217.4" width="12" height="24.6" class="b-scr"/>
+  <text x="219" y="257" text-anchor="middle" class="tick">50 kb</text>
+  <!-- 100 kb: full 11.3, wfa 10.2, lin 12.9, scr 6.5 -->
+  <rect x="262" y="200.4" width="12" height="41.6" class="b-full"/>
+  <rect x="275" y="202.2" width="12" height="39.8" class="b-wfa"/>
+  <rect x="288" y="198.1" width="12" height="43.9" class="b-lin"/>
+  <rect x="301" y="209.9" width="12" height="32.1" class="b-scr"/>
+  <text x="287" y="257" text-anchor="middle" class="tick">100 kb</text>
+  <!-- 300 kb: full 32.4, wfa 28.1, lin 37.0, scr 16.5 -->
+  <rect x="330" y="182.3" width="12" height="59.7" class="b-full"/>
+  <rect x="343" y="184.8" width="12" height="57.2" class="b-wfa"/>
+  <rect x="356" y="180.1" width="12" height="61.9" class="b-lin"/>
+  <rect x="369" y="193.9" width="12" height="48.1" class="b-scr"/>
+  <text x="355" y="257" text-anchor="middle" class="tick">300 kb</text>
+  <!-- 1 Mb: full 105.2, wfa 83.9, lin 126.8, scr 49.7 -->
+  <rect x="398" y="162.1" width="12" height="79.9" class="b-full"/>
+  <rect x="411" y="166.0" width="12" height="76.0" class="b-wfa"/>
+  <text x="417" y="151.5" text-anchor="middle" class="lbl-wfa">84 ms</text>
+  <rect x="424" y="158.9" width="12" height="83.1" class="b-lin"/>
+  <rect x="437" y="175.0" width="12" height="67.0" class="b-scr"/>
+  <text x="423" y="257" text-anchor="middle" class="tick">1 Mb</text>
 
   <!-- RIGHT PANEL: 0.1% divergence (100k, 300k, 1M) -->
-  <text x="518" y="78" class="hdr">0.1% divergence (near-identical)</text>
-  <line x1="518" y1="84" x2="760" y2="84" class="grid"/>
-  <line x1="518" y1="123.5" x2="760" y2="123.5" class="grid"/>
-  <line x1="518" y1="163" x2="760" y2="163" class="grid"/>
-  <line x1="518" y1="202.5" x2="760" y2="202.5" class="grid"/>
-  <line x1="518" y1="242" x2="760" y2="242" class="axis"/>
-  <line x1="518" y1="84" x2="518" y2="242" class="axis"/>
-  <text x="512" y="88" text-anchor="end" class="tick">10 s</text>
-  <text x="512" y="127" text-anchor="end" class="tick">1 s</text>
-  <text x="512" y="167" text-anchor="end" class="tick">100 ms</text>
-  <text x="512" y="206" text-anchor="end" class="tick">10 ms</text>
-  <text x="512" y="245" text-anchor="end" class="tick">1 ms</text>
-  <!-- 100 kb (x0=534): full 6.0, wfa 5.9, lin 5.8, scr 5.0 -->
-  <rect x="534" y="211.3" width="13" height="30.7" class="b-full"/>
-  <rect x="548" y="211.6" width="13" height="30.4" class="b-wfa"/>
-  <text x="554.5" y="206.5" text-anchor="middle" class="lbl">6 ms</text>
-  <rect x="562" y="211.8" width="13" height="30.2" class="b-lin"/>
-  <rect x="576" y="214.4" width="13" height="27.6" class="b-scr"/>
-  <text x="561" y="257" text-anchor="middle" class="tick">100 kb</text>
-  <!-- 300 kb (x0=614): full 14.4, wfa 14.3, lin 14.0, scr 11.4 -->
+  <text x="516" y="78" class="hdr">0.1% divergence (100 kb – 1 Mb)</text>
+  <line x1="516" y1="84" x2="764" y2="84" class="grid"/>
+  <line x1="516" y1="123.5" x2="764" y2="123.5" class="grid"/>
+  <line x1="516" y1="163" x2="764" y2="163" class="grid"/>
+  <line x1="516" y1="202.5" x2="764" y2="202.5" class="grid"/>
+  <line x1="516" y1="242" x2="764" y2="242" class="axis"/>
+  <line x1="516" y1="84" x2="516" y2="242" class="axis"/>
+  <text x="510" y="88" text-anchor="end" class="tick">10 s</text>
+  <text x="510" y="127" text-anchor="end" class="tick">1 s</text>
+  <text x="510" y="167" text-anchor="end" class="tick">100 ms</text>
+  <text x="510" y="206" text-anchor="end" class="tick">10 ms</text>
+  <text x="510" y="245" text-anchor="end" class="tick">1 ms</text>
+  <!-- 100 kb: full 6.0, wfa 5.9, lin 5.8, scr 5.0 -->
+  <rect x="532" y="211.3" width="13" height="30.7" class="b-full"/>
+  <rect x="546" y="211.6" width="13" height="30.4" class="b-wfa"/>
+  <text x="552.5" y="205.5" text-anchor="middle" class="lbl">6 ms</text>
+  <rect x="560" y="211.8" width="13" height="30.2" class="b-lin"/>
+  <rect x="574" y="214.4" width="13" height="27.6" class="b-scr"/>
+  <text x="559" y="257" text-anchor="middle" class="tick">100 kb</text>
+  <!-- 300 kb: full 14.4, wfa 14.3, lin 14.0, scr 11.4 -->
   <rect x="614" y="196.2" width="13" height="45.8" class="b-full"/>
   <rect x="628" y="196.4" width="13" height="45.6" class="b-wfa"/>
-  <text x="634.5" y="191.5" text-anchor="middle" class="lbl">14 ms</text>
+  <text x="634.5" y="190.5" text-anchor="middle" class="lbl">14 ms</text>
   <rect x="642" y="196.7" width="13" height="45.3" class="b-lin"/>
   <rect x="656" y="200.3" width="13" height="41.7" class="b-scr"/>
   <text x="641" y="257" text-anchor="middle" class="tick">300 kb</text>
-  <!-- 1 Mb (x0=694): full 50.0, wfa 46.3, lin 45.9, scr 35.9 -->
-  <rect x="694" y="174.9" width="13" height="67.1" class="b-full"/>
-  <rect x="708" y="176.2" width="13" height="65.8" class="b-wfa"/>
-  <text x="714.5" y="170.5" text-anchor="middle" class="lbl">46 ms</text>
-  <rect x="722" y="176.4" width="13" height="65.6" class="b-lin"/>
-  <rect x="736" y="180.6" width="13" height="61.4" class="b-scr"/>
-  <text x="721" y="257" text-anchor="middle" class="tick">1 Mb</text>
-
-  <text x="20" y="277" class="sub">With the inverted disjoint-k-mer cut index, 1 Mb at 1% finishes in 84 ms (--wfa) / 105 ms (full) / 127 ms (--linear) in 10–11 MiB RAM.</text>
+  <!-- 1 Mb: full 50.0, wfa 46.3, lin 45.9, scr 35.9 -->
+  <rect x="696" y="174.9" width="13" height="67.1" class="b-full"/>
+  <rect x="710" y="176.2" width="13" height="65.8" class="b-wfa"/>
+  <text x="716.5" y="169.5" text-anchor="middle" class="lbl">46 ms</text>
+  <rect x="724" y="176.4" width="13" height="65.6" class="b-lin"/>
+  <rect x="738" y="180.6" width="13" height="61.4" class="b-scr"/>
+  <text x="723" y="257" text-anchor="middle" class="tick">1 Mb</text>
 </svg>
