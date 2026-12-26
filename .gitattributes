@@ -6,3 +6,5 @@ tests/cli/** text eol=lf
 *.sh text eol=lf
 tests/cli/input/crlf.fa -text
 tests/cli/input/*.gz binary
+# Preserve spaces in help text and trailing blank lines between alignments.
+tests/cli/expected/** whitespace=-blank-at-eol,-blank-at-eof

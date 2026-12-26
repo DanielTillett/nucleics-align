@@ -145,3 +145,8 @@ nw_linear_confl  | -     | ./bin/needleman_wunsch --linear --freestartgap ACGT A
 nw_dashdash_one  | -     | ./bin/needleman_wunsch -- ACGT
 nw_extra_arg     | -     | ./bin/needleman_wunsch ACGT AGT EXTRA
 nw_large_matrix  | -     | ./bin/needleman_wunsch --substitution_matrix @/large_matrix.txt --printscores ACGT AGT
+nw_unknown_value | -     | ./bin/needleman_wunsch --unrecognised 5 ACGT AGT
+nw_no_records    | batch | ./bin/needleman_wunsch --file @/empty.txt
+nw_missing_mate  | batch | ./bin/needleman_wunsch --files @/files_a.fa @/no_such.fa
+nw_bad_mate      | batch | ./bin/needleman_wunsch --files @/files_a.fa @/fastq_short.fq
+nw_bad_extra     | batch | ./bin/needleman_wunsch --files @/empty.txt @/fastq_noplus.fq

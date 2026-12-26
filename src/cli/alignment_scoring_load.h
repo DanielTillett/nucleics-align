@@ -21,11 +21,9 @@ extern "C" {
 // Add the substitution matrix, or pairs, in file to scoring (whose
 // case_sensitive setting decides how letters are read), or print the
 // error with file_path and exit. See scoring_parse_matrix()
-void align_scoring_load_matrix(gzFile file, const char* file_path,
-                               scoring_t* scoring);
+void align_scoring_load_matrix(gzFile file, const char* file_path, scoring_t* scoring);
 
-void align_scoring_load_pairwise(gzFile file, const char* file_path,
-                                 scoring_t* scoring);
+void align_scoring_load_pairwise(gzFile file, const char* file_path, scoring_t* scoring);
 
 #ifdef __cplusplus
 }

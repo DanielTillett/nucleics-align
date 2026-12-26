@@ -21,33 +21,27 @@
 extern atomic_size_t alignment_alloc_fail_in;
 
 // Whether this allocation is the one a test asked to fail
-static inline bool aln_alloc_fails(void)
-{
-  size_t n = atomic_load_explicit(&alignment_alloc_fail_in,
-                                  memory_order_relaxed);
-  while(n > 0 && !atomic_compare_exchange_weak(&alignment_alloc_fail_in,
-                                               &n, n - 1)) {}
-  return n == 1;
+static inline bool aln_alloc_fails(void) {
+    size_t n = atomic_load_explicit(&alignment_alloc_fail_in, memory_order_relaxed);
+    while (n > 0 && !atomic_compare_exchange_weak(&alignment_alloc_fail_in, &n, n - 1)) {
+    }
+    return n == 1;
 }
 
-static inline void* aln_malloc(size_t size)
-{
-  return aln_alloc_fails() ? NULL : malloc(size);
+static inline void* aln_malloc(size_t size) {
+    return aln_alloc_fails() ? NULL : malloc(size);
 }
 
-static inline void* aln_calloc(size_t n, size_t size)
-{
-  return aln_alloc_fails() ? NULL : calloc(n, size);
+static inline void* aln_calloc(size_t n, size_t size) {
+    return aln_alloc_fails() ? NULL : calloc(n, size);
 }
 
-static inline void* aln_realloc(void *ptr, size_t size)
-{
-  return aln_alloc_fails() ? NULL : realloc(ptr, size);
+static inline void* aln_realloc(void* ptr, size_t size) {
+    return aln_alloc_fails() ? NULL : realloc(ptr, size);
 }
 
-static inline void* aln_aligned_alloc(size_t align, size_t size)
-{
-  return aln_alloc_fails() ? NULL : aligned_alloc(align, size);
+static inline void* aln_aligned_alloc(size_t align, size_t size) {
+    return aln_alloc_fails() ? NULL : aligned_alloc(align, size);
 }
 
 #endif /* ALIGNMENT_ALLOC_HEADER_SEEN */

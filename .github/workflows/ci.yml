@@ -1,74 +1,161 @@
 name: CI
 
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / ${{ matrix.mode }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        cc: [gcc, clang]
-        sanitize: ['', '1']
-        native: ['']
-        lanes: ['']
-        exclude:
-          # gcc on macOS is an alias for Apple clang
-          - os: macos-latest
-            cc: gcc
         include:
-          # -march=native: exercises the SIMD paths that need SSE4.1/AVX2
-          # (plain x86-64 builds use the scalar linear-space aligner)
-          - os: ubuntu-latest
-            cc: gcc
-            sanitize: '1'
-            native: '1'
-          - os: ubuntu-latest
-            cc: clang
-            sanitize: ''
-            native: '1'
-          # The scalar-only build (no SIMD kernels anywhere), with the
-          # sanitisers
-          - os: ubuntu-latest
-            cc: gcc
-            sanitize: '1'
-            native: ''
-            no_simd: '1'
-          # Linux on Arm64 (macOS runners are Arm64 too): NEON vectors,
-          # without the x86 dispatch
-          - os: ubuntu-24.04-arm
-            cc: gcc
-            sanitize: '1'
-            native: ''
-            lanes: ''
-          - os: ubuntu-24.04-arm
-            cc: clang
-            sanitize: ''
-            native: ''
-            lanes: ''
-          # The lane counts this CPU would not pick (vectors of 8 and 16
-          # 32-bit lanes, and twice that in the 16-bit fill), so the
-          # shuffles and segment boundaries of each width are tested. On
-          # Arm, as no dispatch build limits the width
-          - os: ubuntu-24.04-arm
-            cc: gcc
-            sanitize: '1'
-            native: ''
-            lanes: '16'
-          - os: ubuntu-24.04-arm
-            cc: clang
-            sanitize: ''
-            native: ''
-            lanes: '8'
+          - {os: ubuntu-24.04, cc: gcc, mode: release}
+          - {os: ubuntu-24.04, cc: clang, mode: release}
+          - {os: ubuntu-24.04, cc: clang, mode: native, native: 1}
+          - {os: ubuntu-24.04, cc: gcc, mode: native-asan, native: 1, sanitize: 1}
+          - {os: ubuntu-24.04, cc: gcc, mode: scalar-asan, no_simd: 1, sanitize: 1}
+          - {os: ubuntu-24.04, cc: gcc, mode: asan, sanitize: 1}
+          - {os: ubuntu-24.04, cc: clang, mode: asan, sanitize: 1}
+          - {os: macos-latest, cc: clang, mode: release}
+          - {os: macos-latest, cc: clang, mode: asan, sanitize: 1}
+          - {os: ubuntu-24.04-arm, cc: gcc, mode: asan, sanitize: 1}
+          - {os: ubuntu-24.04-arm, cc: clang, mode: release}
+          - {os: ubuntu-24.04-arm, cc: gcc, mode: wide-asan, lanes: 16, sanitize: 1}
+          - {os: ubuntu-24.04-arm, cc: clang, mode: wide, lanes: 8}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - name: Install zlib (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
-      - name: Build and test
-        run: make CC=${{ matrix.cc }} ${{ matrix.sanitize && 'SANITIZE=1' || '' }} ${{ matrix.native && 'NATIVE=1' || '' }} ${{ matrix.lanes && format('LANES={0}', matrix.lanes) || '' }} ${{ matrix.no_simd && 'NO_SIMD=1' || '' }} all test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build examples and run all tests
+        env:
+          CC: ${{ matrix.cc }}
+          DEBUG: ${{ matrix.sanitize }}
+          SANITIZE: ${{ matrix.sanitize }}
+          NATIVE: ${{ matrix.native }}
+          NO_SIMD: ${{ matrix.no_simd }}
+          LANES: ${{ matrix.lanes }}
+        run: make -j 3 WERROR=1 all test
       - name: Python and Perl modules
         run: python3 -m unittest discover python && perl perl/test.pl
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check formatting, scripts and workflows
+        run: |
+          pipx run --spec pre-commit==4.7.0 pre-commit run --all-files --show-diff-on-failure
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
+          strict-collection: true
+
+  analyse:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck iwyu
+          pipx install clang-tidy==23.1.8
+      - name: Check release, debug and SIMD configurations
+        run: |
+          scripts/lint.sh
+          scripts/lint.sh DEBUG=1
+          scripts/lint.sh NO_SIMD=1
+          scripts/lint.sh NATIVE=1
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            scripts/lint.sh LANES=4
+            scripts/lint.sh LANES=8
+            scripts/lint.sh LANES=16
+          fi
+      - name: Report include suggestions
+        continue-on-error: true
+        run: |
+          make CC=clang compile-db
+          iwyu_tool -p build -j 2 -- -Xiwyu --mapping_file=.iwyu.imp
+
+  threads:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exercise threaded API and batch commands with ThreadSanitizer
+        run: |
+          make -j 3 WERROR=1 DEBUG=1 SANITIZE=thread CC=clang all bin/test_v2_api
+          ./bin/test_v2_api
+          sh tests/cli/run.sh
+
+  library:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build only the library and link an external C consumer
+        run: |
+          make -j 3 WERROR=1 CC=gcc DEBUG=1 src/libalign.a
+          gcc -std=c11 -Wall -Wextra -Werror -I include examples/nw_example.c src/libalign.a -pthread -o "$RUNNER_TEMP/consumer"
+          "$RUNNER_TEMP/consumer" ACGT AGT
+      - name: Check allocations with Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          valgrind --error-exitcode=1 --leak-check=full --show-leak-kinds=definite,indirect --track-origins=yes "$RUNNER_TEMP/consumer" ACGT AGT
+
+  c-abi:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare public C symbols and types
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y abigail-tools
+          scripts/check_c_abi.sh
+
+  sbom:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/syft.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Record the system zlib version
+        run: scripts/generate_sbom.sh --merge-from "$RUNNER_TEMP/syft.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          retention-days: 30
+          if-no-files-found: error

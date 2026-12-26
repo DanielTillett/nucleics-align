@@ -1,5 +1,8 @@
-CFLAGS=-Wall -Wextra -std=c11 $(SANFLAGS)
-CXXFLAGS=-Wall -Wextra $(SANFLAGS)
+include ../warnings.mk
+override CFLAGS += $(OPT) $(SANFLAGS)
+override CXXFLAGS += $(OPT) $(SANFLAGS)
+
+.PHONY: all clean nw_example sw_example nw_cpp sw_cpp
 
 INCS=-I ../include
 LIBS=-L ../src
@@ -21,5 +24,3 @@ sw_cpp: sw_example.cpp ../src/libalign.a ../include/nucleics_align.h
 
 clean:
 	rm -rf nw_example sw_example nw_cpp sw_cpp *.greg *.dSYM
-
-.PHONY: all clean

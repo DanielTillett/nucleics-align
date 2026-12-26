@@ -15,8 +15,8 @@
 #include "alignment.h"
 
 typedef struct {
-  size_t a; // cut coordinate in seq_a (0..len_a)
-  size_t b; // cut coordinate in seq_b (0..len_b)
+    size_t a; // cut coordinate in seq_a (0..len_a)
+    size_t b; // cut coordinate in seq_b (0..len_b)
 } aln_cut_t;
 
 // Minimum shorter-sequence length before cut discovery runs (tests may lower)
@@ -39,13 +39,10 @@ extern bool alignment_cuts_enabled;
 // (0, 0) and ending at (len_a, len_b), and returns true.
 // Returns false on unsupported scoring, short sequences, no certified cuts,
 // arithmetic overflow, or out of memory (caller falls back transparently).
-bool alignment_find_cuts(const sub_table_t *table, const scoring_t *scoring,
-                         const char *a, size_t len_a,
-                         const char *b, size_t len_b,
-                         bool strict, size_t k_override,
-                         aln_cut_t **cuts_out, size_t *ncuts_out);
+bool alignment_find_cuts(const sub_table_t* table, const scoring_t* scoring, const char* a, size_t len_a, const char* b,
+                         size_t len_b, bool strict, size_t k_override, aln_cut_t** cuts_out, size_t* ncuts_out);
 
 // Diagnostic counters (for tests/benchmarks)
-void alignment_cuts_counts(size_t *calls, size_t *hits, size_t *total_cuts);
+void alignment_cuts_counts(size_t* calls, size_t* hits, size_t* total_cuts);
 
 #endif /* ALIGNMENT_CUTS_HEADER_SEEN */

@@ -12,10 +12,18 @@ else
 endif
 
 # Build with sanitizers: make SANITIZE=1 test
-ifdef SANITIZE
+ifeq ($(SANITIZE),thread)
+	OPT = -O1 -g -fno-omit-frame-pointer -fsanitize=thread
+	TGTFLAGS += -fsanitize=thread
+else ifdef SANITIZE
 	OPT = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
 	      -fno-sanitize-recover=all
 	TGTFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
+endif
+
+ifdef COVERAGE
+	OPT += -fprofile-instr-generate -fcoverage-mapping
+	TGTFLAGS += -fprofile-instr-generate
 endif
 
 # Tune for this machine's CPU (e.g. 8-lane AVX2 for the SIMD fill):
@@ -36,11 +44,11 @@ ifdef LANES
 	OPT += -DALN_VL=$(LANES)
 endif
 
-CFLAGS ?= -Wall -Wextra
+include warnings.mk
 # -Wno-psabi: GCC notes that 8-lane vectors are passed differently without
 # AVX; the SIMD helpers are always inlined, so no call passes one.
 # override: appended even to a CFLAGS given on the make command line
-override CFLAGS += -std=c11 $(OPT) -Wno-psabi
+override CFLAGS += $(OPT) -Wno-psabi
 OBJFLAGS = -fPIC
 
 # The C++ examples use the compiler matching CC unless CXX is given, so a
@@ -75,9 +83,11 @@ all: bin/needleman_wunsch bin/smith_waterman bin/lcs src/libalign.a examples
 # after a plain build), rather than mixing objects built different ways
 FLAGS_STAMP = src/.build-flags
 BUILD_FLAGS = $(CC) $(CFLAGS) $(OBJFLAGS) $(TGTFLAGS)
+ifneq ($(MAKECMDGOALS),compile-db)
 ifeq (,$(findstring n,$(firstword -$(MAKEFLAGS))))
 ifneq ($(BUILD_FLAGS),$(shell cat $(FLAGS_STAMP) 2>/dev/null))
 $(shell echo '$(BUILD_FLAGS)' > $(FLAGS_STAMP))
+endif
 endif
 endif
 $(FLAGS_STAMP):
@@ -115,7 +125,7 @@ bin/test_v2_api: tests/test_v2_api.c src/libalign.a include/nucleics_align.h | b
 	$(CC) -o $@ $< $(CFLAGS) $(TGTFLAGS) -I include $(LIBS) $(LIB_LINK)
 
 examples: src/libalign.a
-	$(MAKE) -C examples SANFLAGS="$(TGTFLAGS)" CC="$(CC)" CXX="$(CXX)"
+	$(MAKE) -C examples OPT="$(OPT)" SANFLAGS="$(TGTFLAGS)" CC="$(CC)" CXX="$(CXX)"
 
 bin:
 	mkdir -p bin
@@ -130,3 +140,10 @@ test: bin/nucleics_align_tests bin/test_v2_api bin/needleman_wunsch bin/smith_wa
 	sh tests/cli/run.sh
 
 .PHONY: all clean examples test
+
+# Export the same translation units and flags used by this Make build.
+.PHONY: compile-db
+compile-db:
+	@mkdir -p build
+	@python3 scripts/compile_db.py "$(CC)" "$(CXX)" "$(CFLAGS)" "$(CXXFLAGS) $(OPT)" \
+	  "$(LIB_INCS)" "$(CLI_INCS)" $(LIB_SRCS) src/cli/*.c $(TEST_SRCS) tests/test_v2_api.c examples/*.c examples/*.cpp

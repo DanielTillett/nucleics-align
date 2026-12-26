@@ -23,13 +23,13 @@ extern "C" {
 // Fills started with 16-bit lanes, and those started again with 32-bit ones,
 // since the program began; and the same for 8-bit lanes (started again with
 // 16- or 32-bit ones)
-void alignment_narrow_counts(size_t *fills, size_t *retries);
-void alignment_byte_counts(size_t *fills, size_t *retries);
+void alignment_narrow_counts(size_t* fills, size_t* retries);
+void alignment_byte_counts(size_t* fills, size_t* retries);
 // Difference-encoded fills since the program began
 size_t alignment_diff_count(void);
 // Band fills since the program began (each width tried), and bands whose
 // width came from the wavefront score (see alignment_band_wfa_budget)
-void alignment_band_counts(size_t *tries, size_t *wfa_sized);
+void alignment_band_counts(size_t* tries, size_t* wfa_sized);
 // Certified per-piece corridor fills completed since the program began
 size_t alignment_corridor_count(void);
 

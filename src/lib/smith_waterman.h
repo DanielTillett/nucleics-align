@@ -20,36 +20,32 @@ typedef struct sw_aligner_t sw_aligner_t;
 extern "C" {
 #endif
 
-sw_aligner_t *smith_waterman_new(void);
-sw_aligner_t *smith_waterman_try_new(void);
-void smith_waterman_free(sw_aligner_t *sw_aligner);
+sw_aligner_t* smith_waterman_new(void);
+sw_aligner_t* smith_waterman_try_new(void);
+void smith_waterman_free(sw_aligner_t* sw_aligner);
 
-aligner_t* smith_waterman_get_aligner(sw_aligner_t *sw);
+aligner_t* smith_waterman_get_aligner(sw_aligner_t* sw);
 
 /*
  Do not alter seq_a, seq_b or scoring whilst calling this method
  or between calls to smith_waterman_fetch()
 */
-void smith_waterman_align(const char *seq_a, const char *seq_b,
-                          const scoring_t *scoring, sw_aligner_t *sw);
+void smith_waterman_align(const char* seq_a, const char* seq_b, const scoring_t* scoring, sw_aligner_t* sw);
 
-void smith_waterman_align2(const char *seq_a, const char *seq_b,
-                           size_t len_a, size_t len_b,
-                           const scoring_t *scoring, sw_aligner_t *sw);
+void smith_waterman_align2(const char* seq_a, const char* seq_b, size_t len_a, size_t len_b, const scoring_t* scoring,
+                           sw_aligner_t* sw);
 
 // As smith_waterman_align2(), but an error (see aln_status_t: in the input,
 // or running out of memory) is returned, with err set if not NULL, instead of
 // ending the program. After an error there are no hits to fetch
-aln_status_t smith_waterman_align_checked(const char *seq_a, const char *seq_b,
-                                          size_t len_a, size_t len_b,
-                                          const scoring_t *scoring,
-                                          sw_aligner_t *sw, aln_error_t *err);
+aln_status_t smith_waterman_align_checked(const char* seq_a, const char* seq_b, size_t len_a, size_t len_b,
+                                          const scoring_t* scoring, sw_aligner_t* sw, aln_error_t* err);
 
 // Only consider local alignments scoring at least min_score (default 1) in
 // later calls to smith_waterman_align(). Hits come out best first, so the
 // hits returned are exactly those of a full search up to the first one
 // scoring below min_score; lower-scoring cells are just never indexed
-void smith_waterman_set_min_score(sw_aligner_t *sw, score_t min_score);
+void smith_waterman_set_min_score(sw_aligner_t* sw, score_t min_score);
 
 // For callers that usually want just the best hit (default false): later
 // calls to smith_waterman_align() keep one traceback byte per cell instead
@@ -57,13 +53,12 @@ void smith_waterman_set_min_score(sw_aligner_t *sw, score_t min_score);
 // aligner_t.compact). The hits are the same. Fetching a second hit fills the
 // matrices then; until it does, the aligner from smith_waterman_get_aligner()
 // has no score matrices if its traced flag is set
-void smith_waterman_set_compact(sw_aligner_t *sw, bool compact);
+void smith_waterman_set_compact(sw_aligner_t* sw, bool compact);
 
 // Settings for later alignments (opts must stay valid while they run; NULL:
 // the defaults, see alignment_options_t). For Needleman-Wunsch set the
 // aligner's options field
-void smith_waterman_set_options(sw_aligner_t *sw,
-                                const alignment_options_t *opts);
+void smith_waterman_set_options(sw_aligner_t* sw, const alignment_options_t* opts);
 
 // Compact alignments of at least this many cells (default 2^24, 16 MB of
 // traceback bytes) find the best hit with O(len_b)-memory scans and then
@@ -101,14 +96,13 @@ extern bool smith_waterman_fast_rect;
 
 // An alignment to read from, and a pointer to memory to store the result
 // returns 1 if an alignment was read, 0 otherwise
-int smith_waterman_fetch(sw_aligner_t *sw, alignment_t *result);
+int smith_waterman_fetch(sw_aligner_t* sw, alignment_t* result);
 
 // As smith_waterman_fetch(), but if out of memory returns 0 with
 // err->status ALN_ERR_NOMEM (else ALN_OK) instead of ending the program.
 // Fetching a second hit fills the score matrices if a compact alignment
 // has not. After an error there are no more hits to fetch
-int smith_waterman_fetch_checked(sw_aligner_t *sw, alignment_t *result,
-                                 aln_error_t *err);
+int smith_waterman_fetch_checked(sw_aligner_t* sw, alignment_t* result, aln_error_t* err);
 
 #ifdef __cplusplus
 }

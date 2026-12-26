@@ -13,13 +13,13 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#include "alignment.h"
+#include "alignment_scoring.h"
 
 typedef struct {
-  const char *a;
-  size_t len_a;
-  const char *b;
-  size_t len_b;
+    const char* a;
+    size_t len_a;
+    const char* b;
+    size_t len_b;
 } aln_batch_pair_t;
 
 // Score a batch of global affine-gap pairs in parallel using length-bucketed
@@ -33,9 +33,7 @@ typedef struct {
 //     or == 0, unknown character, int16_t range risk, similar uniform-scoring
 //     pair longer than 512 bp left for WFA, ALN_NO_SIMD, or too few eligible
 //     pairs), the caller must score pair i via its standard path.
-void alignment_batch_score_global(const aln_batch_pair_t *pairs, size_t n,
-                                  const scoring_t *scoring,
-                                  score_t *scores_out, bool *handled_out,
-                                  unsigned int threads);
+void alignment_batch_score_global(const aln_batch_pair_t* pairs, size_t n, const scoring_t* scoring,
+                                  score_t* scores_out, bool* handled_out, unsigned int threads);
 
 #endif /* ALIGNMENT_BATCH_HEADER_SEEN */

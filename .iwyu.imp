@@ -1,0 +1,8 @@
+[
+  { "include": ["<bits/pthreadtypes.h>", "private", "<pthread.h>", "public"] },
+  { "include": ["<bits/stdint-intn.h>", "private", "<stdint.h>", "public"] },
+  { "include": ["<bits/stdint-uintn.h>", "private", "<stdint.h>", "public"] },
+  { "include": ["<bits/types/FILE.h>", "private", "<stdio.h>", "public"] },
+  { "include": ["<bits/types/struct_timespec.h>", "private", "<time.h>", "public"] },
+  { "include": ["<zconf.h>", "private", "<zlib.h>", "public"] }
+]

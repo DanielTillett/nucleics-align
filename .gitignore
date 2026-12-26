@@ -10,3 +10,7 @@ examples/*.dSYM
 src/.build-flags
 benchmarks/real_data/
 __pycache__/
+/build/
+*.profraw
+*.profdata
+/sbom.cdx.json
