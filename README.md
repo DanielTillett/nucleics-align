@@ -116,7 +116,7 @@ These are the shortest times from three command-line runs. The second row measur
 
 ## Python
 
-[`python/nucleics_align.py`](python/nucleics_align.py) wraps the compiled tools using only the Python 3.7+ standard library. Passing an iterable of pairs sends them through a single tool run in parallel and yields results in input order.
+[`python/nucleics_align.py`](python/nucleics_align.py) wraps the compiled tools using only the Python 3.7+ standard library. Pass an iterable of pairs to process them in parallel and receive results in input order. A batch normally uses one tool process. If the input queue fills while the wrapper waits for a result, it can finish the current process and resume with the next pair.
 
 ```python
 import sys

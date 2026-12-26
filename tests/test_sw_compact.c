@@ -464,6 +464,44 @@ static void test_sw_fastlocal(void) {
     free(b);
 }
 
+#ifdef ALN_STRIPED
+// Exercise each allocation in the checkpoint and replay paths. Some
+// failures only disable an optimisation and still return the full hit.
+static void test_sw_checkpoint_failures(void) {
+    char text[129];
+    memset(text, 'a', 128);
+    text[128] = '\0';
+    scoring_t scoring;
+    scoring_init(&scoring, 2, -1, -2, -1, false, false, false, false, false, true);
+    alignment_options_t opts;
+    alignment_options_default(&opts);
+    opts.band_strip_rows = 8;
+    opts.max_threads = 1;
+    for (size_t k = 0; k < 512; k++) {
+        alignment_t* result = alignment_create(8);
+        score_t best = 0;
+        size_t x = 0, y = 0;
+        alignment_alloc_fail(k);
+        bool ok =
+            alignment_sw_banded_align(text, 128, text, 128, &scoring, NULL, -4, 4, 0, 1, &opts, result, &best, &x, &y);
+        bool done = k && alignment_alloc_fail_pending() != 0;
+        alignment_alloc_fail(0);
+        if (ok) {
+            ASSERT(best == 256 && x == 128 && y == 128);
+            ASSERT(result->score == best && result->length == 128);
+            ASSERT(strcmp(result->result_a, text) == 0 && strcmp(result->result_b, text) == 0);
+        }
+        alignment_free(result);
+        if (!k || done) ASSERT(ok);
+        if (done) {
+            ASSERT(k > 1);
+            return;
+        }
+    }
+    ASSERT(false);
+}
+#endif
+
 void test_sw_compact(void) {
     SUITE_START("Compact Smith-Waterman");
     RUN(simd_test_compact_rect());
@@ -473,5 +511,8 @@ void test_sw_compact(void) {
     RUN(simd_test_narrow(16));
     RUN(simd_test_narrow(8));
     RUN(test_sw_fastlocal());
+#ifdef ALN_STRIPED
+    RUN(test_sw_checkpoint_failures());
+#endif
     SUITE_END();
 }

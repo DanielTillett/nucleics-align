@@ -185,12 +185,14 @@ static bool _nw_small_canonical(const sub_table_t* table, const scoring_t* scori
         cur = (enum Matrix)code;
     }
     while (y > 0) {
+        if (n >= sizeof(tmp_a)) return false;
         tmp_a[n] = '-';
         tmp_b[n] = b[y - 1];
         n++;
         y--;
     }
     while (x > 0) {
+        if (n >= sizeof(tmp_a)) return false;
         tmp_a[n] = a[x - 1];
         tmp_b[n] = '-';
         n++;

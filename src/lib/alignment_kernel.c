@@ -375,6 +375,85 @@ size_t alignment_fill_threads(const alignment_options_t* o, size_t width, size_t
     return 1;
 }
 
+static void alignment_done_destroy(aln_done_t* done, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        pthread_cond_destroy(&done[i].cv);
+        pthread_mutex_destroy(&done[i].mu);
+    }
+}
+
+static bool alignment_done_init(aln_done_t* done, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        atomic_init(&done[i].v, 0);
+        atomic_init(&done[i].waiters, 0);
+        if (pthread_mutex_init(&done[i].mu, NULL) != 0) {
+            alignment_done_destroy(done, i);
+            return false;
+        }
+        if (pthread_cond_init(&done[i].cv, NULL) != 0) {
+            pthread_mutex_destroy(&done[i].mu);
+            alignment_done_destroy(done, i);
+            return false;
+        }
+    }
+    return true;
+}
+
+static void alignment_dispatch_blocks(aligner_t* aligner, alignment_block_t* args, size_t nblocks) {
+    size_t i;
+    // Dispatch blocks 1..nblocks-1 to the reusable per-aligner worker team
+    // when available (falls back to direct pthread_create or inline execution)
+    aln_pool_t* pool = aln_pool_ensure(aligner, nblocks - 1);
+    if (pool != NULL) {
+        const size_t dispatched = MIN2(pool->nworkers, nblocks - 1);
+        pthread_mutex_lock(&pool->mu);
+        pool->jobs = args;
+        pool->active = dispatched;
+        pool->pending = dispatched;
+        pool->gen++;
+        pthread_cond_broadcast(&pool->cv_go);
+        pthread_mutex_unlock(&pool->mu);
+
+        alignment_block_thread(&args[0]);
+
+        pthread_mutex_lock(&pool->mu);
+        while (pool->pending > 0) pthread_cond_wait(&pool->cv_done, &pool->mu);
+        pthread_mutex_unlock(&pool->mu);
+
+        for (i = dispatched + 1; i < nblocks; i++) alignment_block_thread(&args[i]);
+    } else {
+        pthread_t* thread_ids = aln_malloc(nblocks * sizeof(*thread_ids));
+        bool* started = aln_malloc(nblocks * sizeof(*started));
+        if (thread_ids != NULL && started != NULL) {
+            for (i = 1; i < nblocks; i++)
+                started[i] = pthread_create(&thread_ids[i], NULL, alignment_block_thread, &args[i]) == 0;
+            alignment_block_thread(&args[0]);
+            for (i = 1; i < nblocks; i++) {
+                if (started[i])
+                    pthread_join(thread_ids[i], NULL);
+                else
+                    alignment_block_thread(&args[i]);
+            }
+        } else {
+            for (i = 0; i < nblocks; i++) alignment_block_thread(&args[i]);
+        }
+        free(thread_ids);
+        free(started);
+    }
+}
+
+static void alignment_widen_lanes(alignment_block_t* tmpl) {
+    aligner_t* aligner = tmpl->aligner;
+    if (tmpl->bits == 8) {
+        atomic_fetch_add(&aln_stat_byte_retries, 1);
+        tmpl->bits = alignment_lane_bits(tmpl->table, &aligner->opts, aligner->scoring, tmpl->min, tmpl->width,
+                                         tmpl->target, false, &tmpl->narrow_limit);
+    } else {
+        atomic_fetch_add(&aln_stat_narrow_retries, 1);
+        tmpl->bits = 0;
+    }
+}
+
 // Striped fill of the columns tmpl->c0+1 .. tmpl->c0+tmpl->width over rows
 // tmpl->y0 .. tmpl->y1 (the whole matrix, or a strip of a banded fill): as
 // one block, or split into column blocks on several threads when it is big
@@ -454,14 +533,7 @@ bool alignment_fill_blocks(alignment_block_t* tmpl) {
         }
         if (tmpl->bits != 0 && atomic_load(&stop)) {
             if (heap_cols) free(cols);
-            if (tmpl->bits == 8) {
-                atomic_fetch_add(&aln_stat_byte_retries, 1);
-                tmpl->bits = alignment_lane_bits(tmpl->table, &aligner->opts, aligner->scoring, tmpl->min, len_i,
-                                                 tmpl->target, false, &tmpl->narrow_limit);
-            } else {
-                atomic_fetch_add(&aln_stat_narrow_retries, 1);
-                tmpl->bits = 0;
-            }
+            alignment_widen_lanes(tmpl);
             return alignment_fill_blocks(tmpl);
         }
         if (cols != NULL) {
@@ -507,30 +579,13 @@ bool alignment_fill_blocks(alignment_block_t* tmpl) {
         }
     }
 
+    if (!alignment_done_init(done, nblocks)) {
+        free(cols);
+        free(args);
+        free(done);
+        return false;
+    }
     for (i = 0; i < nblocks; i++) {
-        atomic_init(&done[i].v, 0);
-        atomic_init(&done[i].waiters, 0);
-        if (pthread_mutex_init(&done[i].mu, NULL) != 0) {
-            for (size_t j = 0; j < i; j++) {
-                pthread_cond_destroy(&done[j].cv);
-                pthread_mutex_destroy(&done[j].mu);
-            }
-            free(cols);
-            free(args);
-            free(done);
-            return false;
-        }
-        if (pthread_cond_init(&done[i].cv, NULL) != 0) {
-            pthread_mutex_destroy(&done[i].mu);
-            for (size_t j = 0; j < i; j++) {
-                pthread_cond_destroy(&done[j].cv);
-                pthread_mutex_destroy(&done[j].mu);
-            }
-            free(cols);
-            free(args);
-            free(done);
-            return false;
-        }
         alignment_block_t* b = &args[i];
         *b = *tmpl;
         b->c0 = tmpl->c0 + i * width;
@@ -558,49 +613,8 @@ bool alignment_fill_blocks(alignment_block_t* tmpl) {
         }
     }
 
-    // Dispatch blocks 1..nblocks-1 to the reusable per-aligner worker team
-    // when available (falls back to direct pthread_create or inline execution)
-    aln_pool_t* pool = aln_pool_ensure(aligner, nblocks - 1);
-    if (pool != NULL) {
-        const size_t dispatched = MIN2(pool->nworkers, nblocks - 1);
-        pthread_mutex_lock(&pool->mu);
-        pool->jobs = args;
-        pool->active = dispatched;
-        pool->pending = dispatched;
-        pool->gen++;
-        pthread_cond_broadcast(&pool->cv_go);
-        pthread_mutex_unlock(&pool->mu);
-
-        alignment_block_thread(&args[0]);
-
-        pthread_mutex_lock(&pool->mu);
-        while (pool->pending > 0) pthread_cond_wait(&pool->cv_done, &pool->mu);
-        pthread_mutex_unlock(&pool->mu);
-
-        for (i = dispatched + 1; i < nblocks; i++) alignment_block_thread(&args[i]);
-    } else {
-        pthread_t* thread_ids = aln_malloc(nblocks * sizeof(*thread_ids));
-        bool* started = aln_malloc(nblocks * sizeof(*started));
-        if (thread_ids != NULL && started != NULL) {
-            for (i = 1; i < nblocks; i++)
-                started[i] = pthread_create(&thread_ids[i], NULL, alignment_block_thread, &args[i]) == 0;
-            alignment_block_thread(&args[0]);
-            for (i = 1; i < nblocks; i++) {
-                if (started[i])
-                    pthread_join(thread_ids[i], NULL);
-                else
-                    alignment_block_thread(&args[i]);
-            }
-        } else {
-            for (i = 0; i < nblocks; i++) alignment_block_thread(&args[i]);
-        }
-        free(thread_ids);
-        free(started);
-    }
-    for (i = 0; i < nblocks; i++) {
-        pthread_cond_destroy(&done[i].cv);
-        pthread_mutex_destroy(&done[i].mu);
-    }
+    alignment_dispatch_blocks(aligner, args, nblocks);
+    alignment_done_destroy(done, nblocks);
     free(done);
 
     if (atomic_load(&nomem)) {
@@ -620,14 +634,7 @@ bool alignment_fill_blocks(alignment_block_t* tmpl) {
     if (tmpl->bits != 0 && atomic_load(&stop)) {
         free(cols);
         free(args);
-        if (tmpl->bits == 8) {
-            atomic_fetch_add(&aln_stat_byte_retries, 1);
-            tmpl->bits = alignment_lane_bits(tmpl->table, &aligner->opts, aligner->scoring, tmpl->min, len_i,
-                                             tmpl->target, false, &tmpl->narrow_limit);
-        } else {
-            atomic_fetch_add(&aln_stat_narrow_retries, 1);
-            tmpl->bits = 0;
-        }
+        alignment_widen_lanes(tmpl);
         return alignment_fill_blocks(tmpl);
     }
 
@@ -983,6 +990,12 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
     strip = MIN2(strip, len_b);
     const size_t max_strips = len_b / strip + 2;
 
+    enum { SW_FAILED, SW_BELOW_THRESHOLD, SW_TRACED } outcome = SW_FAILED;
+    sub_table_t local_table;
+    const sub_table_t* use_table = table;
+    uint8_t *ops = NULL, *trace = NULL;
+    ptrdiff_t* trace_rows = NULL;
+    size_t x = 0, y = 0, n = 0;
     score_t* top_buf = aln_calloc(3 * w, sizeof(score_t));
     score_t* lcol_buf = aln_calloc(3 * (strip + 1), sizeof(score_t));
     size_t* ckpt_y0 = aln_malloc(max_strips * sizeof(size_t));
@@ -992,32 +1005,13 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
     size_t rows_cap = 3 * ((size_t)(dhi - dlo + 1) + strip + 2) * 4;
     score_t* ckpt_rows = aln_malloc(rows_cap * sizeof(score_t));
     if (top_buf == NULL || lcol_buf == NULL || ckpt_y0 == NULL || ckpt_y1 == NULL || ckpt_c0 == NULL ||
-        ckpt_off == NULL || ckpt_rows == NULL) {
-        free(top_buf);
-        free(lcol_buf);
-        free(ckpt_y0);
-        free(ckpt_y1);
-        free(ckpt_c0);
-        free(ckpt_off);
-        free(ckpt_rows);
-        return false;
-    }
+        ckpt_off == NULL || ckpt_rows == NULL)
+        goto cleanup;
 
     score_t* top[3] = {top_buf, top_buf + w, top_buf + 2 * w};
     score_t* lcol[3] = {lcol_buf, lcol_buf + (strip + 1), lcol_buf + 2 * (strip + 1)};
-    sub_table_t local_table;
-    const sub_table_t* use_table = table;
     if (use_table == NULL) {
-        if (!sub_table_build(&local_table, scoring, a, len_a, b, len_b)) {
-            free(top_buf);
-            free(lcol_buf);
-            free(ckpt_y0);
-            free(ckpt_y1);
-            free(ckpt_c0);
-            free(ckpt_off);
-            free(ckpt_rows);
-            return false;
-        }
+        if (!sub_table_build(&local_table, scoring, a, len_a, b, len_b)) goto cleanup;
         use_table = &local_table;
     }
 
@@ -1030,7 +1024,6 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
     sw_band_scan_t scan = {.aligner = &tmp, .table = use_table, .top = top, .lcol = lcol};
     size_t nstrips = 0, max_strip_cells = 0;
     ckpt_off[0] = 0;
-    bool ok = true;
 
     for (size_t y0 = 1; y0 <= len_b;) {
         const size_t y1 = MIN2(len_b, y0 + strip - 1);
@@ -1047,10 +1040,7 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
                 if (ckpt_off[nstrips] + 3 * span > rows_cap) {
                     size_t ncap = MAX2(2 * rows_cap, ckpt_off[nstrips] + 3 * span);
                     score_t* grown = aln_realloc(ckpt_rows, ncap * sizeof(score_t));
-                    if (grown == NULL) {
-                        ok = false;
-                        break;
-                    }
+                    if (grown == NULL) goto cleanup;
                     ckpt_rows = grown;
                     rows_cap = ncap;
                 }
@@ -1063,10 +1053,7 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
                 nstrips++;
                 max_strip_cells = MAX2(max_strip_cells, (y1 - y0 + 1) * (c1 - c0));
 
-                if (!sw_fill_strip(&scan, c0, c1, y0, y1)) {
-                    ok = false;
-                    break;
-                }
+                if (!sw_fill_strip(&scan, c0, c1, y0, y1)) goto cleanup;
             }
         }
         y0 = y1 + 1;
@@ -1074,59 +1061,28 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
 
     const score_t best = scan.best;
     const size_t bx = scan.bx, by = scan.by;
-    if (!ok || best < min_expected) {
-        aln_pool_free(tmp.pool);
-        if (table == NULL) sub_table_free(&local_table);
-        free(top_buf);
-        free(lcol_buf);
-        free(ckpt_y0);
-        free(ckpt_y1);
-        free(ckpt_c0);
-        free(ckpt_off);
-        free(ckpt_rows);
-        return false;
-    }
+    if (best < min_expected) goto cleanup;
 
     *best_out = best;
     *bx_out = bx;
     *by_out = by;
 
     if (best < min_score || best <= 0) {
-        aln_pool_free(tmp.pool);
-        if (table == NULL) sub_table_free(&local_table);
-        free(top_buf);
-        free(lcol_buf);
-        free(ckpt_y0);
-        free(ckpt_y1);
-        free(ckpt_c0);
-        free(ckpt_off);
-        free(ckpt_rows);
-        return true;
+        outcome = SW_BELOW_THRESHOLD;
+        goto cleanup;
     }
 
     // Canonical exact traceback by replaying only strips touched by the hit
-    uint8_t* ops = aln_malloc(bx + by + 1);
-    uint8_t* trace = aln_malloc(max_strip_cells > 0 ? max_strip_cells : 1);
-    ptrdiff_t* trace_rows = aln_malloc((len_b + 1) * sizeof(ptrdiff_t));
-    if (ops == NULL || trace == NULL || trace_rows == NULL) {
-        aln_pool_free(tmp.pool);
-        free(ops);
-        free(trace);
-        free(trace_rows);
-        if (table == NULL) sub_table_free(&local_table);
-        free(top_buf);
-        free(lcol_buf);
-        free(ckpt_y0);
-        free(ckpt_y1);
-        free(ckpt_c0);
-        free(ckpt_off);
-        free(ckpt_rows);
-        return false;
-    }
+    ops = aln_malloc(bx + by + 1);
+    trace = aln_malloc(max_strip_cells > 0 ? max_strip_cells : 1);
+    trace_rows = aln_malloc((len_b + 1) * sizeof(ptrdiff_t));
+    if (ops == NULL || trace == NULL || trace_rows == NULL) goto cleanup;
 
     const score_t open = scoring->gap_open + scoring->gap_extend;
     const score_t ext = scoring->gap_extend;
-    size_t x = bx, y = by, n = 0, loaded_y0 = 0;
+    x = bx;
+    y = by;
+    size_t loaded_y0 = 0;
     enum Matrix cur_m = MATCH;
     score_t cur_score = best;
 
@@ -1145,8 +1101,7 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
             const size_t span = (ckpt_off[s + 1] - ckpt_off[s]) / 3;
             const size_t sc1 = MIN2(sc0 + span - 1, x);
             if (y < sy0 || y > ckpt_y1[s] || sc1 <= sc0) {
-                ok = false;
-                break;
+                goto cleanup;
             }
             const size_t swidth = sc1 - sc0;
             for (size_t m = 0; m < 3; m++) {
@@ -1171,15 +1126,13 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
                                       .trace_rows = trace_rows};
             tmpl.bits = alignment_lane_bits(use_table, &tmp.opts, scoring, 0, swidth, best, true, &tmpl.narrow_limit);
             if (!alignment_fill_blocks(&tmpl)) {
-                ok = false;
-                break;
+                goto cleanup;
             }
             loaded_y0 = sy0;
         }
         const int next = (trace[(size_t)(trace_rows[y] + (ptrdiff_t)x)] >> (2 * (int)cur_m)) & 3;
         if (next == ALN_TRACE_NONE) {
-            ok = false;
-            break;
+            goto cleanup;
         }
         ops[n++] = (uint8_t)cur_m;
         score_t step;
@@ -1196,10 +1149,13 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
         cur_score -= step;
     }
 
+    outcome = SW_TRACED;
+
+cleanup:
     aln_pool_free(tmp.pool);
     free(trace);
     free(trace_rows);
-    if (table == NULL) sub_table_free(&local_table);
+    if (use_table == &local_table) sub_table_free(&local_table);
     free(top_buf);
     free(lcol_buf);
     free(ckpt_y0);
@@ -1208,7 +1164,11 @@ bool alignment_sw_banded_align(const char* a, size_t len_a, const char* b, size_
     free(ckpt_off);
     free(ckpt_rows);
 
-    if (!ok || !alignment_reserve(result, n)) {
+    if (outcome != SW_TRACED) {
+        free(ops);
+        return outcome == SW_BELOW_THRESHOLD;
+    }
+    if (!alignment_reserve(result, n)) {
         free(ops);
         return false;
     }

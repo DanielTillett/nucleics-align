@@ -118,7 +118,7 @@ bin/lcs: src/cli/lcs_cmdline.c $(CLI_COMMON_OBJS) src/libalign.a $(LIB_HDRS) $(C
 # The unit tests: tests/tests.c (main) and one suite per tests/test_*.c,
 # on the internal headers and libalign.a alone (no CLI objects, no zlib)
 TEST_SRCS = tests/tests.c $(filter-out tests/test_v2_api.c,$(wildcard tests/test_*.c))
-bin/nucleics_align_tests: $(TEST_SRCS) tests/test_common.h src/libalign.a $(LIB_HDRS) | bin
+bin/nucleics_align_tests: $(TEST_SRCS) tests/test_common.h benchmarks/bench_fasta.h src/libalign.a $(LIB_HDRS) | bin
 	$(CC) -o $@ $(TEST_SRCS) $(CFLAGS) $(TGTFLAGS) $(LIB_INCS) $(LIBS) $(LIB_LINK)
 
 bin/test_v2_api: tests/test_v2_api.c src/libalign.a include/nucleics_align.h | bin

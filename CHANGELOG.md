@@ -13,6 +13,12 @@ fixes listed under [Changes to output](#changes-to-output).
 - **Scores for short pairs.** For regular files, `--scoreonly` can group pairs by length and score several at once. Both sequences must fit within 2,048 letters. The program scores other pairs individually. Pipes, FIFOs and standard input retain streaming behaviour.
 - **Regression tests.** The C tests cover traceback, scores, memory allocation failures and SIMD results. The Python tests cover batches of 5,000 pairs and streaming while the input pipe stays open.
 
+### Fixed
+
+- Native x86 builds now pass GCC 13's bounds checks with warnings treated as errors.
+- Python batches now make progress when short pairs or skipped empty pairs fill the input queue before the tool returns its first result.
+- The cuts and matched protein benchmark drivers now skip complete FASTA headers, including those longer than their input buffers. Earlier versions could count part of a long header as sequence data.
+
 ### Improved
 
 A similarity check skips some wavefront calculations on unrelated short pairs. The [performance guide](docs/performance.md#long-reads-and-batches) reports results for `5029a91` on Linux and macOS.

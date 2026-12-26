@@ -257,6 +257,30 @@ typedef struct {
     int32_t m, nb;
 } wf_sources_t;
 
+// Leave clipping and empty-step accounting to each caller.
+static inline void wf_source_range(const wavefront_t* mx, const wavefront_t* mo, const wavefront_t* ie,
+                                   const wavefront_t* de, int32_t* first, int32_t* last) {
+    int32_t lo = INT32_MAX, hi = INT32_MIN;
+    if (mx->lo <= mx->hi) {
+        lo = mx->lo;
+        hi = mx->hi;
+    }
+    if (mo->lo <= mo->hi) {
+        lo = mo->lo - 1 < lo ? mo->lo - 1 : lo;
+        hi = mo->hi + 1 > hi ? mo->hi + 1 : hi;
+    }
+    if (ie->lo <= ie->hi) {
+        lo = ie->lo + 1 < lo ? ie->lo + 1 : lo;
+        hi = ie->hi + 1 > hi ? ie->hi + 1 : hi;
+    }
+    if (de->lo <= de->hi) {
+        lo = de->lo - 1 < lo ? de->lo - 1 : lo;
+        hi = de->hi - 1 > hi ? de->hi - 1 : hi;
+    }
+    *first = lo;
+    *last = hi;
+}
+
 // Scalar recurrence for the ordinary fill and both edges of the SIMD interior.
 // Return the match offset before extending the run of equal letters.
 static inline int32_t wf_advance(const wf_sources_t* src, wf_slot_t* cur, int32_t k) {
@@ -342,25 +366,7 @@ static long long wfa_fill(const wfa_pair_t* pair, size_t budget, bool keep, wf_s
             cur->i.lo = cur->d.lo = 1;
             cur->i.hi = cur->d.hi = 0;
         } else {
-            // The diagonals some source reaches
-            lo = INT32_MAX;
-            hi = INT32_MIN;
-            if (mx->lo <= mx->hi) {
-                lo = mx->lo;
-                hi = mx->hi;
-            }
-            if (mo->lo <= mo->hi) {
-                lo = mo->lo - 1 < lo ? mo->lo - 1 : lo;
-                hi = mo->hi + 1 > hi ? mo->hi + 1 : hi;
-            }
-            if (ie->lo <= ie->hi) {
-                lo = ie->lo + 1 < lo ? ie->lo + 1 : lo;
-                hi = ie->hi + 1 > hi ? ie->hi + 1 : hi;
-            }
-            if (de->lo <= de->hi) {
-                lo = de->lo - 1 < lo ? de->lo - 1 : lo;
-                hi = de->hi - 1 > hi ? de->hi - 1 : hi;
-            }
+            wf_source_range(mx, mo, ie, de, &lo, &hi);
             if (lo > hi) {
                 cur->m.lo = cur->i.lo = cur->d.lo = 1;
                 cur->m.hi = cur->i.hi = cur->d.hi = 0;
@@ -800,23 +806,8 @@ static size_t wf_step(const wf_dir_t* d, long long s, int32_t* max_h) {
     const wavefront_t* mo = s >= po + pe ? &SLOT(s - po - pe)->m : &none;
     const wavefront_t* ie = s >= pe ? &SLOT(s - pe)->i : &none;
     const wavefront_t* de = s >= pe ? &SLOT(s - pe)->d : &none;
-    int32_t lo = INT32_MAX, hi = INT32_MIN, k;
-    if (mx->lo <= mx->hi) {
-        lo = mx->lo;
-        hi = mx->hi;
-    }
-    if (mo->lo <= mo->hi) {
-        lo = mo->lo - 1 < lo ? mo->lo - 1 : lo;
-        hi = mo->hi + 1 > hi ? mo->hi + 1 : hi;
-    }
-    if (ie->lo <= ie->hi) {
-        lo = ie->lo + 1 < lo ? ie->lo + 1 : lo;
-        hi = ie->hi + 1 > hi ? ie->hi + 1 : hi;
-    }
-    if (de->lo <= de->hi) {
-        lo = de->lo - 1 < lo ? de->lo - 1 : lo;
-        hi = de->hi - 1 > hi ? de->hi - 1 : hi;
-    }
+    int32_t lo, hi, k;
+    wf_source_range(mx, mo, ie, de, &lo, &hi);
     if (lo < -m) lo = -m;
     if (hi > nb) hi = nb;
     if (lo > hi) {

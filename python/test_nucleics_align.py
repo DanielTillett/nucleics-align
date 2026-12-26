@@ -22,6 +22,15 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
 INPUT = os.path.join(ROOT, "tests", "cli", "input")
 
 
+def run_pipe_test(method):
+    """Keep a pipe deadlock from hanging the test suite."""
+    result = subprocess.run([sys.executable, os.path.abspath(__file__), method.__qualname__],
+                            timeout=15, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True)
+    if result.returncode:
+        raise AssertionError(result.stdout)
+
+
 def tool_output(name, *args, stdin=None):
     """What the tool prints itself, to compare with."""
     exe = os.path.join(ROOT, "bin", name)
@@ -178,6 +187,91 @@ class NeedlemanWunschTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             na.NeedlemanWunsch(substitution_matrix="no/such/file")
 
+    def test_short_pairs_do_not_stall(self):
+        run_pipe_test(self._short_pairs)
+
+    def _short_pairs(self):
+        nw = na.NeedlemanWunsch()
+        scores = nw.score_pairs(("ACGT", "AGT") for _ in range(5000))
+        try:
+            first = next(scores)
+        finally:
+            scores.close()
+        self.assertEqual(first, nw.score("ACGT", "AGT"))
+        self.assertEqual(list(nw.score_pairs([("", "")] * 5000)), [0] * 5000)
+
+    def test_writer_owns_stdin_until_join(self):
+        from unittest.mock import patch
+        import itertools
+        import threading
+        owner = []
+        popen = subprocess.Popen
+
+        def record_close(*args, **kwargs):
+            proc = popen(*args, **kwargs)
+            close = proc.stdin.close
+
+            def tracked_close():
+                owner.append(threading.current_thread())
+                close()
+
+            proc.stdin.close = tracked_close
+            return proc
+
+        # Keep input open when the consumer leaves after its first result.
+        with patch.object(na.subprocess, "Popen", record_close):
+            scores = na.NeedlemanWunsch().score_pairs(
+                itertools.repeat(("ACGT" * 40, "AGT" * 40)))
+            try:
+                next(scores)
+            finally:
+                scores.close()
+        self.assertEqual(len(owner), 1)
+        self.assertIsNot(owner[0], threading.current_thread())
+
+    def test_queue_timeout_during_reader_progress(self):
+        from unittest.mock import patch
+        import queue
+        writer = na._PairWriter([], False)
+        queued = []
+
+        def resume_consumer(item, timeout):
+            if not queued:
+                queued.append("timeout")
+                writer.reading = ("next", "pair")
+                raise queue.Full
+            queued.append(item)
+
+        writer.reading = ("prior", "pair")
+        with patch.object(writer.sent, "put", resume_consumer), \
+                patch.object(writer.sent, "full", return_value=True):
+            self.assertTrue(writer._put(na._EMPTY, can_end=True))
+        self.assertEqual(queued, ["timeout", na._EMPTY])
+
+    def test_reader_start_failure_reaps_tool(self):
+        from unittest.mock import patch
+        import threading
+        start = threading.Thread.start
+        popen = subprocess.Popen
+        tools = []
+
+        def record_tool(*args, **kwargs):
+            proc = popen(*args, **kwargs)
+            tools.append(proc)
+            return proc
+
+        def start_writer_only(thread):
+            if tools:
+                raise RuntimeError("cannot start reader")
+            start(thread)
+
+        with patch.object(na.subprocess, "Popen", record_tool), \
+                patch.object(threading.Thread, "start", start_writer_only):
+            with self.assertRaisesRegex(RuntimeError, "cannot start reader"):
+                na.NeedlemanWunsch().score("A", "A")
+        self.assertEqual(len(tools), 1)
+        self.assertIsNotNone(tools[0].poll())
+
     def test_stop_early(self):
         # Leaving a batch part-way stops the tool
         it = na.NeedlemanWunsch().align_pairs(random_pairs(500, seed=4))
@@ -267,6 +361,66 @@ class SmithWatermanTest(unittest.TestCase):
         fast = [h[0].score if h else None for h in
                 na.SmithWaterman(max_hits=1, fast_local=True).align_pairs(pairs)]
         self.assertEqual(fast, plain)
+
+    def test_stream_backpressure(self):
+        run_pipe_test(self._stream_backpressure)
+
+    def _stream_backpressure(self):
+        import itertools
+        import time
+        from unittest.mock import patch
+
+        real = ("ACGT", "ACGT")
+        empty = ("", "")
+        tools = []
+        popen = subprocess.Popen
+
+        def start(*args, **kwargs):
+            proc = popen(*args, **kwargs)
+            tools.append(proc)
+            return proc
+
+        with patch.object(na.subprocess, "Popen", start):
+            sw = na.SmithWaterman()
+            batch = sw.align_pairs([real] + [empty] * 5000 + [real])
+            self.assertFalse(tools)
+            results = list(batch)
+            self.assertEqual(len(results), 5002)
+            self.assertTrue(results[0])
+            self.assertEqual(results[0], results[-1])
+            self.assertTrue(all(row == [] for row in results[1:-1]))
+            self.assertIsNot(results[1], results[2])
+            self.assertEqual(len(tools), 2)
+
+            batch = sw.align_pairs(itertools.chain([real], itertools.repeat(empty)))
+            try:
+                self.assertEqual(next(batch), results[0])
+            finally:
+                batch.close()
+            self.assertEqual(len(tools), 3)
+
+            # A caller pausing at a yield must not force a process change.
+            batch = sw.align_pairs([("ACGT" * 12, "ACGT" * 12), empty] * 2500)
+            next(batch)
+            time.sleep(0.3)
+            self.assertEqual(len(list(batch)), 4999)
+            self.assertEqual(len(tools), 4)
+
+            # A tool reporting failure at EOF must prevent a replacement.
+            def failing(*args, **kwargs):
+                script = ("import sys; sys.stdin.read(); "
+                          "print('== Alignment 0\\n\\n=='); "
+                          "sys.exit('late failure')")
+                return start([sys.executable, "-c", script], **kwargs)
+
+            with patch.object(na.subprocess, "Popen", failing):
+                with self.assertRaisesRegex(na.AlignmentError, "late failure"):
+                    list(sw.align_pairs([real] + [empty] * 5000 + [real]))
+            self.assertEqual(len(tools), 5)
+            for proc in tools:
+                self.assertIsNotNone(proc.poll())
+                for stream in (proc.stdin, proc.stdout, proc.stderr):
+                    self.assertTrue(stream.closed)
 
     def test_stop_early_stops_reading_input(self):
         # Pairs with an empty sequence never reach the tool; closing the

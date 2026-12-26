@@ -831,6 +831,124 @@ static hb_block_args_t hb_pass_block(const hb_pass_args_t* p, size_t from, size_
     return blk;
 }
 
+typedef struct {
+    score_t *row, *col;
+    size_t row_cap, col_cap;
+} hb_peel_t;
+
+// A failed growth leaves the previous allocation available for later strips.
+static bool hb_peel_reserve(hb_peel_t* buf, size_t width, size_t hs) {
+    if (width >= buf->row_cap) {
+        score_t* row = aln_malloc(2 * (width + 1) * sizeof(score_t));
+        if (row == NULL) return false;
+        free(buf->row);
+        buf->row = row;
+        buf->row_cap = width + 1;
+    }
+    if (hs >= buf->col_cap) {
+        score_t* col = aln_malloc(3 * (hs + 1) * sizeof(score_t));
+        if (col == NULL) return false;
+        free(buf->col);
+        buf->col = col;
+        buf->col_cap = hs + 1;
+    }
+    return true;
+}
+
+static bool hb_peel_valid(const hb_state_t* st, const score_t* prow_h, const score_t* pcol_h, size_t width, size_t hs) {
+    const score_t g = st->scoring->gap_open, h = st->scoring->gap_extend;
+    // Validate boundary invariants for narrow/diff interior
+    const long long P = -((long long)g + h);
+    const long long S = st->smax, T = -(long long)st->table.smin;
+    const long long step_hi = S + P;
+    bool valid = (pcol_h[0] > HB_NEG / 2);
+    long long min_H = pcol_h[0];
+    for (size_t i = 2; valid && i <= width; i++) {
+        const long long H = prow_h[i], diff = H - (long long)prow_h[i - 1];
+        if (H <= HB_NEG / 2 || diff < -P || diff > step_hi) valid = false;
+        min_H = MIN2(min_H, H);
+    }
+    for (size_t r = 1; valid && r < hs; r++) {
+        const long long H = pcol_h[r], diff = H - (long long)pcol_h[r - 1];
+        if (H <= HB_NEG / 2 || diff < -P || diff > step_hi) valid = false;
+        min_H = MIN2(min_H, H);
+    }
+    if (valid && min_H - (long long)(width + hs) * MAX2(T, P) <= HB_NEG / 2) valid = false;
+    return valid;
+}
+
+// On rejection the original top row must still be intact for the full-width pass.
+static bool hb_try_peeled_strip(const hb_pass_args_t* p, hb_peel_t* buf, size_t i0, size_t hs, size_t c0, size_t width,
+                                score_t* top_h, score_t* top_d) {
+    if (width < 2 || hs < 2 || !hb_peel_reserve(buf, width, hs)) return false;
+    const hb_state_t* st = p->st;
+    const score_t g = st->scoring->gap_open, h = st->scoring->gap_extend;
+    score_t *prow_h = buf->row, *prow_d = buf->row + buf->row_cap;
+    score_t *pcol_h = buf->col, *pcol_d = buf->col + buf->col_cap, *pcol_f = pcol_d + buf->col_cap;
+    const sub_table_t* t = &st->table;
+    const size_t tn = t->n;
+    // Peel row r = 0 (sequence row i0)
+    const int* col_a0 = t->scores + t->code[(unsigned char)p->a[(ptrdiff_t)i0 * p->astep]];
+    score_t col0_val = c0 > 0 ? HB_NEG : (i0 == 0 ? p->t0 : top_h[0]) + h;
+    score_t s_diag = top_h[c0];
+    score_t c_val = col0_val;
+    score_t e_val = c0 > 0 ? HB_NEG : col0_val + g;
+    prow_h[0] = col0_val;
+    prow_d[0] = col0_val;
+    for (size_t i = 1; i <= width; i++) {
+        const size_t x = c0 + i;
+        const size_t rb = t->code[(unsigned char)p->b[(ptrdiff_t)(x - 1) * p->bstep]] * tn;
+        e_val = MAX2(e_val, c_val + g) + h;
+        const score_t d_val = MAX2(top_d[x], top_h[x] + g) + h;
+        c_val = MAX3(d_val, e_val, s_diag + col_a0[rb]);
+        s_diag = top_h[x];
+        prow_h[i] = c_val;
+        prow_d[i] = d_val;
+    }
+    // Peel column c0 + 1 for rows r = 0 .. hs - 1
+    pcol_h[0] = prow_h[1];
+    pcol_d[0] = prow_d[1];
+    pcol_f[0] = HB_NEG;
+    const size_t rb0 = t->code[(unsigned char)p->b[(ptrdiff_t)c0 * p->bstep]] * tn;
+    score_t lc_prev = col0_val;
+    score_t lc_cur = col0_val;
+    for (size_t r = 1; r < hs; r++) {
+        const int* col_ar = t->scores + t->code[(unsigned char)p->a[(ptrdiff_t)(i0 + r) * p->astep]];
+        if (c0 == 0) {
+            lc_cur += h;
+            e_val = lc_cur + g + h;
+        } else {
+            lc_cur = HB_NEG;
+            e_val = HB_NEG;
+        }
+        const score_t d_val = MAX2(pcol_d[r - 1], pcol_h[r - 1] + g) + h;
+        const score_t h_val = MAX3(d_val, e_val, lc_prev + col_ar[rb0]);
+        pcol_h[r] = h_val;
+        pcol_d[r] = d_val;
+        pcol_f[r] = MAX2(e_val, h_val + g) + h;
+        lc_prev = lc_cur;
+    }
+    if (!hb_peel_valid(st, prow_h, pcol_h, width, hs)) return false;
+
+    if (c0 == 0) top_h[0] = top_d[0] = lc_cur;
+    for (size_t i = 1; i <= width; i++) {
+        top_h[c0 + i] = prow_h[i];
+        top_d[c0 + i] = prow_d[i];
+    }
+    hb_boundary_t peel_left;
+    peel_left.H = pcol_h;
+    peel_left.F = pcol_f;
+    atomic_init(&peel_left.done, hs + 1);
+    atomic_init(&peel_left.waiters, 0);
+    hb_top_t top = {top_h, top_d, pcol_h[0], false, true};
+    hb_block_args_t interior = hb_pass_block(p, i0 + 1, hs - 1, c0 + 1, width - 1, top_h, top_d, 1, &top);
+    interior.left = &peel_left;
+    hb_pass_striped(&interior, p->threads);
+    top_h[c0 + 1] = pcol_h[hs - 1];
+    top_d[c0 + 1] = pcol_d[hs - 1];
+    return true;
+}
+
 // Banded version of hb_pass_striped() over all n columns: only cells on
 // diagonals dlo <= j - i <= dhi (row i, column j of the pass) need to be
 // right. The rows are cut into strips; each strip runs over just the columns
@@ -866,8 +984,7 @@ static void hb_pass_banded(const hb_pass_args_t* p) {
     // Reusable buffers for peeling row 0 and column c0+1 of each strip so the
     // interior can run 8-bit diff or 16-bit relative SIMD instead of 32-bit
     const bool can_narrow = st->diff8_ok || st->w16 >= 4 * HB_VL16;
-    score_t *prow_h = NULL, *prow_d = NULL, *pcol_h = NULL, *pcol_d = NULL, *pcol_f = NULL;
-    size_t prow_cap = 0, pcol_cap = 0;
+    hb_peel_t buf = {0};
 
     for (i0 = 0; i0 < rows; i0 += hs) {
         if (c0_prev > 0) sdlo = MAX2(sdlo, (ptrdiff_t)c0_prev + 1 - (ptrdiff_t)(i0 + 1));
@@ -889,119 +1006,15 @@ static void hb_pass_banded(const hb_pass_args_t* p) {
         jr_prev = jr;
 
         const size_t width = jr - c0;
-        bool peeled = false;
-        if (can_narrow && width >= 2 && hs >= 2) {
-            if (width + 1 > prow_cap) {
-                score_t* nh = aln_malloc(2 * (width + 1) * sizeof(score_t));
-                if (nh != NULL) {
-                    free(prow_h);
-                    prow_h = nh;
-                    prow_d = nh + (width + 1);
-                    prow_cap = width + 1;
-                }
-            }
-            if (hs + 1 > pcol_cap) {
-                score_t* nc = aln_malloc(3 * (hs + 1) * sizeof(score_t));
-                if (nc != NULL) {
-                    free(pcol_h);
-                    pcol_h = nc;
-                    pcol_d = nc + (hs + 1);
-                    pcol_f = nc + 2 * (hs + 1);
-                    pcol_cap = hs + 1;
-                }
-            }
-            if (prow_h != NULL && prow_cap >= width + 1 && pcol_h != NULL && pcol_cap >= hs + 1) {
-                const sub_table_t* t = &st->table;
-                const size_t tn = t->n;
-                // Peel row r = 0 (sequence row i0)
-                const int* col_a0 = t->scores + t->code[(unsigned char)p->a[(ptrdiff_t)i0 * p->astep]];
-                score_t col0_val = c0 > 0 ? HB_NEG : (i0 == 0 ? t0 : top_h[0]) + h;
-                score_t s_diag = top_h[c0];
-                score_t c_val = col0_val;
-                score_t e_val = c0 > 0 ? HB_NEG : col0_val + g;
-                prow_h[0] = col0_val;
-                prow_d[0] = col0_val;
-                for (size_t i = 1; i <= width; i++) {
-                    const size_t x = c0 + i;
-                    const size_t rb = t->code[(unsigned char)p->b[(ptrdiff_t)(x - 1) * p->bstep]] * tn;
-                    e_val = MAX2(e_val, c_val + g) + h;
-                    const score_t d_val = MAX2(top_d[x], top_h[x] + g) + h;
-                    c_val = MAX3(d_val, e_val, s_diag + col_a0[rb]);
-                    s_diag = top_h[x];
-                    prow_h[i] = c_val;
-                    prow_d[i] = d_val;
-                }
-                // Peel column c0 + 1 for rows r = 0 .. hs - 1
-                pcol_h[0] = prow_h[1];
-                pcol_d[0] = prow_d[1];
-                pcol_f[0] = HB_NEG;
-                const size_t rb0 = t->code[(unsigned char)p->b[(ptrdiff_t)c0 * p->bstep]] * tn;
-                score_t lc_prev = col0_val;
-                score_t lc_cur = col0_val;
-                for (size_t r = 1; r < hs; r++) {
-                    const int* col_ar = t->scores + t->code[(unsigned char)p->a[(ptrdiff_t)(i0 + r) * p->astep]];
-                    if (c0 == 0) {
-                        lc_cur += h;
-                        e_val = lc_cur + g + h;
-                    } else {
-                        lc_cur = HB_NEG;
-                        e_val = HB_NEG;
-                    }
-                    const score_t d_val = MAX2(pcol_d[r - 1], pcol_h[r - 1] + g) + h;
-                    const score_t h_val = MAX3(d_val, e_val, lc_prev + col_ar[rb0]);
-                    pcol_h[r] = h_val;
-                    pcol_d[r] = d_val;
-                    pcol_f[r] = MAX2(e_val, h_val + g) + h;
-                    lc_prev = lc_cur;
-                }
-                // Validate boundary invariants for narrow/diff interior
-                const long long P = -((long long)g + h);
-                const long long S = st->smax, T = -(long long)t->smin;
-                const long long step_hi = S + P;
-                bool valid = (pcol_h[0] > HB_NEG / 2);
-                long long min_H = pcol_h[0];
-                for (size_t i = 2; valid && i <= width; i++) {
-                    const long long H = prow_h[i], diff = H - (long long)prow_h[i - 1];
-                    if (H <= HB_NEG / 2 || diff < -P || diff > step_hi) valid = false;
-                    min_H = MIN2(min_H, H);
-                }
-                for (size_t r = 1; valid && r < hs; r++) {
-                    const long long H = pcol_h[r], diff = H - (long long)pcol_h[r - 1];
-                    if (H <= HB_NEG / 2 || diff < -P || diff > step_hi) valid = false;
-                    min_H = MIN2(min_H, H);
-                }
-                if (valid && min_H - (long long)(width + hs) * MAX2(T, P) <= HB_NEG / 2) valid = false;
-                if (valid) {
-                    if (c0 == 0) top_h[0] = top_d[0] = lc_cur;
-                    for (size_t i = 1; i <= width; i++) {
-                        top_h[c0 + i] = prow_h[i];
-                        top_d[c0 + i] = prow_d[i];
-                    }
-                    hb_boundary_t peel_left;
-                    peel_left.H = pcol_h;
-                    peel_left.F = pcol_f;
-                    atomic_init(&peel_left.done, hs + 1);
-                    atomic_init(&peel_left.waiters, 0);
-                    hb_top_t top = {top_h, top_d, pcol_h[0], false, true};
-                    hb_block_args_t interior =
-                        hb_pass_block(p, i0 + 1, hs - 1, c0 + 1, width - 1, top_h, top_d, 1, &top);
-                    interior.left = &peel_left;
-                    hb_pass_striped(&interior, p->threads);
-                    top_h[c0 + 1] = pcol_h[hs - 1];
-                    top_d[c0 + 1] = pcol_d[hs - 1];
-                    peeled = true;
-                }
-            }
-        }
-        if (!peeled) {
+        if (!can_narrow || !hb_try_peeled_strip(p, &buf, i0, hs, c0, width, top_h, top_d)) {
             hb_top_t top = {top_h, top_d, i0 == 0 ? t0 : top_h[0], c0 > 0, false};
             const hb_block_args_t strip_pass = hb_pass_block(p, i0, hs, c0, width, top_h, top_d, 1, &top);
             hb_pass_striped(&strip_pass, p->threads);
         }
         // Out of memory in a strip: the ones below would build on stale rows
         if (__atomic_load_n(&st->nomem, __ATOMIC_RELAXED)) {
-            free(prow_h);
-            free(pcol_h);
+            free(buf.row);
+            free(buf.col);
             free(top_h);
             return;
         }
@@ -1033,8 +1046,8 @@ static void hb_pass_banded(const hb_pass_args_t* p) {
             }
         }
     }
-    free(prow_h);
-    free(pcol_h);
+    free(buf.row);
+    free(buf.col);
 
     for (j = 0; j <= n; j++) {
         bool in = j >= c0 && j <= jr;

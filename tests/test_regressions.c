@@ -10,6 +10,7 @@
 #include "test_common.h"
 #include "alignment_cuts.h"
 #include "smith_waterman_internal.h"
+#include "../benchmarks/bench_fasta.h"
 
 /* Regression tests for overflow bounds, Myers flags, and case-insensitive
    scoring_add_mutation() (the command line parsers' ranges are pinned by
@@ -534,8 +535,44 @@ static void test_perf_audit_regressions(void) {
     }
 }
 
+static void test_benchmark_headers(void) {
+    const size_t lengths[] = {0, 4094, 4095, 4096, 5000, 8190, 8191, 8192, 65536};
+    for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        FILE* f = tmpfile();
+        ASSERT(f != NULL);
+        if (f == NULL) return;
+        fputc('>', f);
+        for (size_t j = 0; j < lengths[i]; j++) fputc('x', f);
+        fputs(i % 2 ? "\r\n" : "\n", f);
+        fputs("12 3\t4\n>next\rignored\n", f);
+        for (int j = 0; j < 20000; j++) fputc('5', f);
+        fputs("\n>unterminated", f);
+        ASSERT(fseek(f, 0, SEEK_SET) == 0);
+        size_t len = 0;
+        char* data = bench_read_stream(f, &len);
+        fclose(f);
+        ASSERT(data != NULL && len == 20004 && strncmp(data, "1234", 4) == 0 && strspn(data + 4, "5") == 20000 &&
+               data[len] == '\0');
+        free(data);
+    }
+
+    // A greater-than sign inside a line is data, even at a chunk boundary.
+    FILE* f = tmpfile();
+    ASSERT(f != NULL);
+    if (f == NULL) return;
+    for (int j = 0; j < 8192; j++) fputc('x', f);
+    fputs(">end", f);
+    ASSERT(fseek(f, 0, SEEK_SET) == 0);
+    size_t len = 0;
+    char* data = bench_read_stream(f, &len);
+    fclose(f);
+    ASSERT(data != NULL && len == 8196 && strcmp(data + 8192, ">end") == 0);
+    free(data);
+}
+
 void test_regressions(void) {
     SUITE_START("Regressions");
+    RUN(test_benchmark_headers());
     RUN(test_bug_regressions());
     RUN(test_myers_boundaries());
     RUN(test_strip_col0_and_striped_trace());

@@ -8,7 +8,9 @@ license: BSD 3-Clause, see LICENSE
 
 Runs bin/needleman_wunsch and bin/smith_waterman, writing the pairs to them
 as FASTA on a background thread and reading each alignment back as it is
-printed, so a batch of pairs runs on the tools' threads in one process.
+printed. A batch normally runs in one process. If buffering or skipped
+empty pairs block a batch, the wrapper ends the current input and resumes with
+a new process at the next non-empty pair.
 Only the Python standard library is needed.
 
     from nucleics_align import NeedlemanWunsch, SmithWaterman
@@ -116,6 +118,134 @@ def _int_option(name, value):
     return str(value)
 
 
+_START = object()
+_END = object()
+_EMPTY = object()
+
+
+class _PairWriter:
+    """Bound read-ahead and keep one input iterator across tool processes."""
+
+    def __init__(self, pairs, skip_empty):
+        self.pairs = pairs
+        self.skip_empty = skip_empty
+        self.sent = queue.Queue(maxsize=1024)
+        self.stop = threading.Event()
+        self.reading = None  # the exact queued pair awaiting a result
+        self.ready = threading.Event()
+        self.input_lock = threading.Lock()
+        self.stdin = None
+        self.thread = threading.Thread(target=self._write, daemon=True)
+
+    def _put(self, item, can_end=False):
+        while not self.stop.is_set():
+            reading = self.reading
+            try:
+                self.sent.put(item, timeout=0.1)
+                return True
+            except queue.Full:
+                # A run of short or skipped pairs may leave the tool waiting
+                # for more input. EOF lets it finish the last record. Queue
+                # this item before the marker, even if already written.
+                if (can_end and reading is not None and
+                        self.reading is reading and self.sent.full()):
+                    self._close_input()
+                    return self._put(item) and self._put(_END)
+        return False
+
+    def _close_input(self):
+        with self.input_lock:
+            if self.stdin is not None:
+                try:
+                    self.stdin.close()
+                except OSError:
+                    pass
+                self.stdin = None
+
+    def _send(self, i, a, b):
+        if self.stdin is None:
+            self.ready.clear()
+            if not self._put(_START):
+                return False
+            self.ready.wait()
+        with self.input_lock:
+            if self.stop.is_set():
+                return False
+            try:
+                self.stdin.write(">a%d\n%s\n>b%d\n%s\n" % (i, a, i, b))
+            except OSError:
+                return False  # The reader reports the tool's error.
+        return True
+
+    def _write(self):
+        try:
+            for i, pair in enumerate(self.pairs):
+                if self.stop.is_set():
+                    return
+                a, b = pair
+                _check_sequence(a, "seq_a of pair %d" % i)
+                _check_sequence(b, "seq_b of pair %d" % i)
+                if self.skip_empty and (not a or not b):
+                    item = _EMPTY
+                else:
+                    if not self._send(i, a, b):
+                        return
+                    item = (a, b)
+                if not self._put(item, self.stdin is not None):
+                    return
+        except BaseException as exc:
+            self._close_input()
+            self._put(exc)
+        finally:
+            self._close_input()
+            self._put(None)
+
+    def cancel(self):
+        self.stop.set()
+        self.ready.set()  # release a writer waiting for a process
+
+    def join(self):
+        if self.thread.ident is not None:
+            self.thread.join(timeout=2.0)
+        # The caller's iterator can remain blocked after the tool exits.
+        # In that case release the pipe without racing a write or close.
+        self._close_input()
+
+
+class _BatchProcess:
+    """The consumer alone starts, checks and reaps each tool."""
+
+    def __init__(self, command):
+        self.proc = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, encoding="latin-1", bufsize=1)
+        self.lines = iter(self.proc.stdout.readline, "")
+        self.error = ""
+        self.reader = threading.Thread(target=self._drain, daemon=True)
+
+    def _drain(self):
+        self.error = self.proc.stderr.read()
+
+    def finish(self, name, truncated=False):
+        extra = self.proc.stdout.read()
+        status = self.proc.wait()
+        self.reader.join()
+        if status or truncated or extra.strip():
+            raise AlignmentError(self.error.strip() or
+                                 "%s stopped (exit status %s)" % (name, status))
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.kill()
+            self.proc.wait()
+
+    def close(self):
+        if self.reader.ident is not None:
+            self.reader.join()
+        self.proc.stdout.close()
+        self.proc.stderr.close()
+
+
 class _Tool:
     """What both aligners share: scoring options, and running the tool on a
     stream of pairs."""
@@ -173,103 +303,46 @@ class _Tool:
         return [self._exe] + self._args + ["--file", "-"]
 
     def _stream(self, extra, pairs, skip_empty, read_one):
-        """Run the tool with options extra on pairs, yielding read_one(lines,
-        a, b) for each pair in order (or skip_empty's result for a pair with
-        an empty sequence, which is not sent)."""
-        proc = subprocess.Popen(
-            [self._exe] + self._args + extra + ["--file", "-"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, encoding="latin-1")
-        # In the order written: ("pair", a, b), ("empty", a, b), an error
-        # from the input, then None. Bounded, so a caller that stops reading
-        # results does not have the writer pull its pairs without end
-        sent = queue.Queue(maxsize=1024)
-        stop = threading.Event()  # the caller left the batch
-        errors = []
-
-        def put(item):
-            """Queue item, giving up (False) once the caller has left."""
-            while not stop.is_set():
-                try:
-                    sent.put(item, timeout=0.1)
-                    return True
-                except queue.Full:
-                    pass
-            return False
-
-        def write():
-            try:
-                for i, pair in enumerate(pairs):
-                    if stop.is_set():
-                        return
-                    try:
-                        a, b = pair
-                        _check_sequence(a, "seq_a of pair %d" % i)
-                        _check_sequence(b, "seq_b of pair %d" % i)
-                    except (TypeError, ValueError) as exc:
-                        put(exc)
-                        return
-                    if skip_empty is not None and (a == "" or b == ""):
-                        if not put(("empty", a, b)):
-                            return
-                        continue
-                    try:
-                        proc.stdin.write(">a%d\n%s\n>b%d\n%s\n" % (i, a, i, b))
-                    except (BrokenPipeError, OSError):
-                        return  # the tool stopped: its error is reported below
-                    if not put(("pair", a, b)):
-                        return
-            except BaseException as exc:  # the caller's iterator failed
-                put(exc)
-            finally:
-                try:
-                    proc.stdin.close()
-                except OSError:
-                    pass
-                put(None)
-
-        def drain_errors():
-            errors.append(proc.stderr.read())
-
-        writer = threading.Thread(target=write, daemon=True)
-        reader = threading.Thread(target=drain_errors, daemon=True)
-        writer.start()
-        reader.start()
-        lines = iter(proc.stdout.readline, "")
+        """Yield results in input order, including skipped local pairs."""
+        command = [self._exe] + self._args + extra + ["--file", "-"]
+        writer = _PairWriter(pairs, skip_empty)
+        tool = None
         try:
+            writer.thread.start()
             while True:
-                item = sent.get()
-                if item is None:
-                    break
-                if isinstance(item, BaseException):
+                item = writer.sent.get()
+                if item is _START:
+                    tool = _BatchProcess(command)
+                    writer.stdin = tool.proc.stdin
+                    tool.reader.start()
+                    writer.ready.set()
+                elif item is _END or item is None:
+                    if tool is not None:
+                        tool.finish(self._NAME)
+                        tool.close()
+                        tool = None
+                    if item is None:
+                        return
+                elif isinstance(item, BaseException):
                     raise item
-                kind, a, b = item
-                if kind == "empty":
-                    yield skip_empty(a, b)
-                    continue
-                try:
-                    yield read_one(lines, a, b)
-                except _Truncated:
-                    break
-            rest = proc.stdout.read()
-            proc.wait()
-            reader.join()
-            message = errors[0].strip() if errors else ""
-            if proc.returncode != 0 or item is not None or rest.strip():
-                raise AlignmentError(
-                    message or "%s stopped (exit status %s)"
-                    % (self._NAME, proc.returncode))
+                elif item is _EMPTY:
+                    yield []
+                else:
+                    writer.reading = item
+                    try:
+                        result = read_one(tool.lines, *item)
+                    except _Truncated:
+                        tool.finish(self._NAME, truncated=True)
+                    finally:
+                        writer.reading = None
+                    yield result
         finally:
-            stop.set()
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-            # The tool has gone, so its pipes are at their end: the threads
-            # finish, and the streams are closed once nothing reads them
-            reader.join()
-            writer.join(timeout=2.0)
-            for stream in (proc.stdout, proc.stderr):
-                stream.close()
+            writer.cancel()
+            if tool is not None:
+                tool.stop()  # unblock any write before joining the writer
+            writer.join()
+            if tool is not None:
+                tool.close()
 
     @staticmethod
     def _single(results):
@@ -349,7 +422,7 @@ class NeedlemanWunsch(_Tool):
 
     def align(self, seq_a: str, seq_b: str) -> GlobalAlignment:
         """The best global alignment of seq_a and seq_b. For many pairs,
-        align_pairs() runs them through one tool process."""
+        align_pairs() streams their results in order."""
         return self._single(self.align_pairs([(seq_a, seq_b)]))
 
     def align_pairs(self, pairs: Iterable[Tuple[str, str]]
@@ -365,13 +438,13 @@ class NeedlemanWunsch(_Tool):
             score = _score_from(_next_line(lines))
             _next_line(lines)  # blank line between pairs
             return GlobalAlignment(a, b, align_a, align_b, markers, score)
-        return self._stream(["--pretty", "--printscores"], pairs, None,
+        return self._stream(["--pretty", "--printscores"], pairs, False,
                             read_one)
 
     def score(self, seq_a: str, seq_b: str) -> int:
         """The best global alignment's score, without the alignment: one
         pass in linear memory (--scoreonly). For many pairs, score_pairs()
-        runs them through one tool process."""
+        streams their results in order."""
         return self._single(self.score_pairs([(seq_a, seq_b)]))
 
     def score_pairs(self, pairs: Iterable[Tuple[str, str]]) -> Iterator[int]:
@@ -380,7 +453,7 @@ class NeedlemanWunsch(_Tool):
             score = _score_from(_next_line(lines))
             _next_line(lines)
             return score
-        return self._stream(["--scoreonly"], pairs, None, read_one)
+        return self._stream(["--scoreonly"], pairs, False, read_one)
 
 
 _HIT_LINE = re.compile(r"^hit \d+\.\d+ score: (-?\d+)$")
@@ -415,7 +488,7 @@ class SmithWaterman(_Tool):
 
     def align(self, seq_a: str, seq_b: str) -> List[LocalHit]:
         """The local alignments of seq_a and seq_b, best first. For many
-        pairs, align_pairs() runs them through one tool process."""
+        pairs, align_pairs() streams the results in order."""
         return self._single(self.align_pairs([(seq_a, seq_b)]))
 
     def align_pairs(self, pairs: Iterable[Tuple[str, str]]
@@ -446,4 +519,4 @@ class SmithWaterman(_Tool):
                     int(m.group(1)), int(part_a.group(2)),
                     int(part_a.group(3)), int(part_b.group(2)),
                     int(part_b.group(3))))
-        return self._stream(["--pretty"], pairs, lambda a, b: [], read_one)
+        return self._stream(["--pretty"], pairs, True, read_one)

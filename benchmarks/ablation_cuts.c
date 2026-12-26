@@ -23,39 +23,7 @@
 #include "hirschberg.h"
 #include "needleman_wunsch.h"
 
-static char* read_fasta(const char* path, size_t* out_len) {
-    FILE* f = fopen(path, "r");
-    if (!f) {
-        perror(path);
-        exit(1);
-    }
-    size_t cap = 65536, len = 0;
-    char* buf = malloc(cap);
-    if (!buf) {
-        perror("malloc");
-        exit(1);
-    }
-    char line[8192];
-    while (fgets(line, sizeof(line), f)) {
-        if (line[0] == '>') continue;
-        for (char* p = line; *p; p++) {
-            if (*p == '\n' || *p == '\r' || *p == ' ' || *p == '\t') continue;
-            if (len + 1 >= cap) {
-                cap *= 2;
-                buf = realloc(buf, cap);
-                if (!buf) {
-                    perror("realloc");
-                    exit(1);
-                }
-            }
-            buf[len++] = *p;
-        }
-    }
-    buf[len] = '\0';
-    fclose(f);
-    *out_len = len;
-    return buf;
-}
+#include "bench_fasta.h"
 
 static double now_ms(void) {
     struct timespec ts;
