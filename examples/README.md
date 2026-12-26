@@ -1,7 +1,6 @@
 # Examples
 
-C and C++ programs that call the Nucleics Align library, as a starting
-point for your own:
+Run `make` from the repository root to build the C and C++ examples. Each program takes two sequences as arguments.
 
 | File | Shows |
 |---|---|
@@ -10,13 +9,11 @@ point for your own:
 | [`nw_example.cpp`](nw_example.cpp) | Global alignment from C++, case sensitive, reporting errors with `na_strerror()` |
 | [`sw_example.cpp`](sw_example.cpp) | Local alignments from C++, case sensitive, fetching hits best first |
 
-Build them after building the library (`make` at the top level builds them
-too):
-
 ```console
-$ make all
-$ ./nw_example ACGTTGCA ACGTGCA
-$ ./sw_example ttacgtacgtaa acgtacgt
+$ ./examples/nw_example ACGTTGCA ACGTGCA
+$ ./examples/sw_example ttacgtacgtaa acgtacgt
+$ ./examples/nw_cpp ACGTTGCA ACGTGCA
+$ ./examples/sw_cpp ttacgtacgtaa acgtacgt
 ```
 
 The [library guide](../docs/library.md) describes the API, settings and

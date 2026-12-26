@@ -7,10 +7,11 @@ from archived pop-os benchmark measurements.
 - Figure 1 (architecture dispatch diagram): crisp vector SVG converted to PDF/PNG.
 - Figures 2 & 3 (quantitative benchmark panels): publication-style matplotlib
   figures adapted from figures4papers templates, exported to PDF, SVG, and
-  300-DPI PNG with Okabe-Ito colorblind-safe palette and clean typography.
+  300-DPI PNG with direct labels and distinct markers.
 """
 import math
 import os
+from pathlib import Path
 import shutil
 import subprocess
 
@@ -26,31 +27,28 @@ os.makedirs(OUT, exist_ok=True)
 SANS = "Helvetica, Arial, 'Liberation Sans', sans-serif"
 MONO = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
 
-# Semantic color tokens (better-colors):
-# - Graphical series use Okabe-Ito colorblind-safe hues (>=3:1 vs white).
-# - All text labels use darkened same-hue accessible tokens (>=4.5:1 WCAG AA vs white).
-# - Structural neutrals match the manuscript slate-navy palette (#1E3A5F / #4A607A / #2A2F36).
+# Use dark strokes for data on white or shaded rows. Text uses a separate
+# set of colours so labels remain legible at the final print size.
 BLUE = "#0072B2"
-NAVY = "#1E3A5F"        # 11.5:1 vs white (matches manuscript slateaccent)
-SKY = "#56B4E9"
-GREEN = "#009E73"
-ORANGE = "#E69F00"
-VERMILLION = "#D55E00"
-PURPLE = "#CC79A7"
+NAVY = "#1E3A5F"
+LINEAR = "#67529D"
+GREEN = "#007455"
+ORANGE = "#A06100"
+VERMILLION = "#B64213"
 
-TEXT_BLUE = "#005587"   # 7.9:1 vs white
-TEXT_GREEN = "#006B4E"  # 6.5:1 vs white
-TEXT_AMBER = "#9A5B00"  # 5.4:1 vs white (accessible text for ORANGE series)
-TEXT_VERM = "#B33F00"   # 6.1:1 vs white (accessible text for VERMILLION series)
+TEXT_BLUE = "#005587"
+TEXT_GREEN = "#006B4E"
+TEXT_AMBER = "#854D00"
+TEXT_VERM = "#9F3600"
 
-INK = "#2A2F36"         # 13.5:1 vs white (matches manuscript inkgray)
-MUTED = "#4A607A"       # 6.5:1 vs white (matches manuscript slatesub)
-SOFT = "#64748B"        # 4.8:1 vs white
+INK = "#222C36"
+MUTED = "#405670"
+SOFT = "#64748B"
 GRID = "#E5EBF1"
-AXIS = "#4A607A"
+AXIS = MUTED
 PAPER = "#FFFFFF"
-ZEBRA = "#F5F7FA"       # matches manuscript slatetint
-FOCAL_FILL = "#EDF3F9"  # subtle slate-blue focal tint
+ZEBRA = "#F5F7FA"
+FOCAL_FILL = "#EDF3F9"
 
 mpl.rcParams.update({
     "font.family": "sans-serif",
@@ -66,6 +64,7 @@ mpl.rcParams.update({
     "ytick.major.width": 0.9,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
+    "svg.hashsalt": "nucleics-align",
     "svg.fonttype": "none",
     "figure.facecolor": PAPER,
     "axes.facecolor": PAPER,
@@ -97,9 +96,9 @@ def make_fig1():
         '  <style>',
         f'    text {{ font-family: {SANS}; fill: {INK}; }}',
         '    .name { font-size: 11px; font-weight: 700; }',
-        f'    .sub {{ font-size: 9.5px; fill: {MUTED}; }}',
+        f'    .sub {{ font-size: 10px; fill: {MUTED}; }}',
         f'    .tag {{ font-family: {MONO}; font-size: 9px; fill: {MUTED}; }}',
-        f'    .edge {{ font-size: 8.5px; fill: {MUTED}; letter-spacing: 0.04em; }}',
+        f'    .edge {{ font-size: 9.5px; fill: {MUTED}; letter-spacing: 0.04em; }}',
         '  </style>',
         f'  <rect width="{w}" height="{h}" fill="{PAPER}"/>',
     ]
@@ -153,13 +152,13 @@ def make_fig1():
     s.append('  <text x="64" y="270" class="name" text-anchor="middle">pair</text>')
     s.append('  <text x="64" y="286" class="sub" text-anchor="middle">A, B, scoring</text>')
 
-    node(152, 32, 160, 72, "Bidirectional WFA", ["cuts (>=0) + O(s) BiWFA", "AVX2/NEON; work budget"], tag="--wfa", optional=True)
+    node(152, 32, 160, 72, "Bidirectional WFA", ["cuts (≥ 0) and O(s) BiWFA", "limited work budget"], tag="--wfa", optional=True)
     node(152, 136, 160, 72, "Cuts & band certificate", ["strict cuts (>0) or WFA/12-mer", "posterior check S_out(b) < L"], tag="default", focal=True)
-    node(352, 136, 180, 72, "Striped compact fill", ["fused peeled-edge 8/16-bit diff", "1 B/cell; checkpoint trigger <=256 MiB"], focal=True)
+    node(352, 136, 180, 72, "Striped compact fill", ["fused peeled-edge 8/16-bit diff", "checkpoint at ≤ 256 MiB"], focal=True)
     node(352, 240, 180, 72, "Scalar three-matrix fill", ["Gotoh, 12 bytes per cell", "same traceback rule"], store=True)
     node(152, 336, 160, 72, "Linear space", ["cuts + parallel Hirschberg", "fused 32-B AVX2/NEON diff8"], tag="--linear", optional=True)
     node(152, 432, 160, 72, "Score only", ["cuts, Myers, or WFA score"], tag="--scoreonly", optional=True)
-    node(566, 136, 158, 72, "Optimal result", ["alignment or score;", "matrix paths: same ties"])
+    node(566, 136, 158, 72, "Optimal result", ["alignment or score", "fixed ties in matrix modes"])
     s.append('</svg>\n')
 
     svg_path = os.path.join(OUT, "fig1_architecture.svg")
@@ -168,8 +167,8 @@ def make_fig1():
     with open(svg_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(s))
     rsvg = shutil.which("rsvg-convert") or "/opt/homebrew/bin/rsvg-convert"
-    subprocess.run([rsvg, "-f", "pdf", "-o", pdf_path, svg_path], check=True)
-    subprocess.run([rsvg, "-f", "png", "-d", "300", "-p", "300", "-o", png_path, svg_path], check=True)
+    subprocess.run([rsvg, "-f", "pdf1.5", "-o", pdf_path, svg_path], check=True)
+    subprocess.run([rsvg, "-f", "png", "-z", "3.125", "-o", png_path, svg_path], check=True)
 
 
 # ---------------------------------------------------------------- Figure 2 (matplotlib)
@@ -208,7 +207,7 @@ def make_fig2():
         if i % 2 == 1:
             ax1.axhspan(i - 0.45, i + 0.45, color=ZEBRA, zorder=0)
     # Separator between cumulative matrix stack (1-6) and alternative modes (7-9)
-    ax1.axhline(5.5, color="#999999", linestyle="--", linewidth=0.9, zorder=1)
+    ax1.axhline(5.5, color=SOFT, linestyle="--", linewidth=0.9, zorder=1)
 
     for i, (label, (m1, lo1, hi1), (m10, lo10, hi10), r1, r10, fb) in enumerate(rows):
         # 1% (upper)
@@ -262,18 +261,18 @@ def make_fig2():
     ax2.grid(True, which="major", color=GRID, linewidth=0.8, zorder=0)
     ax2.set_axisbelow(True)
 
-    # Subtle arrow in lower-left indicating better direction (well below 4.4 MiB dots)
-    ax2.annotate("Faster & less memory", xy=(4.6, 1.85), xytext=(22.0, 1.85),
+    # Indicate the direction of decreasing wall time.
+    ax2.annotate("Less time", xy=(4.6, 1.85), xytext=(22.0, 1.85),
                  fontsize=7.8, color=TEXT_GREEN, fontweight="bold", va="center", ha="left",
                  arrowprops=dict(arrowstyle="-|>", color=TEXT_GREEN, lw=1.2))
 
     # (wall ms, RSS MiB, color, marker, filled (1T), label, (dx, dy) in pts, ha, leader)
     pts = [
-        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-6, 36),  "left",  True),
-        (8.00,   4.4,    BLUE,       "o", True,  "default 1% (1T)",    (14, 22),  "left",  True),
-        (8.08,   4.4,    SKY,        "o", True,  "--linear 1% (1T)",   (12, -13), "left",  True),
-        (281.8,  5.4,    SKY,        "s", True,  "--linear 10% (1T)",  (7, -2),   "left",  False),
-        (57.7,   9.3,    SKY,        "s", False, "--linear 10% (8T)",  (8, 2),    "left",  False),
+        (7.24,   4.4,    GREEN,      "o", True,  "--wfa 1% (1T)",      (-16, 39),  "left",  True),
+        (8.00,   4.4,    BLUE,       "o", True,  "default 1%",    (6, 24),  "left",  True),
+        (8.08,   4.4,    LINEAR,     "o", True,  "--linear 1% (1T)",   (12, -13), "left",  True),
+        (281.8,  5.4,    LINEAR,     "s", True,  "--linear 10% (1T)",  (7, -2),   "left",  False),
+        (57.7,   9.3,    LINEAR,     "s", False, "--linear 10% (8T)",  (8, 2),    "left",  False),
         (131.0,  26.8,   BLUE,       "s", False, "default 10% (8T)",   (-8, 8),   "right", False),
         (18.52,  5.5,    ORANGE,     "o", True,  "BiWFA 1%",           (8, -2),   "left",  False),
         (855.5,  18.5,   ORANGE,     "s", True,  "BiWFA 10%",          (7, 2),    "left",  False),
@@ -306,7 +305,7 @@ def make_fig2():
     leg2 = [
         Line2D([0], [0], marker="s", color="none", markerfacecolor=BLUE, markersize=6.5, label="Nucleics default"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=GREEN, markersize=6.5, label="Nucleics --wfa"),
-        Line2D([0], [0], marker="s", color="none", markerfacecolor=SKY, markersize=6.5, label="Nucleics --linear"),
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=LINEAR, markersize=6.5, label="Nucleics --linear"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=ORANGE, markersize=6.5, label="WFA2 BiWFA"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=VERMILLION, markersize=6.5, label="WFA2 high"),
         Line2D([0], [0], marker="s", color="none", markerfacecolor=MUTED, markersize=6.5, label="ksw2"),
@@ -341,14 +340,14 @@ def make_fig3():
     ax1.set_axisbelow(True)
 
     # Best of 3 vs 1 run divider
-    ax1.axvline(70.7, color="#999999", linestyle="--", linewidth=0.9, zorder=1)
+    ax1.axvline(70.7, color=SOFT, linestyle="--", linewidth=0.9, zorder=1)
     ax1.text(64, 6500, "best of 3", ha="right", va="top", fontsize=7.9, color=MUTED)
-    ax1.text(78, 6500, "100–300k: 1 run\n1M 1%: 3 seeds (1T)", ha="left", va="top", fontsize=7.5, color=MUTED)
+    ax1.text(78, 6500, "100–300k: 1 run\n1 Mb 1%: 3 seeds (1T)", ha="left", va="top", fontsize=7.5, color=MUTED)
 
     series = [
         ("WFA2 BiWFA 1%",    ORANGE, TEXT_AMBER, "-",  [(100, 55.4), (300, 373.8), (1000, 4054.0)], 4054.0),
-        ("--linear 1% (1T@1M)", SKY, TEXT_BLUE,  "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 175.2)], 310.0),
-        ("default 1% (1T@1M)",  BLUE, TEXT_BLUE, "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 152.9)], 180.0),
+        ("--linear 1% (1T at 1 Mb)", LINEAR, LINEAR,  "-",  [(5, 2.5), (20, 4.4), (50, 7.9), (100, 15.4), (300, 49.6), (1000, 175.2)], 310.0),
+        ("default 1% (1T at 1 Mb)",  BLUE, TEXT_BLUE, "-",  [(5, 2.6), (20, 4.2), (50, 7.8), (100, 14.3), (300, 45.1), (1000, 152.9)], 180.0),
         ("--wfa 1% (1T)",    GREEN,  TEXT_GREEN, "-",  [(5, 2.4), (20, 3.9), (50, 7.1), (100, 12.5), (300, 43.2), (1000, 134.7)], 108.0),
         ("--wfa 0.1% (1T)",  GREEN,  TEXT_GREEN, "--", [(100, 8.4), (300, 28.6), (1000, 88.9)], 64.0),
         ("WFA2 BiWFA 0.1%",  ORANGE, TEXT_AMBER, "--", [(100, 4.6), (300, 12.4), (1000, 76.7)], 38.0),
@@ -373,7 +372,7 @@ def make_fig3():
     # 29.8x callout bracket between BiWFA 1% and --wfa 1% (matched 1T, 3-seed median) at 1 Mb
     ax1.annotate("", xy=(1000, 155), xytext=(1000, 3600),
                  arrowprops=dict(arrowstyle="<->", color=NAVY, lw=1.2))
-    ax1.text(920, 560, "29.8× faster\n(1T paired med.)", ha="right", va="center", fontsize=8.0, fontweight="bold", color=NAVY)
+    ax1.text(1320, 1050, "29.8× faster\n(paired median)", ha="left", va="center", fontsize=8.0, fontweight="bold", color=NAVY)
 
     ax1.set_xticks([5, 20, 50, 100, 300, 1000])
     ax1.set_xticklabels(["5k", "20k", "50k", "100k", "300k", "1M"])
@@ -385,7 +384,7 @@ def make_fig3():
     ax1.set_ylabel("Wall time (log scale)", fontsize=9.5, fontweight="bold", color=INK, labelpad=4)
     ax1.text(-0.14, 1.07, "a", transform=ax1.transAxes, fontsize=13.5, fontweight="bold", color=INK, va="top")
 
-    ax1.text(0.5, -0.22, "Solid lines: 1% substitution; dashed lines: 0.1% substitution.",
+    ax1.text(0.5, -0.22, "Solid lines show 1% substitution and dashed lines show 0.1%.",
              transform=ax1.transAxes, ha="center", va="top", fontsize=8.1, color=MUTED)
 
     # ---- Panel b: Five protein orthologues (BLOSUM62, CLI wall time, pop-os-7fcfa91*.txt)
@@ -400,8 +399,8 @@ def make_fig3():
         ("parasail striped, 1T", VERMILLION, "^", True),
         ("parasail scan, 1T",    VERMILLION, "^", False),
         ("Nucleics default, 1T", BLUE,       "o", True),
-        ("Nucleics --linear, 1T", SKY,       "s", True),
-        ("Nucleics --linear, 8T", SKY,       "s", False),
+        ("Nucleics --linear, 1T", LINEAR,       "s", True),
+        ("Nucleics --linear, 8T", LINEAR,       "s", False),
     ]
     offs = np.array([-0.28, -0.14, 0.0, 0.14, 0.28])
 
@@ -458,4 +457,9 @@ if __name__ == "__main__":
     make_fig1()
     make_fig2()
     make_fig3()
+    for name in ("fig2_ablation_compare.svg", "fig3_scaling_proteins.svg"):
+        svg = Path(OUT) / name
+        # Matplotlib leaves spaces at the ends of SVG path lines.
+        lines = svg.read_text(encoding="utf-8").splitlines()
+        svg.write_text("".join(line.rstrip() + "\n" for line in lines), encoding="utf-8")
     print("Generated publication figures (PDF, SVG, 300-DPI PNG) in", OUT)

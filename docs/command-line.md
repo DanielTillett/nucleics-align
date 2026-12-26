@@ -1,4 +1,4 @@
-# Command line tools
+# Command-line tools
 
 [Documentation index](README.md)
 
@@ -27,19 +27,24 @@ score: 5
 
 ### Choosing a speed and memory mode
 
-By default, `needleman_wunsch` stores one traceback byte per cell (12x less memory than three full score matrices), bands similar pairs so most cells are skipped, and checkpoints both narrowed bands and full-width fills in strips whenever a matrix would exceed `min(RAM/4, 256 MiB)`. Six flags provide additional control:
+The default mode stores one traceback byte per cell. When the matrix would exceed the smaller of 256 MiB and a quarter of RAM, the program saves checkpoints and reconstructs the alignment in strips. This threshold controls when checkpointing starts. Total memory use can exceed it.
 
-| Flag | When to use it | Trade-off |
+| Flag | When to use it | Behaviour |
 |---|---|---|
-| `--wfa` | Near-identical pairs (~0.1%–1% divergence up to 1 Mb) | Uses $O(s)$-space BiWFA with 32-byte AVX2 / 16-byte ARM64 NEON match extension and a default diagonal-update cap of `min(2^28, 256 * (len_a + len_b))` (override with `--wfabudget <n>`); falls back to matrix alignment if the cap is exceeded |
-| `--wfabudget <n>` | Raise or tune the `--wfa` diagonal-update cap | Allows `--wfa` to finish longer 1% pairs (for example, 300 kb–1 Mb) instead of falling back |
-| `--linear` | Long or divergent pairs (50 kb – 1 Mb+) | Uses $O(m+n)$ memory instead of gigabytes; combines certified interior cuts, certified path-following corridors (with an $O(m+n)$ checkpoint cap), parallel recursive Hirschberg with 8-bit/16-bit peeled-edge banded passes, and banded Myers bit-vector split rows for single-threaded unit-cost pairs |
-| `--linearabove <n>` | Mixed batches of short and long pairs | Uses matrix alignment below `n` letters and linear memory at or above `n` letters |
-| `--linearfallback` | Memory fallback for large batches | Switches to linear memory only if a pair would exceed available memory or matrix dimensions |
-| `--scoreonly` | Optimal score without alignment strings | Fastest mode for scores alone (linear memory); uses length-bucketed inter-sequence batch SIMD for short pairs ($\le 2,048$ bp/aa) in regular files, Ukkonen-banded Myers bit-vector under unit costs (`0/-1/0/-1`), similarity-gated budgeted WFA on similar affine pairs, certified path-following corridors on divergent long pairs, and banded or striped SIMD fallback |
+| `--wfa` | Closely related DNA | Tries bidirectional wavefront alignment (BiWFA). If it exceeds the work budget, the program switches to matrix alignment. |
+| `--wfabudget <n>` | To change the wavefront budget | Limits diagonal updates. The default is `min(2^28, 256 * (len_a + len_b))`. |
+| `--linear` | Long or divergent pairs | Uses memory proportional to the combined sequence length for a fixed thread count. |
+| `--linearabove <n>` | A batch with mixed lengths | Selects linear space when either sequence has at least `n` letters and the scoring rules allow it. |
+| `--linearfallback` | Pairs that might exceed matrix limits | Tries linear space if the matrix would exceed memory or dimension limits. |
+| `--scoreonly` | Scores without alignment strings | Skips traceback. For regular files, the program can score several short pairs together. |
 
-> [!NOTE]
-> `--linear`, `--linearfallback`, `--linearabove`, and `--wfa` always return the same optimal score as the default aligner, but when several alignments tie for the best score they may select a different alignment. Do not combine `--linear`, `--linearfallback`, `--linearabove`, `--wfa`, or `--scoreonly` with `--printmatrices`. Do not combine `--scoreonly` with `--zam`, `--pretty`, or `--colour`. `--linear` exits with an error if you pass `--freestartgap`, `--freeendgap`, `--nogaps..`, `--nomismatches`, or a positive `--gapopen`; in contrast, `--scoreonly` and `--linearabove` fall back to matrix alignment for those options.
+### Ties and incompatible options
+
+The default mode uses [fixed tie-breaking rules](library.md#equal-scoring-alignments). Linear-space and wavefront alignment preserve the optimal score but can return different strings when scores tie.
+
+- To print matrices, omit all optional alignment modes above.
+- For alignment strings or formatted output, omit `--scoreonly`. It conflicts with `--zam`, `--pretty` and `--colour`.
+- For free ends, restrictions on gaps or mismatches, or a positive gap-opening score, omit `--linear`. Both `--linearabove` and `--scoreonly` can fall back to matrix alignment for those settings.
 
 `--printmatrices` prints the three Gotoh dynamic programming matrices (`match`, `gap_a`, `gap_b`) before the alignment, which is useful when checking a custom scoring rule:
 
@@ -142,7 +147,11 @@ score: -12
 
 ### Threads
 
-By default, the tools use half of the available CPU threads (`--threads <n>` overrides this default). When reading from files, the tools align pairs concurrently across threads and write results in exact input order, so the output is byte-for-byte identical to `--threads 1`. Any pair larger than 4 million cells uses all configured threads for that single alignment. With `needleman_wunsch --scoreonly` on regular `--file` or `--files` inputs, short pairs ($\le 2,048$ letters) are additionally grouped into bounded chunks (up to 16 MiB) and scored in parallel using length-bucketed inter-sequence 16-bit SIMD; pipes, FIFOs, and `--file -` stay on the streaming path so interactive pipes and the Python wrapper never block. If a pair encounters an error (such as an undefined character pair or score overflow), the tool prints all earlier pairs first and exits with a non-zero status.
+Set `--threads <n>` to override the default of half the available CPU threads. File input allows several pairs to run concurrently. The tools write results in input order. If a pair fails, the tool writes the preceding results and exits with a non-zero status.
+
+For regular files, `needleman_wunsch --scoreonly` groups eligible pairs by length so that it can score several pairs in one SIMD operation. Each sequence must contain at most 2,048 letters for this optimisation. Longer pairs still work.
+
+The reader ends a chunk once it reaches 16 MiB of sequence data, or earlier for large pairs or when the chunk is full. The last pair can take the chunk over the threshold. Pipes, FIFOs and `--file -` use the streaming reader, as does the Python wrapper.
 
 ### Interactive mode (`--stdin`)
 

@@ -1,37 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg role="img" aria-labelledby="title" xml:lang="en-AU" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">How Gotoh traceback resolves ties</title>
   <defs>
     <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0969da"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#005587"/>
     </marker>
     <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1a7f37"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#006b4e"/>
     </marker>
     <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a6700"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#854d00"/>
     </marker>
     <style>
+      text { font-variant-numeric: tabular-nums; }
       .bg { fill: #ffffff; }
       .rule { stroke: #d8dee4; stroke-width: 1; }
-      .title { font-size: 14px; font-weight: 700; fill: #1f2328; }
-      .sub { font-size: 11px; fill: #57606a; }
-      .hdr { font-size: 12px; font-weight: 700; fill: #1f2328; }
-      .cell { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.1; }
-      .cell-cur { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
-      .ct { font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; }
-      .sm { font-size: 10.5px; fill: #57606a; }
-      .sm-ok { font-size: 10.5px; font-weight: 700; fill: #1a7f37; }
-      .mono { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; }
-      .mono-dim { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #8c959f; }
-      .pt { font-size: 11.5px; font-weight: 700; fill: #1f2328; }
-      .ct-g { font-size: 10px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a7f37; }
-      .ct-a { font-size: 10px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #9a6700; }
-      .ct-b { font-size: 10px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0969da; }
+      .title { font-size: 16px; font-weight: 700; fill: #222c36; }
+      .sub { font-size: 11px; fill: #405670; }
+      .hdr { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .cell { fill: #f6f8fa; stroke: #596d80; stroke-width: 1.1; }
+      .cell-cur { fill: #ddf4ff; stroke: #005587; stroke-width: 1.5; }
+      .ct { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #222c36; }
+      .sm { font-size: 11px; fill: #405670; }
+      .sm-ok { font-size: 11px; font-weight: 700; fill: #006b4e; }
+      .mono { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #222c36; }
+      .mono-dim { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #596d80; }
+      .pt { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .ct-g { font-size: 11px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #006b4e; }
+      .ct-a { font-size: 11px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #854d00; }
+      .ct-b { font-size: 11px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #005587; }
     </style>
   </defs>
 
   <rect x="0" y="0" width="780" height="248" class="bg"/>
-  <text x="16" y="22" class="title">Deterministic Gotoh traceback tie-breaking</text>
-  <text x="16" y="39" class="sub">Every default matrix path (score matrices, traceback bytes, cuts, bands, corridors, and strip replays) follows this rule</text>
+  <text x="16" y="22" class="title">How Gotoh traceback resolves ties</text>
+  <text x="16" y="39" class="sub">All default matrix methods use the same order when two or more states have the best score.</text>
 
   <!-- Column 1: Current matrix fixes the spatial step -->
   <text x="16" y="68" class="hdr">1. Current state fixes the step</text>
@@ -49,13 +51,13 @@
   <rect x="150" y="176" width="68" height="34" class="cell-cur"/>
   <text x="184" y="197" text-anchor="middle" class="ct" font-weight="700">(x, y)</text>
 
-  <line x1="184" y1="175" x2="184" y2="138" stroke="#1a7f37" stroke-width="2" marker-end="url(#arr-green)"/>
+  <line x1="184" y1="175" x2="184" y2="138" stroke="#006b4e" stroke-width="2" marker-end="url(#arr-green)"/>
   <text x="190" y="160" class="ct-g">GAP_A</text>
 
-  <line x1="149" y1="193" x2="100" y2="193" stroke="#9a6700" stroke-width="2" marker-end="url(#arr-amber)"/>
+  <line x1="149" y1="193" x2="100" y2="193" stroke="#854d00" stroke-width="2" marker-end="url(#arr-amber)"/>
   <text x="124" y="209" text-anchor="middle" class="ct-a">GAP_B</text>
 
-  <line x1="151" y1="176" x2="99" y2="137" stroke="#0969da" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <line x1="151" y1="176" x2="99" y2="137" stroke="#005587" stroke-width="2" marker-end="url(#arr-blue)"/>
   <text x="102" y="167" text-anchor="middle" class="ct-b">MATCH</text>
 
   <text x="16" y="236" class="sm">GAP_A = gap in A, GAP_B = gap in B</text>
@@ -67,15 +69,15 @@
   <text x="282" y="84" class="sm">Pick the first state matching the score:</text>
 
   <rect x="282" y="100" width="218" height="28" fill="#f0fdf4"/>
-  <rect x="292" y="110" width="8" height="8" fill="#1a7f37"/>
+  <rect x="292" y="110" width="8" height="8" fill="#006b4e"/>
   <text x="308" y="118" class="pt">1. GAP_A</text>
 
   <rect x="282" y="136" width="218" height="28" fill="#fffbeb"/>
-  <rect x="292" y="146" width="8" height="8" fill="#9a6700"/>
+  <rect x="292" y="146" width="8" height="8" fill="#854d00"/>
   <text x="308" y="154" class="pt">2. GAP_B</text>
 
   <rect x="282" y="172" width="218" height="28" fill="#eff6ff"/>
-  <rect x="292" y="182" width="8" height="8" fill="#0969da"/>
+  <rect x="292" y="182" width="8" height="8" fill="#005587"/>
   <text x="308" y="190" class="pt">3. MATCH</text>
 
   <text x="282" y="220" class="sm">Global start at (len_a, len_b): same order.</text>
@@ -84,19 +86,19 @@
   <line x1="518" y1="56" x2="518" y2="238" class="rule"/>
 
   <!-- Column 3: Concrete effect -->
-  <text x="536" y="68" class="hdr">3. Result: gaps shift right</text>
-  <text x="536" y="84" class="sm">Walking back prefers gaps early, so</text>
-  <text x="536" y="98" class="sm">tied gaps land toward the right end:</text>
+  <text x="536" y="68" class="hdr">3. Gap placement</text>
+  <text x="536" y="84" class="sm">Traceback starts at the right end.</text>
+  <text x="536" y="98" class="sm">It selects the rightmost tied gap here.</text>
 
   <rect x="536" y="110" width="228" height="54" fill="#f6f8fa"/>
-  <text x="546" y="126" class="sm" font-weight="600">AAA vs AA</text>
+  <text x="546" y="126" class="sm" font-weight="700">AAA vs AA</text>
   <text x="546" y="142" class="mono">AAA / AA-</text>
   <text x="640" y="142" class="sm-ok">chosen</text>
   <text x="546" y="157" class="mono-dim">AAA / -AA</text>
   <text x="640" y="157" class="sm">tied, skipped</text>
 
   <rect x="536" y="176" width="228" height="54" fill="#f6f8fa"/>
-  <text x="546" y="192" class="sm" font-weight="600">ACCA vs ACA</text>
+  <text x="546" y="192" class="sm" font-weight="700">ACCA vs ACA</text>
   <text x="546" y="208" class="mono">ACCA / AC-A</text>
   <text x="640" y="208" class="sm-ok">chosen</text>
   <text x="546" y="223" class="mono-dim">ACCA / A-CA</text>

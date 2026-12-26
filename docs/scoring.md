@@ -2,19 +2,17 @@
 
 [Documentation index](README.md)
 
-Scoring parameters determine which alignment an algorithm returns. Two alignments of the same sequences can differ substantially if you change the ratio of match reward to mismatch penalty, or if you reduce the gap-opening penalty.
+Choose the scoring rules before you compare alignments. A larger mismatch penalty favours gaps over mismatches, all else being equal. A larger gap-opening penalty favours fewer gaps.
 
-Nucleics Align scores a gap of $n$ bases as:
+For a gap of $n$ letters, the program adds the opening score once and the extension score for **every** letter, including the first.
 
 $$\text{gap score}(n) = \text{gap\_open} + n \times \text{gap\_extend}$$
 
-Both `gap_open` and `gap_extend` are normally zero or negative. Setting `gap_open = 0` produces a linear gap penalty.
+The global DNA defaults are `-4` to open and `-1` to extend. A one-base gap scores −5. One six-base gap scores −10, while six separate one-base gaps score −30. Set `--gapopen 0` for a linear penalty.
 
 <p align="center">
   <img src="figures/affine-gap-penalty.svg" width="760" alt="Affine vs linear gap penalty curve and worked example for a 6-base gap">
 </p>
-
-Because opening a gap incurs a larger penalty than extending an existing gap, affine gap penalties prefer one contiguous 6-base deletion (cost `-10` under the global DNA defaults) over six separate 1-base gaps (cost `-30`). Therefore, affine penalties model biological insertions and deletions more accurately than linear penalties.
 
 ## Built-in defaults
 
@@ -27,15 +25,11 @@ Because opening a gap incurs a larger penalty than extending an existing gap, af
 
 ## DNA and RNA
 
-The NCBI BLAST+ nucleotide scoring manual recommends increasing the mismatch penalty relative to the match reward as sequence identity increases:
+For closely related sequences, you can make mismatches more costly. With a match score of `1`, try `-3` for highly conserved sequences or `-1` for more divergent sequences. The global default is `-2`. Pass `--match` and `--mismatch` together.
 
-- **~99% conserved:** match `1`, mismatch `-3` (ratio `0.33`)
-- **~95% conserved:** match `1`, mismatch `-2` (ratio `0.50`, `needleman_wunsch` default)
-- **~75% conserved:** match `1`, mismatch `-1` (ratio `1.00`)
+The table compares gap scores with `--match 1 --mismatch -2`.
 
-For `1 / -2` DNA scoring, the table below lists common `(gap_open, gap_extend)` combinations alongside Nucleics Align's built-in `-4 / -1` default:
-
-| Open | Extend | Behavior |
+| Open | Extend | Behaviour |
 |---:|---:|---|
 | -5 | -2 | Strict: avoids opening gaps unless surrounding matches are strong |
 | -4 | -1 | `needleman_wunsch` built-in default (strict affine open) |
@@ -47,7 +41,7 @@ For `1 / -2` DNA scoring, the table below lists common `(gap_open, gap_extend)` 
 | 0 | -2 | Linear gap penalty (no open cost) |
 
 Two additional DNA options are available:
-- `--scoring DNA_HYBRIDIZATION` selects a built-in hybridization matrix with `-10 / -10` gap penalties.
+- `--scoring DNA_HYBRIDIZATION` selects a built-in hybridisation matrix with `-10 / -10` gap penalties.
 - `--wildcard N 0` scores ambiguous `N` bases as `0` against any base. Under default DNA scoring without this flag, `N/N` scores as a match and `N` against `A`, `C`, `G`, or `T` scores as a mismatch.
 
 ## Proteins
@@ -57,10 +51,12 @@ For protein searches, the NCBI BLAST+ manual provides provisional matrix choices
 | Query length | Matrix | Built-in `--scoring` gaps (`--gapopen`, `--gapextend`) |
 |---|---|---|
 | < 35 aa | `PAM30` | `-9`, `-1` |
-| 35 – 50 aa | `PAM70` | `-10`, `-1` |
-| 51 – 85 aa | `BLOSUM80` | `-10`, `-1` |
+| 35–50 aa | `PAM70` | `-10`, `-1` |
+| 51–85 aa | `BLOSUM80` | `-10`, `-1` |
 | > 85 aa | `BLOSUM62` | `-10`, `-1` (`blastp` defaults to `-11`, `-1`) |
 
-Passing `--scoring BLOSUM62` sets both the substitution table and the `-10 / -1` gap penalties automatically, and you can override either penalty with `--gapopen` and `--gapextend`. In contrast to `--substitution_matrix`, the built-in `--scoring` presets assign a fallback mismatch penalty to unknown letters (`-4` for `BLOSUM62`, `-17` for `PAM30`). A file loaded with `--substitution_matrix` returns an error on unlisted letters unless you also pass `--wildcard` or `--match`/`--mismatch`.
+Use `--scoring BLOSUM62` to set the matrix and its gap penalties together. Override them with `--gapopen` and `--gapextend` if needed.
+
+Built-in presets assign a fallback mismatch score to unknown letters (−4 for BLOSUM62 and −17 for PAM30). If you load a file with `--substitution_matrix`, unlisted letters cause an error unless you provide a wildcard or both match and mismatch scores.
 
 If you need another matrix (such as Gonnet, NUC.4.4, or other PAM and BLOSUM tables), the full collection in [`scoring/`](../scoring) is from the [NCBI BLAST matrix archive](https://ftp.ncbi.nlm.nih.gov/blast/matrices/) and loads with `--substitution_matrix <file>`.

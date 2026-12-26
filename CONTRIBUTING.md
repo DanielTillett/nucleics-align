@@ -1,16 +1,10 @@
 # Contributing to Nucleics Align
 
-Bug reports, questions and pull requests are welcome. Please open an
-[issue](https://github.com/DanielTillett/nucleics-align/issues) before a
-large change, so we can agree the approach first.
+Open an [issue](https://github.com/DanielTillett/nucleics-align/issues) for questions, bug reports or proposed changes. Discuss large changes before you start. Report [security issues privately](SECURITY.md).
 
-## The one rule: speed-ups never change output
+## Preserve the output
 
-Every optimisation must give exactly the same scores and alignments as the
-code it replaces, byte for byte, including which of several equal-scoring
-alignments is returned (see [tie-breaking](docs/library.md#equal-scoring-alignments)).
-A change that alters output on purpose is a bug fix, and goes in
-[CHANGELOG.md](CHANGELOG.md) under *Changes to output*.
+Compare each optimisation with the previous build in the same mode. Scores and alignment strings must match byte for byte, including [how the program resolves ties](docs/library.md#equal-scoring-alignments). If a bug fix intentionally changes output, describe it under [Changes to output](CHANGELOG.md#changes-to-output).
 
 ## Building and testing
 
@@ -25,36 +19,15 @@ $ python3 -m unittest discover python
 $ perl perl/test.pl
 ```
 
-- `make test` runs the library's unit tests (`bin/nucleics_align_tests`:
-  one suite per `tests/test_*.c`, on the harness in
-  [`tests/test_common.h`](tests/test_common.h)) and the public API's
-  (`bin/test_v2_api`), then [`tests/cli/run.sh`](tests/cli/run.sh), which
-  compares the tools' output, error messages and exit status with the
-  files in `tests/cli/expected`, running each batch case on one thread and
-  on four
-- The unit tests print their random seed; set `NUCLEICS_ALIGN_TEST_SEED` to
-  repeat a run. Each test's random data comes from that seed and the test's
-  name, so a failure repeats on its own, and the library's tuning globals
-  are restored after every test
-- Changing the compiler, flags or any header rebuilds what depends on it, so
-  a build never mixes objects compiled different ways
-- CI runs gcc and clang, with and without sanitisers, on Linux (x86 and Arm)
-  and macOS, plus forced lane counts
+The C tests cover the library and public API. The [CLI tests](tests/cli/run.sh) compare output, errors and exit status with the expected fixtures. Batch cases run with one thread and four threads.
+
+To reproduce a failure, set `NUCLEICS_ALIGN_TEST_SEED` to the seed printed by the test. Each test uses its name and the seed to generate its own data.
 
 ## Pull requests
 
-- Add a test that fails without your change: a unit test in the
-  `tests/test_*.c` file for its subject (`RUN()` it from the suite at the
-  end of the file; [`tests/test_v2_api.c`](tests/test_v2_api.c) for the
-  public API), or a fixture in [`tests/cli/cases`](tests/cli/cases) for the
-  tools' output
-- For a speed-up, include timings before and after (best of several runs,
-  with the machine), and check the output is unchanged against the previous
-  build. [`benchmarks/`](benchmarks) has scripts for this
-- Match the surrounding code's style and comment density
-- Code from other projects needs its licence checked before it can be
-  included; describe ideas taken from papers in
-  [docs/algorithms.md](docs/algorithms.md) with the reference
+- Add a test that fails without the change. Register C tests with `RUN()` in the relevant suite. Use [the API tests](tests/test_v2_api.c) for public calls or [CLI fixtures](tests/cli/cases) for command output.
+- For performance changes, report the machine, build flags, thread count and best times from several runs of each build. Use the [benchmark scripts](benchmarks/README.md).
+- Match the surrounding style and comment density. Check the licence of any third-party code and cite published methods in the [algorithm guide](docs/algorithms.md).
 
 ## Documentation
 

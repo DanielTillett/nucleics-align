@@ -1,25 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg role="img" aria-labelledby="title" xml:lang="en-AU" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Global alignment wall time on Linux (Ryzen 7 5700G, 8 threads)</title>
   <defs>
     <style>
+      text { font-variant-numeric: tabular-nums; }
       .bg { fill: #ffffff; }
-      .title { font-size: 14px; font-weight: 700; fill: #1f2328; }
-      .sub { font-size: 11px; fill: #57606a; }
-      .hdr { font-size: 12px; font-weight: 700; fill: #1f2328; }
-      .axis { stroke: #8c959f; stroke-width: 1.1; }
+      .title { font-size: 16px; font-weight: 700; fill: #222c36; }
+      .sub { font-size: 11px; fill: #405670; }
+      .hdr { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .axis { stroke: #596d80; stroke-width: 1.1; }
       .grid { stroke: #eaeef2; stroke-width: 1; }
-      .tick { font-size: 10px; fill: #57606a; }
-      .lbl { font-size: 9.5px; font-weight: 700; fill: #1f2328; }
-      .lbl-wfa { font-size: 9.5px; font-weight: 700; fill: #9a6700; }
-      .b-full { fill: #0969da; }
-      .b-wfa { fill: #d4a72c; }
-      .b-lin { fill: #1a7f37; }
-      .b-scr { fill: #8250df; }
+      .tick { font-size: 11px; fill: #405670; }
+      .lbl { font-size: 11px; font-weight: 700; fill: #222c36; }
+      .lbl-wfa { font-size: 11px; font-weight: 700; fill: #006b4e; }
+      .b-full { fill: #005587; }
+      .b-wfa { fill: #006b4e; }
+      .b-lin { fill: #67529d; }
+      .b-scr { fill: #a06100; }
     </style>
   </defs>
 
   <rect x="0" y="0" width="780" height="264" class="bg"/>
   <text x="16" y="22" class="title">Global alignment wall time on Linux (Ryzen 7 5700G, 8 threads)</text>
-  <text x="16" y="39" class="sub">Log scale from 1 ms baseline (lower is faster); simulated DNA pairs (+1 / -2 / -4 / -1), portable AVX2 build</text>
+  <text x="16" y="39" class="sub">Simulated DNA, portable AVX2 build. The logarithmic scale starts at 1 ms. Shorter bars mean less time.</text>
 
   <!-- Legend (crisp square marks) -->
   <rect x="16" y="49" width="10" height="10" class="b-full"/>
@@ -31,8 +33,10 @@
   <rect x="224" y="49" width="10" height="10" class="b-scr"/>
   <text x="239" y="58" class="tick">--scoreonly</text>
 
-  <!-- LEFT PANEL: 1% divergence (5k, 20k, 50k, 100k, 300k, 1M) -->
-  <text x="48" y="78" class="hdr">1% divergence (5 kb – 1 Mb)</text>
+  <text x="758" y="58" class="tick" text-anchor="end">Bars follow the legend order from left to right.</text>
+
+  <!-- LEFT PANEL: 1% substitution (5k, 20k, 50k, 100k, 300k, 1M) -->
+  <text x="48" y="78" class="hdr">1% substitution (5 kb – 1 Mb)</text>
   <line x1="48" y1="84" x2="462" y2="84" class="grid"/>
   <line x1="48" y1="123.5" x2="462" y2="123.5" class="grid"/>
   <line x1="48" y1="163" x2="462" y2="163" class="grid"/>
@@ -82,8 +86,8 @@
   <rect x="437" y="175.0" width="12" height="67.0" class="b-scr"/>
   <text x="423" y="257" text-anchor="middle" class="tick">1 Mb</text>
 
-  <!-- RIGHT PANEL: 0.1% divergence (100k, 300k, 1M) -->
-  <text x="516" y="78" class="hdr">0.1% divergence (100 kb – 1 Mb)</text>
+  <!-- RIGHT PANEL: 0.1% substitution (100k, 300k, 1M) -->
+  <text x="516" y="78" class="hdr">0.1% substitution (100 kb – 1 Mb)</text>
   <line x1="516" y1="84" x2="764" y2="84" class="grid"/>
   <line x1="516" y1="123.5" x2="764" y2="123.5" class="grid"/>
   <line x1="516" y1="163" x2="764" y2="163" class="grid"/>

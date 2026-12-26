@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-The public API is declared in one header, `include/nucleics_align.h`, using `na_*` functions. It compiles as C11 and works in C++ without modification. After running `make`, link against `src/libalign.a` and pthreads (the library does not require `zlib`):
+Include [`nucleics_align.h`](../include/nucleics_align.h) from C11 or C++. Run `make` in the repository root, then link your program with `src/libalign.a` and pthreads. Only the command-line tools require zlib.
 
 ```sh
 cc -O3 myprog.c -I include -L src -lalign -lpthread
@@ -20,22 +20,25 @@ int main(void) {
   na_scoring_t *sc = na_scoring_new(1, -2, -4, -1); // match, mismatch, gap open, gap extend
   na_aligner_t *al = na_aligner_new();
   na_alignment_t *res = na_alignment_new();
-  if(!sc || !al || !res) return 1;
+  int status = 1;
+  if(!sc || !al || !res) goto cleanup;
 
   const char *a = "GATTACAGATTACA", *b = "GATCACAGTTACA";
   if(na_global_align(al, a, strlen(a), b, strlen(b), sc, res) != NA_OK) {
     char msg[128];
     na_error_format(na_aligner_last_error(al), msg, sizeof(msg));
     fprintf(stderr, "%s\n", msg);
-    return 1;
+    goto cleanup;
   }
   printf("%s\n%s\nscore: %d\n", na_alignment_a(res), na_alignment_b(res),
          na_alignment_score(res));
+  status = 0;
 
+cleanup:
   na_alignment_free(res);
   na_aligner_free(al);
   na_scoring_free(sc);
-  return 0;
+  return status;
 }
 ```
 
@@ -45,7 +48,7 @@ Complete C and C++ programs are in [`examples/`](../examples/README.md).
 
 | Object | Constructor | Contents | Thread safety |
 |---|---|---|---|
-| `na_scoring_t` | `na_scoring_new()`, `na_scoring_new_preset()` | Match and mismatch scores, gap penalties, custom pairs, wildcards, and flags | Share one read-only object across threads after initialization |
+| `na_scoring_t` | `na_scoring_new()`, `na_scoring_new_preset()` | Match and mismatch scores, gap penalties, custom pairs, wildcards, and flags | Share one read-only object across threads after initialisation |
 | `na_aligner_t` | `na_aligner_new()` | Working memory, settings, and last error for one aligner | Use one object per thread |
 | `na_alignment_t` | `na_alignment_new()` | One alignment result: aligned strings, score, and span | Use one object per thread and reuse it across calls |
 
@@ -75,9 +78,11 @@ Flags for global alignment: `NA_FREE_START_GAP` makes a gap free along the first
 | `NA_METHOD_LINEAR` | Certified interior cuts and parallel Hirschberg / Myers-Miller in linear memory; returns `NA_ERR_UNSUPPORTED` for free-gap, no-gap, or no-mismatch flags and for positive `gap_open` | `threads` |
 | `NA_METHOD_WFA` | Certified interior cuts and bidirectional wavefront alignment within `wfa_budget` diagonal updates (explicit budgets run without cuts so the cap remains strict), falling back to `NA_METHOD_AUTO` if the budget is exceeded | `wfa_budget`, then `NA_METHOD_AUTO` settings |
 
-Every method returns the same optimal score. `NA_METHOD_AUTO` and `NA_METHOD_FULL` return the same alignment according to the tie-breaking rules below. `NA_METHOD_LINEAR`, `NA_METHOD_WFA`, and `NA_METHOD_AUTO` (when `na_aligner_set_linear_above()` or `na_aligner_set_linear_fallback()` selects linear memory) may return a different alignment that has the same optimal score.
+All methods compute the same optimal score. With its default settings, `NA_METHOD_AUTO` also returns the same alignment strings as `NA_METHOD_FULL`. If you enable a linear-space threshold or fallback, `AUTO` can use a different tie-breaking rule. The same qualification applies to `NA_METHOD_LINEAR` and `NA_METHOD_WFA`.
 
-`na_global_score(al, a, len_a, b, len_b, sc, &score)` computes only the optimal global score in linear memory. Unit-cost scoring uses Myers' bit-vector algorithm, and similar affine pairs use budgeted vectorised or bidirectional WFA. This function ignores the configured method; for flags that linear memory does not support, it falls back to the compact matrix path and returns that score.
+### Get the score alone
+
+Call `na_global_score(al, a, len_a, b, len_b, sc, &score)` when you do not need aligned strings. The function ignores the selected method. It can use Myers’ bit-vector algorithm for unit costs, wavefront alignment for similar pairs or a certified corridor for long pairs. If the scoring rules prevent linear-space calculation, the function uses a compact matrix.
 
 ## Local alignment
 
@@ -111,7 +116,9 @@ All settings apply to calls made after the setter returns.
 
 ## Errors
 
-Every fallible function returns an `na_status_t`. Aligner functions also record the status and any diagnostic detail in `na_aligner_last_error(al)`, which remains valid until the next call on that aligner. `na_strerror()` returns a static string for a status code, and `na_error_format()` writes a formatted description (including the offending character pair or parse line number) into a caller-supplied buffer.
+Check that each constructor returns a non-null pointer. For calls that return `na_status_t`, check the status before you read the result. During local iteration, `NA_DONE` means that you have read the last hit.
+
+Read `na_aligner_last_error(al)` before the next call on that aligner. Use `na_strerror()` for a short message or `na_error_format()` to include details such as the offending character pair or line number.
 
 | Status | Meaning |
 |---|---|
@@ -129,7 +136,7 @@ Every fallible function returns an `na_status_t`. Aligner functions also record 
 
 ## Equal-scoring alignments
 
-When multiple alignments share the optimal score, `NA_METHOD_AUTO`, `NA_METHOD_FULL`, and the command-line tools choose one deterministic alignment across all full-matrix paths (score matrices, traceback bytes, certified interior cuts, exact bands, strip-checkpointed bands, and difference-encoded lanes):
+If several alignments tie, the default matrix methods and `NA_METHOD_FULL` use the same priority order. A configured fallback to linear space can select a different optimal alignment.
 
 <p align="center">
   <img src="figures/tie-breaking.svg" width="760" alt="Gotoh traceback tie-breaking: current state fixes the spatial step; GAP_A before GAP_B before MATCH picks the predecessor state, shifting gaps right">

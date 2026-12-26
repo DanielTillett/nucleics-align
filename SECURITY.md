@@ -1,14 +1,8 @@
 # Security policy
 
-Nucleics Align reads sequence and scoring files, so a crash or memory error
-on crafted input is treated as a security bug.
+Report crashes or memory errors that occur when Nucleics Align reads a sequence or scoring file through [GitHub’s private reporting form](https://github.com/DanielTillett/nucleics-align/security/advisories/new). Keep the details out of public issues.
 
-## Reporting a vulnerability
-
-Please report it privately through GitHub's
-[private vulnerability reporting](https://github.com/DanielTillett/nucleics-align/security/advisories/new)
-rather than in a public issue. Include the input that triggers it, the
-command or library call, and the platform.
+Include the smallest input that reproduces the problem, the command or library call, the software version and your platform.
 
 ## Supported versions
 

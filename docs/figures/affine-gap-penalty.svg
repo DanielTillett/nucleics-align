@@ -1,22 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg role="img" aria-labelledby="title" xml:lang="en-AU" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">How gap length affects the score</title>
   <defs>
     <style>
+      text { font-variant-numeric: tabular-nums; }
       .bg { fill: #ffffff; }
-      .title { font-size: 14px; font-weight: 700; fill: #1f2328; }
-      .sub { font-size: 11px; fill: #57606a; }
-      .axis { stroke: #8c959f; stroke-width: 1.1; }
+      .title { font-size: 16px; font-weight: 700; fill: #222c36; }
+      .sub { font-size: 11px; fill: #405670; }
+      .axis { stroke: #596d80; stroke-width: 1.1; }
       .grid { stroke: #eaeef2; stroke-width: 1; }
       .rule { stroke: #d8dee4; stroke-width: 1; }
-      .tick { font-size: 10px; fill: #57606a; }
-      .hdr { font-size: 12px; font-weight: 700; fill: #1f2328; }
-      .mono { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; }
-      .note { font-size: 10.5px; fill: #57606a; }
+      .tick { font-size: 11px; fill: #405670; }
+      .hdr { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .mono { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #222c36; }
+      .note { font-size: 11px; fill: #405670; }
     </style>
   </defs>
 
   <rect x="0" y="0" width="780" height="264" class="bg"/>
-  <text x="16" y="22" class="title">Affine vs linear gap penalty: score(n) = gap_open + n × gap_extend</text>
-  <text x="16" y="39" class="sub">Opening a gap costs once and extending it is cheap, so one contiguous indel scores better than scattered 1-base gaps</text>
+  <text x="16" y="22" class="title">How gap length affects the score</text>
+  <text x="16" y="39" class="sub">Each gap incurs one opening penalty plus an extension penalty for every base, including the first.</text>
 
   <!-- Left chart: x 0..10 mapped to 56..376 (32px/base); y 0..-24 mapped to 62..230 (7px/unit) -->
   <line x1="56" y1="62" x2="376" y2="62" class="axis"/>
@@ -28,10 +30,10 @@
   <line x1="56" y1="230" x2="376" y2="230" class="grid"/>
 
   <text x="48" y="66" text-anchor="end" class="tick">0</text>
-  <text x="48" y="108" text-anchor="end" class="tick">-6</text>
-  <text x="48" y="150" text-anchor="end" class="tick">-12</text>
-  <text x="48" y="192" text-anchor="end" class="tick">-18</text>
-  <text x="48" y="234" text-anchor="end" class="tick">-24</text>
+  <text x="48" y="108" text-anchor="end" class="tick">−6</text>
+  <text x="48" y="150" text-anchor="end" class="tick">−12</text>
+  <text x="48" y="192" text-anchor="end" class="tick">−18</text>
+  <text x="48" y="234" text-anchor="end" class="tick">−24</text>
 
   <text x="56" y="246" text-anchor="middle" class="tick">0</text>
   <text x="120" y="246" text-anchor="middle" class="tick">2</text>
@@ -41,10 +43,10 @@
   <text x="376" y="246" text-anchor="middle" class="tick">10</text>
   <text x="216" y="260" text-anchor="middle" class="note">Gap length (bases)</text>
 
-  <!-- Global DNA default (-4, -1): n=1 -> -5 (y=97) .. n=10 -> -14 (y=160) -->
-  <polyline fill="none" stroke="#0969da" stroke-width="2"
+  <!-- Global DNA default (−4, -1): n=1 -> -5 (y=97) .. n=10 -> -14 (y=160) -->
+  <polyline fill="none" stroke="#005587" stroke-width="2"
     points="88,97 120,104 152,111 184,118 216,125 248,132 280,139 312,146 344,153 376,160"/>
-  <g fill="#0969da">
+  <g fill="#005587">
     <rect x="85.5" y="94.5" width="5" height="5"/><rect x="117.5" y="101.5" width="5" height="5"/>
     <rect x="149.5" y="108.5" width="5" height="5"/><rect x="181.5" y="115.5" width="5" height="5"/>
     <rect x="213.5" y="122.5" width="5" height="5"/><rect x="245.5" y="129.5" width="5" height="5"/>
@@ -52,10 +54,10 @@
     <rect x="341.5" y="150.5" width="5" height="5"/><rect x="373.5" y="157.5" width="5" height="5"/>
   </g>
 
-  <!-- Protein BLOSUM62 (-10, -1): n=1 -> -11 (y=139) .. n=10 -> -20 (y=202) -->
-  <polyline fill="none" stroke="#8250df" stroke-width="2"
+  <!-- BLOSUM62 (−10, −1): n=1 -> -11 (y=139) .. n=10 -> -20 (y=202) -->
+  <polyline fill="none" stroke="#67529d" stroke-width="2" stroke-dasharray="10,3,2,3"
     points="88,139 120,146 152,153 184,160 216,167 248,174 280,181 312,188 344,195 376,202"/>
-  <g fill="#8250df">
+  <g fill="#67529d">
     <rect x="85.5" y="136.5" width="5" height="5"/><rect x="117.5" y="143.5" width="5" height="5"/>
     <rect x="149.5" y="150.5" width="5" height="5"/><rect x="181.5" y="157.5" width="5" height="5"/>
     <rect x="213.5" y="164.5" width="5" height="5"/><rect x="245.5" y="171.5" width="5" height="5"/>
@@ -63,10 +65,10 @@
     <rect x="341.5" y="192.5" width="5" height="5"/><rect x="373.5" y="199.5" width="5" height="5"/>
   </g>
 
-  <!-- Linear (0, -2): n=1 -> -2 (y=76) .. n=10 -> -20 (y=202) -->
-  <polyline fill="none" stroke="#9a6700" stroke-width="1.8" stroke-dasharray="5,3"
+  <!-- Linear (0, −2): n=1 -> -2 (y=76) .. n=10 -> -20 (y=202) -->
+  <polyline fill="none" stroke="#854d00" stroke-width="1.8" stroke-dasharray="5,3"
     points="88,76 120,90 152,104 184,118 216,132 248,146 280,160 312,174 344,188 376,202"/>
-  <g fill="#9a6700">
+  <g fill="#854d00">
     <rect x="85.5" y="73.5" width="5" height="5"/><rect x="117.5" y="87.5" width="5" height="5"/>
     <rect x="149.5" y="101.5" width="5" height="5"/><rect x="181.5" y="115.5" width="5" height="5"/>
     <rect x="213.5" y="129.5" width="5" height="5"/><rect x="245.5" y="143.5" width="5" height="5"/>
@@ -75,27 +77,27 @@
   </g>
 
   <!-- Legend -->
-  <rect x="68" y="203" width="8" height="8" fill="#0969da"/>
-  <text x="81" y="211" class="tick">Global DNA (-4, -1)</text>
-  <rect x="68" y="218" width="8" height="8" fill="#8250df"/>
-  <text x="81" y="226" class="tick">Protein BLOSUM62 (-10, -1)</text>
-  <rect x="234" y="218" width="8" height="8" fill="#9a6700"/>
-  <text x="247" y="226" class="tick">Linear (0, -2)</text>
+  <line x1="58" x2="77" y1="207" y2="207" stroke="#005587" stroke-width="2"/>
+  <text x="81" y="211" class="tick">Global DNA (−4, −1)</text>
+  <line x1="58" x2="77" y1="222" y2="222" stroke="#67529d" stroke-width="2" stroke-dasharray="10,3,2,3"/>
+  <text x="81" y="226" class="tick">BLOSUM62 (−10, −1)</text>
+  <line x1="224" x2="243" y1="222" y2="222" stroke="#854d00" stroke-width="2" stroke-dasharray="5,3"/>
+  <text x="247" y="226" class="tick">Linear (0, −2)</text>
 
   <!-- Vertical divider -->
   <line x1="406" y1="62" x2="406" y2="246" class="rule"/>
 
   <!-- Right: worked comparison (borderless surface fills, no nested boxes) -->
-  <text x="426" y="74" class="hdr">Worked example: 6 deleted bases</text>
-  <text x="426" y="92" class="note">8 bases (ACGTTGCA) under global DNA defaults (-4, -1):</text>
+  <text x="426" y="74" class="hdr">Six deleted bases</text>
+  <text x="426" y="92" class="note">Global DNA defaults (−4 to open, −1 per base)</text>
 
   <rect x="426" y="106" width="338" height="62" fill="#f0fdf4"/>
-  <text x="438" y="124" class="hdr">One 6-base gap (preferred)</text>
+  <text x="438" y="124" class="hdr">One six-base gap</text>
   <text x="438" y="142" class="mono">ACGT------TGCA</text>
-  <text x="438" y="158" class="note">1 × (-4) + 6 × (-1) = <tspan font-weight="700" fill="#1a7f37">-10</tspan></text>
+  <text x="438" y="158" class="note">1 × (−4) + 6 × (−1) = <tspan font-weight="700" fill="#006b4e">−10</tspan></text>
 
   <rect x="426" y="180" width="338" height="62" fill="#fff5f5"/>
-  <text x="438" y="198" class="hdr">Six 1-base gaps (penalised)</text>
+  <text x="438" y="198" class="hdr">Six one-base gaps</text>
   <text x="438" y="216" class="mono">A-C-G-T-T-G-CA</text>
-  <text x="438" y="232" class="note">6 × (-4) + 6 × (-1) = <tspan font-weight="700" fill="#cf222e">-30</tspan></text>
+  <text x="438" y="232" class="note">6 × (−4) + 6 × (−1) = <tspan font-weight="700" fill="#a33227">−30</tspan></text>
 </svg>

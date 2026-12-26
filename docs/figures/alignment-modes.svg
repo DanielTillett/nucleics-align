@@ -1,22 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg role="img" aria-labelledby="title" xml:lang="en-AU" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Three ways to align the same two DNA sequences</title>
   <defs>
     <style>
+      text { font-variant-numeric: tabular-nums; }
       .bg { fill: #ffffff; }
       .rule { stroke: #d8dee4; stroke-width: 1; }
-      .title { font-size: 14px; font-weight: 700; fill: #1f2328; }
-      .sub { font-size: 11px; fill: #57606a; }
-      .hdr { font-size: 12px; font-weight: 700; fill: #1f2328; }
-      .flag { font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0969da; }
-      .score { font-size: 11.5px; font-weight: 700; fill: #1f2328; }
-      .seq { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; }
-      .lbl { font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #57606a; }
-      .lbl-dark { font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; }
-      .mkr { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a7f37; }
-      .note { font-size: 10.5px; fill: #57606a; }
-      .pen { fill: #cf222e; font-weight: 700; }
-      .free { fill: #9a6700; font-weight: 700; }
-      .hit { fill: #1a7f37; font-weight: 700; }
-      .mis { fill: #cf222e; font-weight: 700; }
+      .title { font-size: 16px; font-weight: 700; fill: #222c36; }
+      .sub { font-size: 11px; fill: #405670; }
+      .hdr { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .flag { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #005587; }
+      .score { font-size: 13px; font-weight: 700; fill: #222c36; }
+      .seq { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #222c36; }
+      .lbl { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #405670; }
+      .lbl-dark { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #222c36; }
+      .mkr { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #006b4e; }
+      .note { font-size: 11px; fill: #405670; }
+      .pen { fill: #a33227; font-weight: 700; }
+      .free { fill: #854d00; font-weight: 700; }
+      .hit { fill: #006b4e; font-weight: 700; }
+      .mis { fill: #a33227; font-weight: 700; }
     </style>
   </defs>
 
@@ -30,15 +32,15 @@
   <!-- 1. Global -->
   <text x="16" y="72" class="hdr">Global</text>
   <text x="72" y="72" class="flag">needleman_wunsch (+1 / -2 / -4 / -1)</text>
-  <text x="764" y="72" text-anchor="end" class="score">Score -2</text>
+  <text x="764" y="72" text-anchor="end" class="score">Score −2</text>
 
   <text x="16" y="92" class="lbl">A</text>
   <text x="84" y="92" class="seq" xml:space="preserve">TTTTACGTTTGAC<tspan class="mis">G</tspan>TACGTAG<tspan class="pen">----</tspan></text>
   <text x="84" y="106" class="mkr" xml:space="preserve">    |||||||||<tspan class="mis">*</tspan>|||||||    </text>
   <text x="16" y="120" class="lbl">B</text>
   <text x="84" y="120" class="seq" xml:space="preserve"><tspan class="pen">----</tspan>ACGTTTGAC<tspan class="mis">C</tspan>TACGTAGCCCC</text>
-  <text x="304" y="98" class="note">Aligns end to end. Both 4-base end gaps (red) are</text>
-  <text x="304" y="114" class="note">penalised (-8 each): 16(1) + 1(-2) - 16 = -2.</text>
+  <text x="304" y="98" class="note">Each four-base end gap scores −8.</text>
+  <text x="304" y="114" class="note">16 × 1 − 2 − 16 = −2</text>
 
   <line x1="16" y1="134" x2="764" y2="134" class="rule"/>
 
@@ -52,8 +54,8 @@
   <text x="84" y="188" class="mkr" xml:space="preserve">    |||||||||<tspan class="mis">*</tspan>|||||||    </text>
   <text x="16" y="202" class="lbl">B</text>
   <text x="84" y="202" class="seq" xml:space="preserve"><tspan class="free">----</tspan>ACGTTTGAC<tspan class="mis">C</tspan>TACGTAGCCCC</text>
-  <text x="304" y="180" class="note">Same 25-column layout, with free end gaps (amber)</text>
-  <text x="304" y="196" class="note">at zero cost: 16(1) + 1(-2) = 14.</text>
+  <text x="304" y="180" class="note">The same end gaps now score zero.</text>
+  <text x="304" y="196" class="note">16 × 1 − 2 = 14</text>
 
   <line x1="16" y1="216" x2="764" y2="216" class="rule"/>
 
@@ -67,6 +69,6 @@
   <text x="84" y="268" class="mkr" xml:space="preserve">|||||||||<tspan class="mis">*</tspan>|||||||</text>
   <text x="16" y="282" class="lbl">B[0..16]</text>
   <text x="84" y="282" class="seq" xml:space="preserve"><tspan class="hit">ACGTTTGAC</tspan><tspan class="mis">C</tspan><tspan class="hit">TACGTAG</tspan></text>
-  <text x="304" y="260" class="note">Reports only the 17-base local hit (pos 4 in A,</text>
-  <text x="304" y="276" class="note">pos 0 in B), dropping both tails: 16(2) + 1(-2) = 30.</text>
+  <text x="304" y="260" class="note">The 17-base hit starts at offset 4 in A and 0 in B.</text>
+  <text x="304" y="276" class="note">16 × 2 − 2 = 30</text>
 </svg>
