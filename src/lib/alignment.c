@@ -145,6 +145,7 @@ size_t alignment_wfa_default_budget(size_t len_a, size_t len_b)
 atomic_size_t aln_stat_diff_fills;
 // Band fills (each width tried), and bands sized by alignment_wfa_score()
 atomic_size_t aln_stat_band_tries, aln_stat_band_wfa_sized;
+atomic_size_t aln_stat_corridor_fills;
 
 void alignment_band_counts(size_t *tries, size_t *wfa_sized)
 {
@@ -155,6 +156,11 @@ void alignment_band_counts(size_t *tries, size_t *wfa_sized)
 size_t alignment_diff_count(void)
 {
   return atomic_load(&aln_stat_diff_fills);
+}
+
+size_t alignment_corridor_count(void)
+{
+  return atomic_load(&aln_stat_corridor_fills);
 }
 
 void alignment_narrow_counts(size_t *fills, size_t *retries)

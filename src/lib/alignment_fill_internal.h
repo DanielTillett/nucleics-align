@@ -63,6 +63,7 @@ extern atomic_size_t aln_stat_narrow_fills, aln_stat_narrow_retries;
 extern atomic_size_t aln_stat_byte_fills, aln_stat_byte_retries;
 extern atomic_size_t aln_stat_diff_fills;
 extern atomic_size_t aln_stat_band_tries, aln_stat_band_wfa_sized;
+extern atomic_size_t aln_stat_corridor_fills;
 
 #ifdef ALN_STRIPED
 
@@ -152,11 +153,26 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
 
 #endif /* ALN_STRIPED */
 
+// Defined in needleman_wunsch.c
+int alignment_nw_follow_trace(aligner_t *nw, alignment_t *result);
+
 // Always declared (stubbed when ALN_STRIPED is not defined)
 void trace_strips_free(void *ts_ptr);
 bool alignment_trace_load_scored(aligner_t *aligner, size_t x, size_t y,
                                  long long target_score);
 void aln_pool_free(void *pool_ptr);
+aln_status_t alignment_corridor_score(const sub_table_t *table,
+                                      const scoring_t *scoring,
+                                      const char *a, size_t len_a,
+                                      const char *b, size_t len_b,
+                                      const alignment_options_t *opts,
+                                      score_t *score_out);
+aln_status_t alignment_corridor_align_linear(const sub_table_t *table,
+                                             const scoring_t *scoring,
+                                             const char *a, size_t len_a,
+                                             const char *b, size_t len_b,
+                                             const alignment_options_t *opts,
+                                             alignment_t *result);
 
 // Defined in alignment_fill.c
 score_t alignment_min_score(const scoring_t *scoring, char is_sw);

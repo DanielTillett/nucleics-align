@@ -440,7 +440,7 @@ static void _nw_finish(const nw_aligner_t *nw, alignment_t *result,
 // 0 if a step has no predecessor (the caller then fills the matrices, to
 // report it), or -1 if out of memory (filling a band's strip again, see
 // alignment_trace_load())
-static int _nw_follow_trace(nw_aligner_t *nw, alignment_t *result)
+int alignment_nw_follow_trace(nw_aligner_t *nw, alignment_t *result)
 {
   const size_t w = nw->score_width;
   size_t longest_alignment = w-1 + nw->score_height-1;
@@ -565,7 +565,7 @@ static aln_status_t _nw_align(const char *a, const char *b,
   if(!alignment_reserve(result, longest_alignment)) return ALN_ERR_NOMEM;
 
   if(nw->traced) {
-    const int followed = _nw_follow_trace(nw, result);
+    const int followed = alignment_nw_follow_trace(nw, result);
     if(followed > 0) return ALN_OK;
     if(followed < 0) return ALN_ERR_NOMEM;
     // Fill the matrices, so the traceback below reports the failed step

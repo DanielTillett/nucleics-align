@@ -245,6 +245,49 @@ class SmithWatermanTest(unittest.TestCase):
         self.assertEqual(pulled[0], seen)
         self.assertLess(seen, 100000)
 
+    def test_score_pairs_large_threaded_and_open_pipe(self):
+        # 5,000 pairs with threads=8 must stream over pipes without deadlocking
+        seq = "ACGT" * 20
+        pairs = [(seq, seq) for _ in range(5000)]
+        nw = na.NeedlemanWunsch(threads=8)
+        scores = list(nw.score_pairs(pairs))
+        self.assertEqual(len(scores), 5000)
+        self.assertTrue(all(s == len(seq) for s in scores))
+
+        # Open pipe (--file -) must yield scores incrementally without waiting for EOF
+        import os, subprocess, select, threading
+        bin_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "bin", "needleman_wunsch"
+        )
+        proc = subprocess.Popen(
+            [bin_path, "--scoreonly", "--threads", "8", "--file", "-"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            # Write > 64 KiB on a background thread (exceeding zlib's 64 KiB
+            # read buffer while staying far below the 2,048-pair batch chunk)
+            # and keep stdin open without EOF.
+            pseq = "ACGT" * 50
+            def feed():
+                for i in range(250):
+                    proc.stdin.write(f">a{i}\n{pseq}\n>b{i}\n{pseq}\n")
+                proc.stdin.flush()
+            t = threading.Thread(target=feed, daemon=True)
+            t.start()
+            ready, _, _ = select.select([proc.stdout], [], [], 5.0)
+            self.assertTrue(bool(ready), "open pipe --scoreonly blocked waiting for EOF")
+            line = proc.stdout.readline()
+            self.assertIn("score:", line)
+            t.join(timeout=5.0)
+        finally:
+            proc.stdin.close()
+            proc.stdout.read()
+            proc.stdout.close()
+            proc.stderr.close()
+            proc.wait(timeout=5)
+        self.assertEqual(proc.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

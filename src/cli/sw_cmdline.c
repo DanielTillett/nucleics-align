@@ -386,6 +386,6 @@ int main(int argc, char* argv[])
 
   static const cmd_tool_t tool = {sw_aligner_new, sw_aligner_free,
                                   sw_set_options, align, number_pair,
-                                  sw_on_stdin};
+                                  sw_on_stdin, NULL};
   return cmdline_run_tool(cmd, &tool);
 }

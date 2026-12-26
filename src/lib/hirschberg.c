@@ -17,6 +17,7 @@
 
 #include "hirschberg_internal.h"
 #include "alignment_cuts.h"
+#include "alignment_fill_internal.h"
 #ifdef HB_STRIPED
 #include <pthread.h>
 #endif
@@ -848,6 +849,18 @@ static aln_status_t hb_align(const char *a, const char *b,
     return ALN_ERR_NOMEM;
   if(!st.in_range) { hb_state_free(&st); return ALN_ERR_UNSUPPORTED; }
 
+  // Certified path-following corridor in strictly O(m + n) linear space;
+  // if unavailable or out of memory, fall through to linear-space Hirschberg.
+  if(st.opts.band && len_a >= 16384 && len_b >= 16384) {
+    aln_status_t cst = alignment_corridor_align_linear(&st.table, scoring,
+                                                       a, len_a, b, len_b,
+                                                       &st.opts, result);
+    if(cst == ALN_OK) {
+      hb_state_free(&st);
+      return ALN_OK;
+    }
+  }
+
   st.ops = aln_malloc(len_a + len_b + 1);
   if(st.ops == NULL || !alignment_reserve(result, len_a + len_b)) {
     free(st.ops);
@@ -943,6 +956,14 @@ aln_status_t hirschberg_align_checked(const char *a, const char *b,
     status = hb_align(a, b, len_a, len_b, scoring, opts, result);
     if(err != NULL) err->status = status;
   }
+  if(status == ALN_ERR_NOMEM && result != NULL) {
+    if(result->result_a != NULL) result->result_a[0] = '\0';
+    if(result->result_b != NULL) result->result_b[0] = '\0';
+    result->length = 0;
+    result->score = 0;
+    result->pos_a = result->pos_b = 0;
+    result->len_a = result->len_b = 0;
+  }
   return status;
 }
 
@@ -975,6 +996,55 @@ bool hirschberg_score_opts(const char *a, const char *b,
   aln_error_t e = {ALN_OK, 0, 0};
   return hb_unchecked(hirschberg_score_checked(a, b, len_a, len_b, scoring,
                                                opts, score, &e), &e);
+}
+
+// Cheap similarity gate for the --scoreonly WFA probe on short pairs
+// (<= 4096 bp): skips WFA on unrelated pairs where wavefront expansion would
+// exhaust its budget and add 2-3x overhead, while admitting similar pairs
+// where WFA wins 2.4-3.6x.
+static bool hb_wfa_likely_similar(const sub_table_t *table,
+                                  const char *a, size_t len_a,
+                                  const char *b, size_t len_b)
+{
+  const size_t mx = MAX2(len_a, len_b);
+  if(mx > 4096 || len_a == 0 || len_b == 0) return true;
+  const size_t diff = len_a > len_b ? len_a - len_b : len_b - len_a;
+  if(diff > mx / 4 + 16) return false;
+  const unsigned char *code = table->code;
+  const bool *is_match = table->is_match;
+  const size_t tn = table->n;
+  if(len_a < 64 || len_b < 64) {
+    const size_t mn = MIN2(len_a, len_b);
+    size_t matches = 0;
+    for(size_t i = 0; i < mn; i++) {
+      if(is_match[code[(unsigned char)b[i]] * tn + code[(unsigned char)a[i]]])
+        matches++;
+    }
+    return matches * 5 >= 2 * mn;
+  }
+  enum { K = 4, SAMPLES = 16, WIN = 16 };
+  size_t hits = 0;
+  for(size_t s = 0; s < SAMPLES; s++) {
+    const size_t i = ((len_a - K) * s) / (SAMPLES - 1);
+    const size_t ctr = (size_t)(((double)i * (double)(len_b - K)) /
+                                (double)(len_a - K));
+    const size_t lo = ctr > WIN ? ctr - WIN : 0;
+    const size_t hi = MIN2(len_b - K, ctr + WIN);
+    const unsigned char ca0 = code[(unsigned char)a[i]];
+    const unsigned char ca1 = code[(unsigned char)a[i + 1]];
+    const unsigned char ca2 = code[(unsigned char)a[i + 2]];
+    const unsigned char ca3 = code[(unsigned char)a[i + 3]];
+    for(size_t j = lo; j <= hi; j++) {
+      if(is_match[code[(unsigned char)b[j]] * tn + ca0] &&
+         is_match[code[(unsigned char)b[j + 1]] * tn + ca1] &&
+         is_match[code[(unsigned char)b[j + 2]] * tn + ca2] &&
+         is_match[code[(unsigned char)b[j + 3]] * tn + ca3]) {
+        hits++;
+        break;
+      }
+    }
+  }
+  return hits >= 5;
 }
 
 // hirschberg_score_opts(), returning ALN_ERR_UNSUPPORTED where it returns
@@ -1063,7 +1133,8 @@ static aln_status_t hb_score(const char *a, const char *b,
   if(scored)
   {
   }
-  else if(st.opts.band && st.opts.band_wfa_budget > 0)
+  else if(st.opts.band && st.opts.band_wfa_budget > 0 &&
+          hb_wfa_likely_similar(&st.table, a, len_a, b, len_b))
   {
     const size_t wfa_cap = (size_t)1 << 24;
     const size_t wb = st.opts.band_wfa_budget;
@@ -1075,6 +1146,15 @@ static aln_status_t hb_score(const char *a, const char *b,
       scored = true;
   }
   if(scored)
+  {
+  }
+  else if(st.opts.band && len_a >= 16384 && len_b >= 16384)
+  {
+    if(alignment_corridor_score(&st.table, scoring, a, len_a, b, len_b,
+                                &st.opts, score) == ALN_OK)
+      scored = true;
+  }
+  if(scored || st.nomem)
   {
   }
   #ifdef HB_STRIPED

@@ -127,5 +127,6 @@ void test_wfa(void);
 void test_cuts(void);
 void test_regressions(void);
 void test_independent(void);
+void test_corridor_batch(void);
 
 #endif /* TEST_COMMON_HEADER_SEEN */

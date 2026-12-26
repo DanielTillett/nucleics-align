@@ -115,6 +115,8 @@ typedef struct
   size_t (*number)(const char *seq_a, const char *seq_b);
   // Called when pairs come from standard input (--stdin); may be NULL
   void (*on_stdin)(void);
+  // Global scoring for --scoreonly batch SIMD on --file (NULL if not applicable)
+  const scoring_t *batch_score_scoring;
 } cmd_tool_t;
 
 // Run a command line tool once cmdline_new() has read its arguments: the

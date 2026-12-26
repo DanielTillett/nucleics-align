@@ -48,6 +48,7 @@ int main(int argc, char **argv)
   test_cuts();
   test_regressions();
   test_independent();
+  test_corridor_batch();
 
   printf("\n");
   printf(" %i / %i suites failed\n", suites_failed, suites_run);

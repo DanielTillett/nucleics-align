@@ -244,6 +244,7 @@ int main(int argc, char* argv[])
   alignment_wfa_budget = cmd->wfa_budget;
 
   static const cmd_tool_t tool = {nw_aligner_new, nw_aligner_free,
-                                  nw_set_options, align, NULL, NULL};
+                                  nw_set_options, align, NULL, NULL,
+                                  &scoring};
   return cmdline_run_tool(cmd, &tool);
 }

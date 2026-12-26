@@ -19,6 +19,7 @@
 
 #include "alignment_fill_internal.h"
 #include "alignment_seeds.h"
+#include "alignment_corridor.h"
 #include "alignment_macros.h"
 #include "alignment_alloc.h"
 #include "alignment_testing.h"
@@ -668,6 +669,7 @@ static bool band_first_width(const aligner_t *aligner, const sub_table_t *table,
 typedef struct {
   size_t strip, min_rows, max_strips;
   bool keep;
+  bool score_only;
 } band_plan_t;
 
 // Cells a band may keep every byte of: the setting, or at most 256 MiB
@@ -841,6 +843,12 @@ typedef struct {
   // bound is known
   seeds_t *seeds;
   bool seeds_tried;
+  // Certified per-piece cost-floor corridor (alignment_corridor.c)
+  corridor_t *cor;
+  // Optional cap on ts->rows score entries (0 = unlimited; non-zero enforces
+  // strictly linear O(m + n) checkpoint memory for --linear)
+  size_t max_rows_cap;
+  bool rows_cap_hit;
 } band_fill_t;
 
 // Fill the band's strips from the top: each over the columns its rows'
@@ -859,6 +867,7 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
   const score_t min = f->min, smax = f->cost->smax;
   const size_t strip = f->plan.strip, min_rows = f->plan.min_rows;
   const bool keep = f->plan.keep;
+  const bool score_only = f->plan.score_only;
   trace_strips_t *ts = f->bufs.ts;
   size_t i, m, y0, y1, c0, c1;
 
@@ -878,20 +887,26 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
   size_t jr_prev = len_i; // the top row is right up to here
   size_t s = 0, used = 0, c0_prev = 0, rows_cap = f->bufs.rows_cap;
   ptrdiff_t sdlo = f->dlo, sdhi = f->dhi; // this strip's diagonals
+  if(f->cor != NULL) corridor_narrow_row0(f->cor, f->row0, &sdlo, &sdhi);
   for(y0 = 1; y0 <= len_j; y0 = y1 + 1, s++)
   {
     // Not left of the strip above's left column: a path only moves right,
     // so one reaching a cell there passes left of the strip above too
     sdlo = MAX2(sdlo, (ptrdiff_t)c0_prev + 1 - (ptrdiff_t)y0);
     const size_t span_d = sdhi >= sdlo ? (size_t)(sdhi - sdlo) + 1 : 1;
-    const size_t rows = s == 0 ? strip
-                        : MIN2(strip, MAX2(min_rows, span_d / 2));
+    const size_t rows = f->cor != NULL ? strip
+                        : (s == 0 ? strip
+                           : MIN2(strip, MAX2(min_rows, span_d / 2)));
     alignment_strip(y0, rows, len_i, len_j, sdlo, sdhi, &y1, &c0, &c1);
     c0_prev = c0;
     // Columns the strip above did not reach
     for(i = jr_prev + 1; i <= c1; i++)
       topm[MATCH][i] = topm[GAP_A][i] = topm[GAP_B][i] = min;
     jr_prev = c1;
+    if(!score_only && f->cor != NULL) {
+      const size_t strip_cells = (y1 - y0 + 1) * (c1 - c0);
+      if(!alignment_trace_capacity(aligner, strip_cells)) break;
+    }
     if(keep) {
       // The strip's top row, and its bytes from the start of trace
       const size_t span = c1 - c0 + 1;
@@ -901,10 +916,15 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
       ts->y0s[s] = y0;
       if(span > max_scores / 3 || 3 * span > max_scores - ts->off[s]) break;
       const size_t need = ts->off[s] + 3 * span;
+      if(f->max_rows_cap > 0 && need > f->max_rows_cap) {
+        f->rows_cap_hit = true;
+        break;
+      }
       if(need > rows_cap) {
         const size_t dbl = rows_cap <= max_scores / 2
                            ? 2 * rows_cap : max_scores;
-        const size_t cap = MAX2(dbl, need);
+        size_t cap = MAX2(dbl, need);
+        if(f->max_rows_cap > 0 && cap > f->max_rows_cap) cap = f->max_rows_cap;
         score_t *grown = aln_realloc(ts->rows, cap * sizeof(score_t));
         if(grown == NULL) break; // out of memory: y0 <= len_j below
         ts->rows = grown;
@@ -918,10 +938,10 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
         aligner->trace_rows[i] = (ptrdiff_t)((i - y0) * (c1 - c0)) -
                                  (ptrdiff_t)(c0 + 1);
     }
-    else for(i = y0; i <= y1; i++, used += c1 - c0)
+    else if(!score_only) for(i = y0; i <= y1; i++, used += c1 - c0)
       aligner->trace_rows[i] = (ptrdiff_t)used - (ptrdiff_t)(c0 + 1);
 
-    const bool need_trace = !keep || y1 == len_j;
+    const bool need_trace = !score_only && (!keep || y1 == len_j);
     score_t *lc[3];
     size_t ly0 = 0;
     for(m = 0; m < 3; m++) {
@@ -944,7 +964,11 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
       topm[MATCH][c0] = topm[GAP_A][c0] = topm[GAP_B][c0] = min;
     sdlo = f->dlo;
     sdhi = f->dhi;
-    if(f->have_lb) {
+    if(f->cor != NULL) {
+      if(y1 < len_j)
+        corridor_narrow(f->cor, topm, f->col0, s + 1, c0, c1, &sdlo, &sdhi);
+    }
+    else if(f->have_lb) {
       alignment_band_narrow(topm, f->col0, y1, c0, c1, len_i, len_j, smax,
                             scoring->gap_extend, f->lb, &sdlo, &sdhi);
       if(aligner->opts.band_seeds && !f->seeds_tried) {
@@ -966,6 +990,241 @@ static bool band_fill_strips(band_fill_t *f, size_t *strips)
   }
   *strips = s;
   return y0 > len_j;
+}
+
+// Fast narrow-band score-only pilot pass to obtain a feasible global score
+// (*lb_out) and approximate column positions (*j_pil_out[0..P]) at every
+// CORRIDOR_PIECE-row boundary. Returns false if |D| > 2048 or allocation fails.
+static bool band_corridor_pilot(aligner_t *aligner, const sub_table_t *table,
+                                const band_cost_t *cost, score_t min,
+                                score_t *const row0[3], score_t *const col0[3],
+                                score_t *lb_out, size_t **j_pil_out)
+{
+  const size_t len_i = cost->len_i, len_j = cost->len_j;
+  const ptrdiff_t D = cost->D;
+  const size_t dabs = D < 0 ? (size_t)(-D) : (size_t)D;
+  if(dabs > 2048 || len_i < 16384 || len_j < 16384) return false;
+
+  const size_t bw = len_j >= 250000 ? 384 : 128;
+  const ptrdiff_t dlo = MIN2(0, D) - (ptrdiff_t)bw;
+  const ptrdiff_t dhi = MAX2(0, D) + (ptrdiff_t)bw;
+  const size_t strip = CORRIDOR_PIECE;
+  const size_t w = len_i + 1;
+  const size_t P = len_j / strip;
+
+  score_t *top = aln_malloc(3 * w * sizeof(score_t));
+  score_t *lcol = aln_malloc(3 * (strip + 1) * sizeof(score_t));
+  size_t *j_pil = aln_malloc((P + 1) * sizeof(size_t));
+  if(top == NULL || lcol == NULL || j_pil == NULL) {
+    free(top); free(lcol); free(j_pil);
+    return false;
+  }
+  score_t *topm[3] = {top, top + w, top + 2 * w};
+  score_t *lcm[3] = {lcol, lcol + (strip + 1), lcol + 2 * (strip + 1)};
+  for(size_t m = 0; m < 3; m++) memcpy(topm[m], row0[m], w * sizeof(score_t));
+
+  score_t dfloor = 0, dceiling = 0;
+  const int diff_bits = aligner->opts.diff
+                        ? alignment_band_diff_bits(table, aligner->scoring,
+                                                   &dfloor, &dceiling)
+                        : 0;
+  const int64_t smax = (int64_t)cost->smax;
+  j_pil[0] = 0;
+  size_t jr_prev = len_i;
+  size_t s = 0, y0, y1, c0, c1;
+  bool ok = true;
+  for(y0 = 1; y0 <= len_j; y0 = y1 + 1, s++) {
+    alignment_strip(y0, strip, len_i, len_j, dlo, dhi, &y1, &c0, &c1);
+    for(size_t i = jr_prev + 1; i <= c1; i++)
+      topm[MATCH][i] = topm[GAP_A][i] = topm[GAP_B][i] = min;
+    jr_prev = c1;
+    score_t *lc[3];
+    size_t ly0 = 0;
+    for(size_t m = 0; m < 3; m++) {
+      if(c0 == 0) lc[m] = col0[m];
+      else {
+        lcm[m][0] = topm[m][c0];
+        for(size_t i = 1; i <= y1 - y0 + 1; i++) lcm[m][i] = min;
+        lc[m] = lcm[m];
+        ly0 = y0 - 1;
+      }
+    }
+    if(!band_fill_strip(aligner, table, min, c0, c1 - c0, y0, y1,
+                        topm, lc, ly0, false, topm,
+                        diff_bits, dfloor, dceiling)) {
+      ok = false;
+      break;
+    }
+    if(c0 > 0)
+      topm[MATCH][c0] = topm[GAP_A][c0] = topm[GAP_B][c0] = min;
+    if(s + 1 <= P) {
+      int64_t best_pen = INT64_MAX;
+      size_t best_x = c0 + 1;
+      const size_t x_lo = c0 == 0 ? 0 : c0 + 1;
+      for(size_t x = x_lo; x <= c1; x++) {
+        const score_t v = x == 0
+          ? MAX3(col0[MATCH][y1], col0[GAP_A][y1], col0[GAP_B][y1])
+          : MAX3(topm[MATCH][x], topm[GAP_A][x], topm[GAP_B][x]);
+        if(v <= min) continue;
+        const int64_t pen = smax * ((int64_t)x + (int64_t)y1) - 2LL * (int64_t)v;
+        if(pen < best_pen) { best_pen = pen; best_x = x; }
+      }
+      j_pil[s + 1] = best_x;
+    }
+  }
+  score_t lb = min;
+  if(ok) {
+    lb = MAX3(topm[MATCH][len_i], topm[GAP_A][len_i], topm[GAP_B][len_i]);
+    if(lb <= min) ok = false;
+  }
+  free(top);
+  free(lcol);
+  if(!ok) { free(j_pil); return false; }
+  *lb_out = lb;
+  *j_pil_out = j_pil;
+  return true;
+}
+
+// Allocate modest initial buffers for a certified corridor fill (ts->rows and
+// aligner->trace grow dynamically per strip as needed).
+static bool band_alloc_corridor(aligner_t *aligner, const band_cost_t *c,
+                                const band_plan_t *p, score_t min,
+                                score_t *const col0[3], size_t max_rows_cap,
+                                band_bufs_t *bufs)
+{
+  const size_t w = c->len_i + 1, h = c->len_j + 1;
+  if(!p->score_only && aligner->trace_rows_capacity < h) {
+    free(aligner->trace_rows);
+    aligner->trace_rows = aln_malloc(h * sizeof(ptrdiff_t));
+    aligner->trace_rows_capacity = aligner->trace_rows != NULL ? h : 0;
+  }
+  if(bufs->top == NULL) bufs->top = aln_malloc(3 * w * sizeof(score_t));
+  score_t *lc = aln_realloc(bufs->lcol, 3 * (p->strip + 1) * sizeof(score_t));
+  if(lc != NULL) bufs->lcol = lc;
+  if((!p->score_only && aligner->trace_rows == NULL) ||
+     bufs->top == NULL || lc == NULL)
+    return false;
+
+  trace_strips_free(aligner->trace_strips);
+  aligner->trace_strips = NULL;
+  bufs->ts = NULL;
+  if(p->keep) {
+    const size_t max_scores = SIZE_MAX / sizeof(score_t);
+    size_t init_rows = p->max_strips <= max_scores / (3 * 512)
+                       ? p->max_strips * 3 * 512 : (size_t)1 << 20;
+    if(init_rows > ((size_t)4 << 20)) init_rows = (size_t)4 << 20;
+    if(max_rows_cap > 0 && init_rows > max_rows_cap) init_rows = max_rows_cap;
+    if(init_rows < 3) init_rows = 3;
+    bufs->rows_cap = init_rows;
+    if(p->max_strips >= SIZE_MAX / sizeof(size_t)) return false;
+    trace_strips_t *ts = aln_calloc(1, sizeof(trace_strips_t));
+    if(ts != NULL) {
+      ts->strip = p->strip;
+      ts->nstrips = ts->loaded = p->max_strips;
+      ts->c0 = aln_malloc(p->max_strips * sizeof(size_t));
+      ts->y0s = aln_malloc((p->max_strips + 1) * sizeof(size_t));
+      ts->min = min;
+      ts->off = aln_malloc((p->max_strips + 1) * sizeof(size_t));
+      ts->rows = aln_malloc(init_rows * sizeof(score_t));
+      ts->col0 = aln_malloc(3 * h * sizeof(score_t));
+      ts->top = aln_malloc(3 * w * sizeof(score_t));
+      ts->lcol = aln_malloc(3 * (p->strip + 1) * sizeof(score_t));
+    }
+    if(ts == NULL || ts->off == NULL || ts->c0 == NULL || ts->y0s == NULL ||
+       ts->rows == NULL || ts->col0 == NULL || ts->top == NULL ||
+       ts->lcol == NULL) {
+      trace_strips_free(ts);
+      return false;
+    }
+    for(size_t m = 0; m < 3; m++)
+      memcpy(ts->col0 + m * h, col0[m], h * sizeof(score_t));
+    bufs->ts = ts;
+  }
+  return true;
+}
+
+// Attempt a certified path-following corridor fill (per-piece cost floors).
+// Returns FILL_DONE on success, FILL_SKIPPED if not applicable (or if
+// max_rows_cap was exceeded), or FILL_NOMEM on allocation failure.
+static fill_result_t band_try_corridor(band_fill_t *f, bool score_only,
+                                       size_t max_rows_cap)
+{
+  aligner_t *aligner = f->aligner;
+  const band_cost_t *cost = f->cost;
+  if(cost->len_i < 16384 || cost->len_j < 16384) return FILL_SKIPPED;
+
+  score_t pil_lb = f->lb;
+  size_t *j_pil = NULL;
+  if(!band_corridor_pilot(aligner, f->table, cost, f->min,
+                          f->row0, f->col0, &pil_lb, &j_pil)) {
+    return FILL_SKIPPED;
+  }
+  if(f->have_lb && f->lb > pil_lb) pil_lb = f->lb;
+
+  const int threads = (int)alignment_fill_threads(&aligner->opts,
+                                                  cost->len_i, cost->len_j, true);
+  corridor_t *cor = corridor_build(f->table, aligner->scoring,
+                                   aligner->seq_b, cost->len_j,
+                                   aligner->seq_a, cost->len_i,
+                                   true, pil_lb, j_pil, threads);
+  free(j_pil);
+  if(cor == NULL) return FILL_SKIPPED;
+
+  if(max_rows_cap > 0) {
+    const int64_t slack = cor->U > cor->F_total ? cor->U - cor->F_total : 0;
+    const size_t est_w = (size_t)(slack / cor->gamma) + CORRIDOR_PIECE;
+    const size_t nstrips_est = cost->len_j / CORRIDOR_PIECE + 2;
+    if(est_w > max_rows_cap / 3 || nstrips_est > max_rows_cap / (3 * est_w)) {
+      corridor_free(cor);
+      return FILL_SKIPPED;
+    }
+  }
+
+  f->cor = cor;
+  f->have_lb = true;
+  f->lb = pil_lb;
+  f->dlo = MIN2(0, cost->D) - cor->lem1_bw;
+  f->dhi = MAX2(0, cost->D) + cor->lem1_bw;
+  f->plan.strip = CORRIDOR_PIECE;
+  f->plan.min_rows = CORRIDOR_PIECE;
+  f->plan.max_strips = cost->len_j / CORRIDOR_PIECE + 2;
+  f->plan.keep = !score_only;
+  f->plan.score_only = score_only;
+  f->max_rows_cap = max_rows_cap;
+  f->rows_cap_hit = false;
+
+  if(!band_alloc_corridor(aligner, cost, &f->plan, f->min, f->col0,
+                          max_rows_cap, &f->bufs)) {
+    corridor_free(cor);
+    f->cor = NULL;
+    return FILL_NOMEM;
+  }
+
+  atomic_fetch_add(&aln_stat_band_tries, 1);
+  size_t strips = 0;
+  const bool ok = band_fill_strips(f, &strips);
+  corridor_free(cor);
+  f->cor = NULL;
+
+  if(!ok) {
+    trace_strips_free(f->bufs.ts);
+    f->bufs.ts = NULL;
+    return f->rows_cap_hit ? FILL_SKIPPED : FILL_NOMEM;
+  }
+
+  if(f->bufs.ts != NULL) {
+    trace_strips_t *ts = f->bufs.ts;
+    ts->nstrips = strips;
+    ts->y0s[strips] = cost->len_j + 1;
+    ts->loaded = strips - 1;
+    ts->loaded_y = cost->len_j;
+    ts->loaded_c0 = ts->c0[strips - 1];
+    ts->loaded_x = cost->len_i;
+    aligner->trace_strips = ts;
+    f->bufs.ts = NULL;
+  }
+  atomic_fetch_add(&aln_stat_corridor_fills, 1);
+  return FILL_DONE;
 }
 
 // Compact Needleman-Wunsch fill of only the cells near the main diagonals.
@@ -1006,10 +1265,34 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
                                          &have_exact, &exact);
 
   band_fill_t f = {aligner, table, &cost, min, row0, col0, 0, 0,
-                   {0, 0, 0, false}, {NULL, NULL, NULL, 0},
-                   have_exact, have_exact ? exact : 0, NULL, false};
+                   {0, 0, 0, false, false}, {NULL, NULL, NULL, 0},
+                   have_exact, have_exact ? exact : 0, NULL, false,
+                   NULL, 0, false};
   fill_result_t done = FILL_SKIPPED;
+  bool corridor_tried = false;
   int widened = 0; // times this band was widened to get more threads
+
+  // When band_first_width() already guessed a wide band (need >= 1024 on
+  // long sequences), skip the doomed narrow first pass and go straight to
+  // the certified per-piece corridor.
+  const bool try_corridor_first =
+    !have_exact && cost.len_i >= 16384 && cost.len_j >= 16384;
+  if(try_corridor_first && !try_band) {
+    // Handled right after the while loop (try_band is false).
+  } else if(try_corridor_first) {
+    double g_est = 0;
+    if(alignment_score_guess(table, scoring, aligner->seq_a, cost.len_i,
+                             aligner->seq_b, cost.len_j, &g_est) &&
+       g_est > (double)INT_MIN && g_est < (double)INT_MAX) {
+      const size_t g_need = alignment_band_width(cost.smax, scoring->gap_extend,
+                                                 cost.len_i, cost.len_j,
+                                                 (score_t)g_est);
+      if(g_need >= 2048) {
+        corridor_tried = true;
+        if(band_try_corridor(&f, false, 0) == FILL_DONE) done = FILL_DONE;
+      }
+    }
+  }
 
   while(try_band && done == FILL_SKIPPED)
   {
@@ -1060,7 +1343,19 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
       bw = MAX2(need, 2*bw);
       f.have_lb = true; // a real alignment's score
       f.lb = best;
+      if(!corridor_tried && need >= 1024 &&
+         cost.len_i >= 16384 && cost.len_j >= 16384) {
+        corridor_tried = true;
+        if(band_try_corridor(&f, false, 0) == FILL_DONE) done = FILL_DONE;
+      }
     }
+  }
+
+  // Try certified per-piece corridor when banding declined or stopped early
+  if(done == FILL_SKIPPED && !corridor_tried &&
+     cost.len_i >= 16384 && cost.len_j >= 16384) {
+    corridor_tried = true;
+    if(band_try_corridor(&f, false, 0) == FILL_DONE) done = FILL_DONE;
   }
 
   // Full-width checkpointed corridor: when banding declines and the full
@@ -1077,11 +1372,13 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
     if(strip == 0) strip = 1;
     f.plan.strip = strip;
     f.plan.keep = true;
+    f.plan.score_only = false;
     f.plan.min_rows = MIN2((size_t)32, strip);
     f.plan.max_strips = cost.len_j / f.plan.min_rows + 2;
     f.dlo = -(ptrdiff_t)cost.len_j;
     f.dhi = (ptrdiff_t)cost.len_i;
     f.have_lb = false;
+    f.max_rows_cap = 0;
     if(!band_alloc(aligner, &cost, &f.plan, min, col0, f.dlo, f.dhi,
                    &f.bufs)) {
       done = FILL_NOMEM;
@@ -1115,6 +1412,133 @@ fill_result_t alignment_fill_banded(aligner_t *aligner,
   aligner->trace_banded = done == FILL_DONE;
   return done;
 }
+
+// Shared setup for linear-space corridor score & alignment (used by hirschberg.c)
+static aln_status_t corridor_run_linear(const sub_table_t *table,
+                                        const scoring_t *scoring,
+                                        const char *a, size_t len_a,
+                                        const char *b, size_t len_b,
+                                        const alignment_options_t *opts,
+                                        bool score_only,
+                                        score_t *score_out,
+                                        alignment_t *result)
+{
+  alignment_options_t local_opts;
+  if(opts != NULL) local_opts = *opts;
+  else alignment_options_default(&local_opts);
+  if(local_opts.hb_max_threads > 0)
+    local_opts.max_threads = local_opts.hb_max_threads;
+  if(!local_opts.band || !local_opts.striped ||
+     len_a < 16384 || len_b < 16384 ||
+     scoring->gap_open > 0 || scoring->gap_extend >= 0 ||
+     !alignment_striped_applies(&local_opts, scoring, len_a, len_b, true))
+    return ALN_ERR_UNSUPPORTED;
+
+  const score_t min = alignment_min_score(scoring, false);
+  const long long edge1 = (long long)scoring->gap_open + scoring->gap_extend;
+  const long long edgen = (long long)scoring->gap_open +
+                          (long long)MAX2(len_a, len_b) * scoring->gap_extend;
+  if(MIN2(edge1, edgen) < min || MAX2(edge1, edgen) > INT_MAX)
+    return ALN_ERR_UNSUPPORTED;
+
+  const size_t w = len_a + 1, h = len_b + 1;
+  score_t *edges = aln_malloc(3 * (w + h) * sizeof(score_t));
+  if(edges == NULL) return ALN_ERR_NOMEM;
+  score_t *row0[3], *col0[3];
+  for(size_t m = 0; m < 3; m++) {
+    row0[m] = edges + m * w;
+    col0[m] = edges + 3 * w + m * h;
+    row0[m][0] = col0[m][0] = 0;
+  }
+  for(size_t i = 1; i < w; i++) {
+    row0[MATCH][i] = row0[GAP_A][i] = min;
+    row0[GAP_B][i] = scoring->gap_open + (int)i * scoring->gap_extend;
+  }
+  for(size_t i = 1; i < h; i++) {
+    col0[MATCH][i] = col0[GAP_B][i] = min;
+    col0[GAP_A][i] = scoring->gap_open + (int)i * scoring->gap_extend;
+  }
+
+  aligner_t nw;
+  memset(&nw, 0, sizeof(nw));
+  nw.seq_a = a;
+  nw.seq_b = b;
+  nw.scoring = scoring;
+  nw.score_width = w;
+  nw.score_height = h;
+  nw.opts = local_opts;
+  nw.compact = true;
+
+  band_cost_t cost;
+  band_cost_init(&nw, table, &cost);
+  band_fill_t f = {&nw, table, &cost, min, row0, col0, 0, 0,
+                   {0, 0, 0, false, score_only}, {NULL, NULL, NULL, 0},
+                   false, 0, NULL, false, NULL, 0, false};
+
+  // Strictly O(m + n) linear budget for kept checkpoint rows in --linear
+  // (64 bytes/base max for ts->rows)
+  const size_t max_rows_cap = score_only ? 0 : 16 * (len_a + len_b);
+  fill_result_t fr = band_try_corridor(&f, score_only, max_rows_cap);
+  free(f.bufs.top);
+  free(f.bufs.lcol);
+  free(edges);
+
+  if(fr == FILL_NOMEM) {
+    aligner_destroy(&nw);
+    return ALN_ERR_NOMEM;
+  }
+  if(fr != FILL_DONE) {
+    aligner_destroy(&nw);
+    return ALN_ERR_UNSUPPORTED;
+  }
+
+  if(score_only) {
+    *score_out = MAX3(nw.final_scores[MATCH],
+                      nw.final_scores[GAP_A],
+                      nw.final_scores[GAP_B]);
+    aligner_destroy(&nw);
+    return ALN_OK;
+  }
+
+  nw.trace_banded = true;
+  nw.traced = true;
+  if(!alignment_reserve(result, len_a + len_b)) {
+    aligner_destroy(&nw);
+    return ALN_ERR_NOMEM;
+  }
+  const int followed = alignment_nw_follow_trace(&nw, result);
+  aligner_destroy(&nw);
+  if(followed > 0) return ALN_OK;
+  if(result->result_a != NULL) result->result_a[0] = '\0';
+  if(result->result_b != NULL) result->result_b[0] = '\0';
+  result->length = 0;
+  result->score = 0;
+  result->pos_a = result->pos_b = 0;
+  result->len_a = result->len_b = 0;
+  return followed < 0 ? ALN_ERR_NOMEM : ALN_ERR_UNSUPPORTED;
+}
+
+aln_status_t alignment_corridor_score(const sub_table_t *table,
+                                      const scoring_t *scoring,
+                                      const char *a, size_t len_a,
+                                      const char *b, size_t len_b,
+                                      const alignment_options_t *opts,
+                                      score_t *score_out)
+{
+  return corridor_run_linear(table, scoring, a, len_a, b, len_b, opts,
+                             true, score_out, NULL);
+}
+
+aln_status_t alignment_corridor_align_linear(const sub_table_t *table,
+                                             const scoring_t *scoring,
+                                             const char *a, size_t len_a,
+                                             const char *b, size_t len_b,
+                                             const alignment_options_t *opts,
+                                             alignment_t *result)
+{
+  return corridor_run_linear(table, scoring, a, len_a, b, len_b, opts,
+                             false, NULL, result);
+}
 #else
 void trace_strips_free(void *ts_ptr) { (void)ts_ptr; }
 bool alignment_trace_load(aligner_t *aligner, size_t x, size_t y)
@@ -1127,5 +1551,27 @@ bool alignment_trace_load_scored(aligner_t *aligner, size_t x, size_t y,
 {
   (void)aligner; (void)x; (void)y; (void)target_score;
   return false;
+}
+aln_status_t alignment_corridor_score(const sub_table_t *table,
+                                      const scoring_t *scoring,
+                                      const char *a, size_t len_a,
+                                      const char *b, size_t len_b,
+                                      const alignment_options_t *opts,
+                                      score_t *score_out)
+{
+  (void)table; (void)scoring; (void)a; (void)len_a; (void)b; (void)len_b;
+  (void)opts; (void)score_out;
+  return ALN_ERR_UNSUPPORTED;
+}
+aln_status_t alignment_corridor_align_linear(const sub_table_t *table,
+                                             const scoring_t *scoring,
+                                             const char *a, size_t len_a,
+                                             const char *b, size_t len_b,
+                                             const alignment_options_t *opts,
+                                             alignment_t *result)
+{
+  (void)table; (void)scoring; (void)a; (void)len_a; (void)b; (void)len_b;
+  (void)opts; (void)result;
+  return ALN_ERR_UNSUPPORTED;
 }
 #endif
