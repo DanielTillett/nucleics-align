@@ -30,6 +30,12 @@ endif
 # make NATIVE=1. The binaries may not run on other CPUs
 ifdef NATIVE
 	OPT += -march=native
+	# Clang 18 can detect both AVX-512 and AVX10.1-256 on the same CPU.
+	# Disable the conflicting feature only if that fixes the native probe.
+	native_probe = $(CC) -march=native -Werror -x c -c /dev/null -o /dev/null
+	native_fix := $(shell $(native_probe) 2>/dev/null || \
+	              ($(native_probe) -mno-avx10.1-256 2>/dev/null && echo -mno-avx10.1-256))
+	OPT += $(native_fix)
 endif
 
 # The scalar-only build, without the SIMD kernels: make NO_SIMD=1 test
